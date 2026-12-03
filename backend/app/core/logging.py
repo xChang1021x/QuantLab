@@ -2,7 +2,6 @@
 
 import logging
 
-
 _HANDLER_MARKER = "_quantlab_handler"
 
 
