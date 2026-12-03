@@ -44,3 +44,11 @@ place real orders without explicit approval and independent risk validation.
 Every implementation step must run the relevant Pytest, Ruff, and Mypy checks.
 Database integration tests must be explicitly marked or skipped when
 PostgreSQL is unavailable rather than reporting a false pass.
+
+## TD-008: Alembic application gate
+
+Alembic configuration and an empty baseline revision may be created and
+validated offline autonomously. Applying the baseline to PostgreSQL is a
+separate gated action because it writes the `alembic_version` table. It
+requires explicit confirmation before execution. No business table may be
+added as part of the baseline.

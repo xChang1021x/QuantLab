@@ -4,8 +4,8 @@
 
 - Current phase: P1 — engineering and database infrastructure.
 - Current task: P1-03-03 — Alembic baseline and migration workflow.
-- Branch: `codex/p1-03-02-sqlalchemy-db`.
-- Recovery point before this task: commit `4cf2ba5` on `main`.
+- Branch: `codex/p1-03-03-alembic`.
+- Recovery point before this task: commit `a8a49a1` on the prior feature branch.
 - Working tree at task start: clean.
 
 ## Completed work
@@ -24,7 +24,9 @@
   exposing them in logs or documentation.
 - `LIVE_TRADING_ENABLED` remains disabled.
 - SQLAlchemy 2 and Psycopg 3 connection infrastructure is implemented.
-- No Alembic migration or business table exists.
+- Alembic configuration and an empty baseline revision exist; the baseline has
+  not been applied to PostgreSQL.
+- No business table exists.
 
 ## P1-03-02 completed
 
@@ -41,10 +43,27 @@
 - Validation: 5 Pytest tests passed, Ruff passed, and Mypy passed for 21 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P1-03-03 implementation status
+
+- Added `alembic.ini`, `migrations/env.py`,
+  `migrations/script.py.mako`, and the empty `0001_baseline` revision.
+- Alembic reuses the existing Pydantic Settings, SQLAlchemy Engine, and
+  `Base.metadata`; no credentials are stored in migration configuration.
+- `alembic heads`, `alembic history`, and `alembic upgrade head --sql` passed.
+- The generated offline SQL contains only the Alembic version table and no
+  business tables.
+- `alembic current` connected successfully; the database has no
+  `alembic_version` table yet.
+- `alembic check` correctly reports that the target database is not up to date.
+- `alembic upgrade head` was not executed because it would write the version
+  table and requires explicit confirmation under TD-008.
+
 ## Next task
 
-P1-03-03: establish the Alembic baseline and migration workflow. Do not add
-business tables until that workflow is accepted.
+P1-03-03 database application is pending explicit confirmation because it will
+write the Alembic version table. After that confirmation, run the upgrade,
+verify the version, and then move to P1-03-04. Do not add business tables until
+the workflow is accepted.
 
 ## Recovery instructions
 
@@ -52,7 +71,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p1-03-02-sqlalchemy-db
+git switch codex/p1-03-03-alembic
 docker compose ps
 ```
 
@@ -61,6 +80,7 @@ latest status entry and the current Git diff.
 
 ## Known limitations
 
-- Alembic and business schema work are intentionally deferred.
+- Alembic baseline application is intentionally deferred pending confirmation;
+  business schema work is deferred.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.

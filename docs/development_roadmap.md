@@ -27,7 +27,7 @@ trading remains disabled by default and requires explicit human approval.
 | P1-02 | FastAPI application foundation and health endpoint | Complete |
 | P1-03-01 | PostgreSQL 17 Docker infrastructure | Complete |
 | P1-03-02 | SQLAlchemy database connection layer | Complete |
-| P1-03-03 | Alembic baseline and migration workflow | Planned |
+| P1-03-03 | Alembic baseline and migration workflow | In progress — database application pending confirmation |
 | P1-03-04 | Database integration test harness | Planned |
 
 ## Dependency order

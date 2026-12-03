@@ -22,8 +22,10 @@
 - [x] Session factory uses `autoflush=False` and `expire_on_commit=False`.
 - [x] FastAPI database dependency yields and closes request-scoped sessions.
 - [x] Connection testing uses `text("SELECT 1")` and has no import-time I/O.
-- [ ] Alembic baseline is added only after the SQLAlchemy connection layer is
-  accepted.
+- [x] Alembic configuration and an empty baseline revision are added after the
+  SQLAlchemy connection layer was accepted.
+- [ ] Alembic baseline is applied to the development database after explicit
+  confirmation.
 
 ## Quantitative-system criteria
 
