@@ -1,0 +1,46 @@
+# QuantLab Technical Decisions
+
+## TD-001: Local Monorepo
+
+QuantLab remains a local Monorepo with `backend`, `quant_core`, `frontend`,
+`tests`, `docs`, and local `storage`. Microservices are out of scope unless
+explicitly approved.
+
+## TD-002: Domain boundary
+
+`quant_core` must remain independent of FastAPI, React, and concrete brokers.
+API handlers coordinate application services; business logic does not live in
+route functions.
+
+## TD-003: PostgreSQL runtime
+
+Development PostgreSQL runs as PostgreSQL 17 through Docker Compose. The host
+binding is localhost-only and data is persisted in a Named Volume. The project
+root `.env` is the local source for Compose and Pydantic Settings; it is never
+committed.
+
+## TD-004: SQLAlchemy connection layer
+
+The first database layer uses SQLAlchemy 2 synchronous APIs with Psycopg 3:
+`create_engine`, `DeclarativeBase`, and `sessionmaker`. The engine is created
+from Settings, uses `pool_pre_ping`, bounded local pool settings, and a
+five-second driver connection timeout. It must not perform a connection at
+module import. Sessions are request-scoped and closed by a generator
+dependency.
+
+## TD-005: Schema ownership
+
+Alembic is the only schema-change mechanism. No business model or migration is
+created in P1-03-02.
+
+## TD-006: Time and trading safety
+
+Persisted timestamps are UTC; US market-session logic uses
+`America/New_York`. Live trading remains disabled by default, and no task may
+place real orders without explicit approval and independent risk validation.
+
+## TD-007: Validation standard
+
+Every implementation step must run the relevant Pytest, Ruff, and Mypy checks.
+Database integration tests must be explicitly marked or skipped when
+PostgreSQL is unavailable rather than reporting a false pass.

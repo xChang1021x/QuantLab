@@ -1,0 +1,35 @@
+# QuantLab Acceptance Criteria
+
+## Global criteria
+
+- [ ] A fresh Windows/Python 3.12 setup can install the declared project
+  dependencies.
+- [ ] FastAPI starts locally with documented commands.
+- [ ] PostgreSQL runs through Docker Compose with a localhost-only binding,
+  healthcheck, and persistent Named Volume.
+- [ ] `.env` and credentials are never tracked or logged.
+- [ ] Core tests, lint, and type checks run without lowering configured
+  standards.
+- [ ] Live trading is disabled by default and has no implicit order path.
+
+## P1 criteria
+
+- [x] Monorepo structure and Python package configuration exist.
+- [x] FastAPI app, versioned router, CORS allowlist, and health endpoint exist.
+- [x] PostgreSQL 17 Compose service is healthy and persistent.
+- [x] SQLAlchemy engine uses Pydantic Settings and `pool_pre_ping`.
+- [x] ORM base is defined with `DeclarativeBase` and no business models.
+- [x] Session factory uses `autoflush=False` and `expire_on_commit=False`.
+- [x] FastAPI database dependency yields and closes request-scoped sessions.
+- [x] Connection testing uses `text("SELECT 1")` and has no import-time I/O.
+- [ ] Alembic baseline is added only after the SQLAlchemy connection layer is
+  accepted.
+
+## Quantitative-system criteria
+
+- [ ] Market bars carry explicit availability timestamps.
+- [ ] Multi-timeframe alignment is based on availability time.
+- [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
+- [ ] Strategy logic is independent from FastAPI and broker execution.
+- [ ] Backtest runs record strategy, parameters, and data versions.
+- [ ] Paper trading and live trading remain isolated.

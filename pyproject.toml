@@ -33,6 +33,9 @@ include = ["backend*", "quant_core*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "integration: tests that require a running PostgreSQL instance",
+]
 
 [tool.ruff]
 line-length = 100

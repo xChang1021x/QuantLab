@@ -1,0 +1,50 @@
+# QuantLab Development Roadmap
+
+## Product scope
+
+QuantLab is a local quantitative trading platform for US stocks and ETFs. The
+delivery path is Research → Backtest → Paper Trading → Live Trading. Live
+trading remains disabled by default and requires explicit human approval.
+
+## Phase plan
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| P1 | Engineering and database infrastructure | In progress |
+| P2 | Market data providers, normalization, and validation | Planned |
+| P3 | Research datasets, indicators, and strategy interfaces | Planned |
+| P4 | Reproducible backtesting with costs and slippage | Planned |
+| P5 | Paper trading and broker simulation | Planned |
+| P6 | Independent risk controls and reconciliation | Planned |
+| P7 | Live-trading readiness review, without enabling live orders | Planned |
+| P8 | Frontend integration, operations, backup, and MVP acceptance | Planned |
+
+## P1 work packages
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P1-01 | Monorepo, Python tooling, and project rules | Complete |
+| P1-02 | FastAPI application foundation and health endpoint | Complete |
+| P1-03-01 | PostgreSQL 17 Docker infrastructure | Complete |
+| P1-03-02 | SQLAlchemy database connection layer | Complete |
+| P1-03-03 | Alembic baseline and migration workflow | Planned |
+| P1-03-04 | Database integration test harness | Planned |
+
+## Dependency order
+
+P1-03-02 must provide the engine, declarative base, session factory, and
+request-scoped session dependency before Alembic or business models are added.
+P1-03-03 must be completed before any database schema changes. Market data and
+trading modules must not bypass the database/session boundary.
+
+## MVP sequence after P1
+
+1. Establish provider-neutral market data contracts.
+2. Add historical data ingestion, provenance, availability timestamps, and
+   validation.
+3. Define reusable strategy interfaces shared by backtest and paper trading.
+4. Build a reproducible backtest engine with commissions, slippage, and
+   anti-lookahead tests.
+5. Add paper trading, risk checks, order identity, and reconciliation.
+6. Integrate the frontend and operational workflows.
+7. Complete backup/restore and acceptance tests before any live-trading review.
