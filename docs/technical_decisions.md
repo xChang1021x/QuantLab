@@ -119,3 +119,45 @@ The strategy name, implementation version, parameters, dataset ID, and data
 version form an immutable run identity with a deterministic SHA-256
 fingerprint. This record stays in `quant_core`; persistence and backtest
 result tables remain later concerns.
+
+
+## TD-017: Event-driven backtest clock and next-bar execution
+
+Backtest event processing is driven by market-data availability. Strategies
+may consume only bars with `available_at <= decision_time`. A signal generated
+from a bar cannot fill using that same bar's OHLC values. The default OHLC
+market-order execution opportunity is the open of the next eligible bar after
+the signal is available. Event instants are aware UTC; US session semantics
+use `America/New_York`. Equal-time event ordering must be deterministic and
+documented before the event loop is implemented.
+
+## TD-018: Pluggable commission and basis-point slippage
+
+Commission and slippage are independent configurable models, not hardcoded
+broker fee schedules. Money, prices, fees, and applicable quantities use
+`Decimal`. Slippage is expressed in basis points and is adverse to the trader:
+buy prices increase and sell prices decrease relative to the eligible
+next-bar-open reference price. Additional regulatory, exchange, borrow,
+financing, or tax charges require separately identified models. Cost model
+identity, versions, and parameters form part of the run fingerprint.
+
+## TD-019: Conservative OHLC intrabar uncertainty
+
+OHLC data does not reveal intrabar price order. The engine must not invent a
+price path or choose a favorable trigger sequence. Initial OHLC execution
+supports the defined next-bar-open market execution model; intrabar stop/limit
+fills are out of scope until a deterministic, explicitly conservative policy
+is specified. Ambiguous cases must be diagnosed, conservatively handled, or
+rejected, never silently resolved in the strategy's favor.
+
+## TD-020: Complete backtest run identity
+
+The deterministic SHA-256 fingerprint covers canonical strategy identity and
+parameters, dataset ID and data version, instruments/timeframes and interval,
+initial capital and base currency, commission and slippage model identities
+and parameters, event-clock/fill/ambiguity policies, and backtest engine
+version. Canonical UTF-8 JSON must be stable across mapping insertion order and
+reject non-finite numbers. `run_fingerprint` identifies the complete
+configuration; `backtest_result_id` uniquely identifies one actual execution,
+including repeated executions with the same fingerprint. A fingerprint alone
+does not prove deterministic outputs; that requires engine-level tests.

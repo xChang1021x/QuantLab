@@ -65,9 +65,11 @@ request-scoped session dependency before Alembic or business models are added.
 P1-03-03 must be completed before any database schema changes. Market data and
 trading modules must not bypass the database/session boundary.
 
-P4-01 establishes the approved contracts and configuration identity before any
-event loop or fill application is implemented. P4-02 may now implement the
-event-driven clock while preserving TD-017 through TD-020.
+P4-01 freezes and expresses the approved event-clock, cost, intrabar
+uncertainty, and result-identity contracts. The approved decisions are recorded
+in `docs/backtesting_contracts.md` as TD-017 through TD-020. P4-01 does not
+build the complete backtest engine. P4-02 through P4-06 implement and validate
+the engine in dependency order.
 
 ## MVP sequence after P1
 

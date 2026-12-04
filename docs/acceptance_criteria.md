@@ -64,11 +64,7 @@
 - [x] Look-ahead tests prove that bars remain invisible before their
   availability time.
 - [x] Market bars carry explicit availability timestamps.
-- [ ] Multi-timeframe alignment is based on availability time.
-- [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
-- [x] Strategy logic is independent from FastAPI and broker execution.
-- [ ] Backtest runs record strategy, parameters, and data versions.
-- [ ] Paper trading and live trading remain isolated.
+- [x] Multi-timeframe alignment is based on availability time.
 
 ## P4 design baseline — approved, implementation pending
 
