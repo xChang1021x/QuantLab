@@ -76,12 +76,27 @@
   conservative/reject behavior is specified.
 - [x] TD-020 approved: complete run fingerprint inputs and distinct result ID
   semantics are specified.
-- [ ] P4-01 implementation: immutable contracts/configuration and focused tests.
-- [ ] P4-02: event-driven backtest clock and event loop.
-- [ ] P4-03: order fills, commissions, and slippage.
-- [ ] P4-04: account, positions, and portfolio ledger.
+- [x] P4-01 implementation: immutable contracts/configuration and focused tests.
+- [x] P4-02: event-driven backtest clock and event loop.
+- [x] Availability events are ordered by UTC availability time with
+  deterministic equal-time tie-breakers.
+- [x] Strategy evaluations consume only bars available at the event time and
+  return intent without creating orders or fills.
+- [x] P4-03: order fills, commissions, and slippage.
+- [x] Market fills use only a later eligible bar open and apply adverse
+  Decimal slippage before explicit commission calculation.
+- [x] Fill records preserve client-order identity, execution price, costs,
+  currencies, and cost-model identities without maintaining an account ledger.
+- [x] P4-04: account, positions, and portfolio ledger.
+- [x] Long-only USD cash accounting rejects negative cash, short positions,
+  oversells, and buys that exceed available cash.
+- [x] Moving weighted-average cost basis includes buy commission and retains
+  cumulative realized P&L after full close.
+- [x] Fill processing is atomic, deterministic, auditable, and idempotent by
+  fill ID with conflicts rejected.
+- [x] Point-in-time valuation records price time and completeness; missing and
+  future prices are handled explicitly without zero substitution.
 - [ ] P4-05: backtest results and performance metrics.
 - [ ] P4-06: end-to-end validation and reproducibility.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.
-- [ ] Paper trading and live trading remain isolated.

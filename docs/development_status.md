@@ -3,11 +3,10 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-01 — implement the approved backtest simulation contracts.
+- Current task: P4-05 planning gate — define result and performance semantics.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
-- P3 recovery point: `d6a79192f9d01541c715e8a21044bc5f80809a6f`.
-- P4-01 implementation and validation: not yet recorded.
+- P4-01 implementation and validation: complete; see the record below.
 
 ## Completed work
 
@@ -40,12 +39,75 @@
 The full normative specification and Codex work instructions are in
 `docs/backtesting_contracts.md`.
 
+## P4-01 completed
+
+- Added immutable event/decision/execution contracts with UTC validation and
+  next-eligible-bar-open enforcement that rejects same-bar fills.
+- Added pluggable `CommissionModel` and `SlippageModel` protocols plus
+  explicit per-share commission and basis-point slippage reference models.
+- Added named/versioned intrabar ambiguity policy and diagnostic types without
+  inventing an OHLC price path.
+- Added complete `BacktestConfig` and `BacktestRunIdentity` canonical JSON and
+  SHA-256 fingerprint coverage for all TD-020 inputs.
+- Added independent UUID-backed `BacktestResultId` values for repeated runs.
+- Added focused unit tests; no engine, ledger, metrics, persistence, broker,
+  API, frontend, or live-order path was added.
+- Validation: 58 Pytest tests passed, Ruff passed, Mypy passed for 35 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
+## P4-02 completed
+
+- Added `AvailabilityEventClock`, ordered by bar availability with deterministic
+  timestamp/exchange/symbol/timeframe tie-breakers.
+- Added half-open UTC event filtering and duplicate availability-event checks.
+- Added `BacktestEventLoop` and immutable `StrategyEvaluation` records; each
+  strategy evaluation receives a point-in-time context at the event time.
+- The loop emits strategy intent only; it does not submit orders, fill trades,
+  apply costs, maintain a ledger, or calculate metrics.
+- Added `docs/event_driven_clock.md` and future-data visibility tests.
+- Validation: 61 Pytest tests passed, Ruff passed, Mypy passed for 37 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
+## P4-03 completed
+
+- Added immutable `MarketOrder` records with client-order identity, signal
+  scope, instrument/timeframe matching, and positive Decimal quantities.
+- Added `fill_market_order` for the approved later-bar-open market fill path.
+- Applied pluggable adverse slippage before calculating named commission costs.
+- Added immutable `MarketOrderFill` records with execution price, gross
+  notional, commission currency, slippage notional, and model identities.
+- No account balance, position, broker, persistence, or live-order behavior was
+  added.
+- Validation: 64 Pytest tests passed, Ruff passed, Mypy passed for 38 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
+## P4-04 completed
+
+- Added the immutable `LedgerPolicy` and included account, cost-basis, cash,
+  and valuation semantics in `BacktestConfig` identity serialization.
+- Added `PortfolioLedger` for immediate, atomic Long-only USD cash accounting.
+- Added moving weighted-average positions, buy/sell constraints, cumulative
+  realized P&L, and explicit full-close residual reset.
+- Added fill-ID idempotency/conflict detection and monotonic deterministic
+  event ordering with audit snapshots and applied fills.
+- Added point-in-time raw-price valuation with complete/incomplete status;
+  missing prices are never converted to zero and future prices are rejected.
+- Added `docs/portfolio_accounting.md` and the independent 50,000 USD
+  acceptance calculation.
+- Validation: 73 Pytest tests passed, 2 PostgreSQL integration tests skipped
+  because PostgreSQL was unavailable, Ruff passed, Mypy passed for 39 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-01: implement immutable, validated, framework-independent backtesting
-contracts/configuration and focused tests only. Do not implement the complete
-event loop, portfolio ledger, performance metrics, database persistence,
-broker integration, API, frontend, or live-order path.
+P4-05 planning gate: define the approved result record, performance metric
+definitions, benchmark/cost presentation, and reproducibility evidence before
+implementing result or metrics behavior. Do not infer financial reporting
+semantics from the current ledger alone.
 
 ## Recovery instructions
 
@@ -54,6 +116,7 @@ From the repository root:
 ```powershell
 git status
 git switch codex/p4-01-backtest-contracts
+docker compose ps
 git log -5 --oneline
 ```
 

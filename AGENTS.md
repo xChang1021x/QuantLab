@@ -88,3 +88,4 @@ Before completing a task:
 - Do not silently change public interfaces.
 - Do not claim tests passed unless they were executed.
 - Update documentation when architecture changes.
+- Git Commit when A Mission Completed
