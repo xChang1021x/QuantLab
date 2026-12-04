@@ -131,7 +131,10 @@
 - [x] P4-06-04 records snapshot IDs, marks, cash, quantities, market values,
   P&L, completeness status, and curve idempotency/conflict behavior; valuation
   rules are included in the backtest fingerprint.
-- [ ] P4-06-05: pure-Python end-to-end backtest engine result assembly.
+- [x] P4-06-05: pure-Python end-to-end runner connects availability events,
+  strategy intent, target sizing, opening execution, ledger snapshots,
+  point-in-time valuation, equity curves, and `BacktestResult` assembly using
+  fixed in-memory integration data.
 - [ ] P4-06-06: Golden Test and end-to-end integration suite.
 - [ ] P4-06-07: repeat-run reproducibility and digest evidence.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,

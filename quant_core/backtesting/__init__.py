@@ -110,6 +110,12 @@ from quant_core.backtesting.position_sizing import (
     TargetPositionResolver,
 )
 from quant_core.backtesting.results import BacktestResult
+from quant_core.backtesting.runner import (
+    BacktestRun,
+    BacktestRunner,
+    BacktestRunnerError,
+    BacktestRunnerInput,
+)
 from quant_core.backtesting.scheduler import (
     EventScheduleError,
     ExecutionDiagnostic,
@@ -147,6 +153,10 @@ __all__ = [
     "BacktestConfig",
     "BacktestEventLoop",
     "BacktestResult",
+    "BacktestRun",
+    "BacktestRunner",
+    "BacktestRunnerError",
+    "BacktestRunnerInput",
     "BacktestResultId",
     "BacktestRunIdentity",
     "BacktestSignal",

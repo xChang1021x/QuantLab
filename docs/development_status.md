@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-06-03 planned — pending-order execution bridge.
+- Current task: P4-06-06 next — Golden Test and end-to-end integration evidence.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-058 in `docs/technical_decisions.md`.
@@ -211,12 +211,39 @@ The full normative specification and Codex work instructions are in
 - `git diff --check` passed.
 - Existing FastAPI/httpx deprecation warning remains non-fatal.
 
+## P4-06-05 completed
+
+- Added `BacktestRunnerInput` and `BacktestRunner` as a pure-Python
+  coordinator over the existing clock, strategy loop, target resolver, order
+  queue, opening scheduler, execution bridge, ledger, valuation recorder,
+  analytics, and result assembly.
+- Enforced explicit opening-before-data-before-session-close ordering, fresh
+  strategy instances, point-in-time strategy contexts, exclusive end-of-run
+  cancellation, and no forced liquidation.
+- Added `tests/integration/test_backtest_runner.py` with fixed in-memory
+  scenarios for buy/flat, same-timestamp causality, short and cash rejection,
+  incomplete valuation, GTC overnight execution, result creation, and repeat
+  digest behavior.
+- Added `docs/backtest_runner.md`. No database, API, frontend, broker, paper,
+  or live-trading path was added.
+
+## P4-06-05 validation record
+
+- Focused runner tests: 10 passed after correcting assertions to the existing
+  fill-based trade and cost-statistics contracts.
+- Full Pytest: 119 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 54 source files.
+- `git diff --check` passed.
+- Pytest retains the existing FastAPI/httpx deprecation warning; it is
+  non-fatal and unrelated to the runner.
+
 ## Next task
 
-P4-06-05: connect the availability event loop, strategy intent, order queue,
-execution bridge, snapshot capture, valuation recorder, analytics, and
-immutable result assembly into a pure-Python backtest runner. Preserve all
-P4-06-04 incomplete-data and session-boundary rules.
+P4-06-06: add the independent Golden Test and complete end-to-end evidence for
+the runner, including hand calculations, multi-instrument deterministic FIFO,
+and final P4 acceptance mapping.
 
 ## Recovery instructions
 
@@ -242,8 +269,8 @@ is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
-- No complete backtest engine exists yet.
-- P4-06-05 has not yet connected the separate components into a full runner.
+- P4-06-06 Golden Test and final end-to-end evidence are not complete yet.
+- The runner consumes caller-supplied opening events and valuation prices.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.

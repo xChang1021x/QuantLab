@@ -68,16 +68,34 @@ class OpeningEventExecutionBridge:
         outcomes: list[ExecutionOutcome] = []
         diagnostics: list[ExecutionDiagnostic] = []
         for event in self._scheduler.events:
-            step = self._scheduler.process(event, self._queue)
-            steps.append(step)
-            diagnostics.extend(step.diagnostics)
-            for order in step.eligible_orders:
-                outcome = self._execute(order, event=step.event)
-                outcomes.append(outcome)
-                if outcome.diagnostic is not None:
-                    diagnostics.append(outcome.diagnostic)
-        cancellations = self._queue.cancel_all(at=self._scheduler.end)
+            result = self.process_event(event)
+            steps.extend(result.steps)
+            outcomes.extend(result.outcomes)
+            diagnostics.extend(result.diagnostics)
+        cancellations = self.finalize()
         return ExecutionRun(tuple(steps), tuple(outcomes), cancellations, tuple(diagnostics))
+
+    def process_event(self, event: object) -> ExecutionRun:
+        """Process one opening event for interleaving with strategy events."""
+
+        from quant_core.backtesting.execution_events import OpeningEvent
+
+        if not isinstance(event, OpeningEvent):
+            raise TypeError("execution bridge received an invalid opening event")
+        step = self._scheduler.process(event, self._queue)
+        outcomes: list[ExecutionOutcome] = []
+        diagnostics = list(step.diagnostics)
+        for order in step.eligible_orders:
+            outcome = self._execute(order, event=step.event)
+            outcomes.append(outcome)
+            if outcome.diagnostic is not None:
+                diagnostics.append(outcome.diagnostic)
+        return ExecutionRun((step,), tuple(outcomes), (), tuple(diagnostics))
+
+    def finalize(self) -> tuple[QueuedOrder, ...]:
+        """Cancel remaining orders at the exclusive backtest boundary."""
+
+        return self._queue.cancel_all(at=self._scheduler.end)
 
     def _execute(self, order: object, *, event: object) -> ExecutionOutcome:
         """Attempt one full fill and commit queue status only after ledger success."""
