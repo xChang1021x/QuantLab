@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-06 planning gate — define end-to-end engine and
-  reproducibility evidence.
+- Current task: P4-06-01 complete — integration audit and implementation plan;
+  P4-06-02 pending human confirmation of execution and sizing policies.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-036 in `docs/technical_decisions.md`.
@@ -128,9 +128,10 @@ The full normative specification and Codex work instructions are in
 
 ## Next task
 
-P4-06 planning gate: define the complete event-driven engine scope, end-to-end
-fixtures, and reproducibility evidence. Do not start P4-06 until its engine,
-accounting integration, and acceptance boundaries are explicitly approved.
+P4-06-02: implement the approved strategy-intent/order bridge and explicit
+next-bar-open execution-opportunity scheduler. This is blocked pending human
+confirmation of G-01 (sizing/short-target behavior) and G-02 (open-event
+availability semantics) in `docs/p4_end_to_end_validation_plan.md`.
 
 ## Recovery instructions
 
@@ -146,6 +147,8 @@ git log -5 --oneline
 Preserve local changes. Do not delete the PostgreSQL Volume, reset the branch,
 or alter database state. Read `AGENTS.md`, `docs/backtesting_contracts.md`,
 and `docs/backtest_performance.md` before implementation.
+The P4-06-01 audit and recovery plan is in
+`docs/p4_end_to_end_validation_plan.md`.
 
 ## Known limitations
 

@@ -56,7 +56,7 @@ trading remains disabled by default and requires explicit human approval.
 | P4-03 | Order fills, commissions, and slippage | Complete |
 | P4-04 | Account, positions, and portfolio ledger | Complete |
 | P4-05 | Backtest results and performance metrics | Complete |
-| P4-06 | End-to-end validation and reproducibility | Planning gate |
+| P4-06 | End-to-end validation and reproducibility | Planning complete — pending approval |
 
 ## Dependency order
 
@@ -72,6 +72,13 @@ build the complete backtest engine. P4-02 through P4-05 implement the
 framework-independent simulation and result contracts in dependency order.
 P4-06 remains a planning gate until its end-to-end engine scope, reproducibility
 evidence, and acceptance fixtures are explicitly approved.
+
+P4-06-01 completed the read-only integration audit and recorded the proposed
+implementation sequence, gaps, risks, and Golden Test in
+`docs/p4_end_to_end_validation_plan.md`. P4-06-02 must not begin until the
+next-bar-open availability boundary and strategy-intent sizing policy are
+confirmed; these decisions cannot be inferred from the existing component
+contracts.
 
 ## MVP sequence after P1
 

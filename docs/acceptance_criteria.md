@@ -109,6 +109,15 @@
 - [x] P4-05 extends run identity with sampling, annualization, risk-free,
   metric-rule, Decimal, and benchmark dimensions; result digest excludes the
   independent result ID.
-- [ ] P4-06: end-to-end validation and reproducibility.
+- [x] P4-06-01: integration audit, gap register, implementation sequence,
+  Golden Test design, end-to-end fixture design, and final P4 acceptance
+  standard are documented.
+- [ ] P4-06-02: approved strategy-intent/order sizing bridge and explicit
+  next-bar-open execution-opportunity semantics.
+- [ ] P4-06-03: deterministic pending-order execution bridge.
+- [ ] P4-06-04: ledger valuation and equity-curve recording integration.
+- [ ] P4-06-05: pure-Python end-to-end backtest engine result assembly.
+- [ ] P4-06-06: Golden Test and end-to-end integration suite.
+- [ ] P4-06-07: repeat-run reproducibility and digest evidence.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.
