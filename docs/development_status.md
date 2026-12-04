@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-03 — implement order fills, commissions, and slippage.
+- Current task: P4-04 — implement the account, positions, and portfolio ledger.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
 - P4-01 implementation and validation: complete; see the record below.
@@ -70,12 +70,25 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-03 completed
+
+- Added immutable `MarketOrder` records with client-order identity, signal
+  scope, instrument/timeframe matching, and positive Decimal quantities.
+- Added `fill_market_order` for the approved later-bar-open market fill path.
+- Applied pluggable adverse slippage before calculating named commission costs.
+- Added immutable `MarketOrderFill` records with execution price, gross
+  notional, commission currency, slippage notional, and model identities.
+- No account balance, position, broker, persistence, or live-order behavior was
+  added.
+- Validation: 64 Pytest tests passed, Ruff passed, Mypy passed for 38 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-03: implement order fills, commissions, and slippage only. Preserve the
-P4-01 and P4-02 contracts; do not add portfolio accounting, performance
-metrics, database persistence, broker integration, API, frontend, or
-live-order paths.
+P4-04: implement account, positions, and portfolio ledger only. Preserve the
+P4-01 through P4-03 contracts; do not add performance metrics, database
+persistence, broker integration, API, frontend, or live-order paths.
 
 ## Recovery instructions
 

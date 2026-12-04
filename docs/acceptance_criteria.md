@@ -82,7 +82,11 @@
   deterministic equal-time tie-breakers.
 - [x] Strategy evaluations consume only bars available at the event time and
   return intent without creating orders or fills.
-- [ ] P4-03: order fills, commissions, and slippage.
+- [x] P4-03: order fills, commissions, and slippage.
+- [x] Market fills use only a later eligible bar open and apply adverse
+  Decimal slippage before explicit commission calculation.
+- [x] Fill records preserve client-order identity, execution price, costs,
+  currencies, and cost-model identities without maintaining an account ledger.
 - [ ] P4-04: account, positions, and portfolio ledger.
 - [ ] P4-05: backtest results and performance metrics.
 - [ ] P4-06: end-to-end validation and reproducibility.

@@ -22,6 +22,7 @@ from quant_core.backtesting.costs import (
     PerShareCommission,
     SlippageModel,
 )
+from quant_core.backtesting.fills import MarketOrder, MarketOrderFill, fill_market_order
 from quant_core.backtesting.identity import (
     BacktestConfig,
     BacktestResultId,
@@ -45,8 +46,11 @@ __all__ = [
     "IntrabarAmbiguityDiagnostic",
     "IntrabarAmbiguityPolicy",
     "MarketDataAvailable",
+    "MarketOrder",
+    "MarketOrderFill",
     "OrderSide",
     "PerShareCommission",
     "SlippageModel",
     "StrategyEvaluation",
+    "fill_market_order",
 ]
