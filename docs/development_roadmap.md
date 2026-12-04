@@ -13,7 +13,7 @@ trading remains disabled by default and requires explicit human approval.
 | P1 | Engineering and database infrastructure | Complete |
 | P2 | Market data providers, normalization, and validation | Complete |
 | P3 | Research datasets, indicators, and strategy interfaces | Complete |
-| P4 | Reproducible backtesting with costs and slippage | In progress |
+| P4 | Reproducible backtesting with costs and slippage | Complete |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
 | P7 | Live-trading readiness review, without enabling live orders | Planned |
@@ -56,7 +56,7 @@ trading remains disabled by default and requires explicit human approval.
 | P4-03 | Order fills, commissions, and slippage | Complete |
 | P4-04 | Account, positions, and portfolio ledger | Complete |
 | P4-05 | Backtest results and performance metrics | Complete |
-| P4-06 | End-to-end validation and reproducibility | In progress |
+| P4-06 | End-to-end validation and reproducibility | Complete |
 
 ## Dependency order
 
@@ -87,7 +87,8 @@ queue and opening-event execution bridge. P4-06-04 adds snapshot-based
 valuation and event/session-close equity recording. P4-06-05 now connects
 those components through a pure-Python runner. P4-06-06 added independent
 Golden Test evidence; P4-06-07 adds cross-process identity and result-integrity
-verification without changing trading behavior.
+verification without changing trading behavior. P4-06-08 completed the final
+acceptance matrix and formally closed P4 for the approved pure-Python scope.
 
 ## P4-06 subtask status
 
@@ -100,6 +101,7 @@ verification without changing trading behavior.
 | P4-06-05 | Pure-Python end-to-end runner | Complete |
 | P4-06-06 | Golden and end-to-end integration tests | Complete |
 | P4-06-07 | Reproducibility and digest evidence | Complete |
+| P4-06-08 | Final acceptance and phase closure | Complete |
 
 ## MVP sequence after P1
 
@@ -108,7 +110,7 @@ verification without changing trading behavior.
    validation.
 3. Define reusable strategy interfaces shared by backtest and paper trading.
 4. Build a reproducible backtest engine with commissions, slippage, and
-   anti-lookahead tests.
+   anti-lookahead tests. **Complete for the approved pure-Python P4 scope.**
 5. Add paper trading, risk checks, order identity, and reconciliation.
 6. Integrate the frontend and operational workflows.
 7. Complete backup/restore and acceptance tests before any live-trading review.

@@ -3,10 +3,10 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4 final acceptance review after P4-06-07.
+- Current task: P4 closed; awaiting human acceptance before P5 planning.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
-  TD-058 in `docs/technical_decisions.md`.
+  TD-064 in `docs/technical_decisions.md`.
 - P4-01 through P4-05 implementation and validation: complete; see the
   records below.
 
@@ -287,11 +287,39 @@ The full normative specification and Codex work instructions are in
 - `git diff --check` passed.
 - Existing FastAPI/httpx deprecation warning remains non-fatal.
 
+## P4-06-08 completed
+
+- Reviewed the complete P4 data, research, strategy, execution, accounting,
+  valuation, analytics, result-identity and reproducibility chain against the
+  implementation and tests.
+- Added `docs/p4_final_acceptance_report.md` with a machine-readable and
+  human-readable acceptance matrix, TD-001 through TD-064 review, Golden Test
+  evidence, reproducibility evidence, limitations, and P5 prerequisites.
+- P4 is closed for the approved pure-Python scope. PostgreSQL integration,
+  complete multi-instrument cash contention in the Runner, composite
+  multi-timeframe strategy context, and quantity-aware partial-sell Runner
+  signals remain explicitly outside the verified scope.
+- No database schema, API, frontend, broker, paper-trading, or live-trading
+  behavior was added.
+
+## P4-06-08 validation record
+
+- Full Pytest: 126 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable; one existing FastAPI/httpx deprecation warning
+  remained non-fatal.
+- Ruff passed.
+- Mypy passed with no issues in 55 source files.
+- Cross-process reproducibility script passed; all compared result fields
+  matched, Result IDs were distinct, and all seven configured identity
+  variations changed the Run Fingerprint.
+- `git diff --check` passed before final documentation changes.
+- Final acceptance report: `docs/p4_final_acceptance_report.md`.
+
 ## Next task
 
-P4 final acceptance review: review the complete P4 acceptance matrix and
-approve the transition to the next phase. No additional P4-06 implementation
-is started automatically.
+Human acceptance of the P4 closure, followed by a separately scoped P5 Paper
+Trading design and risk-control review. Do not infer broker or live-trading
+authorization from the P4 closure.
 
 ## Recovery instructions
 
@@ -317,7 +345,8 @@ is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
-- P4 final acceptance review is pending human review.
+- P4 final acceptance report is complete and awaits human review.
+- PostgreSQL integration remains unverified in the current environment.
 - The runner consumes caller-supplied opening events and valuation prices.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.

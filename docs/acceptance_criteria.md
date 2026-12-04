@@ -66,7 +66,7 @@
 - [x] Market bars carry explicit availability timestamps.
 - [x] Multi-timeframe alignment is based on availability time.
 
-## P4 design baseline — approved, implementation pending
+## P4 design baseline — implemented and finally accepted for pure-Python scope
 
 - [x] TD-017 approved: event-driven clock and next-eligible-bar-open market
   execution semantics are specified.
@@ -142,5 +142,20 @@
 - [x] P4-06-07: cross-process repeat-run reproducibility, canonical result
   summary comparison, configuration variation matrix, Result ID isolation,
   and machine-readable verification evidence.
-- [ ] Backtest runs record strategy, parameters, data versions, costs,
+- [x] P4-06-08: final P4 module review, technical-decision consistency review,
+  complete acceptance matrix, Golden Test and cross-process evidence archive,
+  limitation classification, and phase-closure report.
+- [x] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.
+
+### P4 closure boundaries
+
+- [x] Pure-Python Backtest Runner, ledger, valuation, curves, analytics and
+  immutable result envelope are integrated and validated.
+- [x] Golden Test, same-process determinism and cross-process reproducibility
+  evidence are recorded in `docs/p4_final_acceptance_report.md`.
+- [ ] PostgreSQL integration is not verified when the local PostgreSQL service
+  is unavailable; skipped tests are not treated as passes.
+- [ ] Complete multi-instrument cash competition, composite multi-timeframe
+  strategy context, and quantity-aware partial-sell Runner signals remain
+  deferred and are not part of the P4 closure claim.
