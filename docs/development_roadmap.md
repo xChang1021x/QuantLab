@@ -12,7 +12,7 @@ trading remains disabled by default and requires explicit human approval.
 | --- | --- | --- |
 | P1 | Engineering and database infrastructure | Complete |
 | P2 | Market data providers, normalization, and validation | Complete |
-| P3 | Research datasets, indicators, and strategy interfaces | Next |
+| P3 | Research datasets, indicators, and strategy interfaces | In progress |
 | P4 | Reproducible backtesting with costs and slippage | Planned |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
@@ -43,8 +43,8 @@ trading remains disabled by default and requires explicit human approval.
 
 | ID | Work package | Status |
 | --- | --- | --- |
-| P3-01 | Research dataset and strategy interface foundation | Next |
-| P3-02 | Indicator calculation contracts and look-ahead tests | Planned |
+| P3-01 | Research dataset and strategy interface foundation | Complete |
+| P3-02 | Indicator calculation contracts and look-ahead tests | Next |
 | P3-03 | Strategy versioning and parameter records | Planned |
 
 ## Dependency order

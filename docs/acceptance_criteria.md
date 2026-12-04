@@ -49,6 +49,10 @@
   reference bar before it is available.
 - [x] Alignment utilities reject unordered, availability-regressing, or
   mixed-instrument sequences without silently repairing them.
+- [x] Research dataset queries are point-in-time and expose dataset/data
+  version metadata.
+- [x] Strategy interfaces consume point-in-time context and emit intent rather
+  than broker orders or execution instructions.
 - [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.

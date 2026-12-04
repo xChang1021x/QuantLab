@@ -94,3 +94,12 @@ Multi-timeframe utilities align reference bars to an anchor bar using
 timestamps, non-decreasing availability times, and one instrument per sequence.
 They never sort, forward-fill unavailable data, or invent missing reference
 bars; missing data remains explicit for the caller to handle.
+
+## TD-014: Research and strategy boundary
+
+Research datasets expose read-only point-in-time views keyed by instrument and
+timeframe. Strategy contexts carry only bars available at the UTC decision time
+plus dataset and data-version identity. Strategies return target intent signals,
+not broker orders; sizing, risk, routing, and execution remain separate so the
+same strategy interface can be reused by research, backtesting, and paper
+trading.

@@ -3,9 +3,9 @@
 ## Current position
 
 - Current phase: P3 — research system.
-- Current task: P3-01 — research dataset and strategy interface foundation.
-- Branch: `codex/p2-04-timeframe-alignment`.
-- Recovery point before this task: commit `48ef4e5` on the prior feature branch.
+- Current task: P3-02 — indicator calculation contracts and look-ahead tests.
+- Branch: `codex/p3-01-research-strategy-foundation`.
+- Recovery point before this task: commit `8ecd4c0` on the prior feature branch.
 - Working tree at task start: one pre-existing `AGENTS.md` modification.
 
 ## Completed work
@@ -130,11 +130,26 @@
 - Validation: 33 Pytest tests passed, Ruff passed, and Mypy passed for 26 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P3-01 completed
+
+- Added `ResearchDataset` and immutable `InMemoryResearchDataset` foundations
+  with dataset IDs and data versions.
+- Dataset queries enforce point-in-time visibility using
+  `bar.available_at <= as_of` and half-open timestamp windows.
+- Added `StrategyContext` with instrument, timeframe, UTC decision time,
+  point-in-time bars, dataset ID, and data version.
+- Added the reusable `Strategy` Protocol and `StrategySignal` intent types;
+  strategy output is not a broker order and contains no execution logic.
+- Added `docs/research_strategy_foundation.md` and tests for future-data
+  rejection, reproducibility metadata, and strategy signal boundaries.
+- Validation: 41 Pytest tests passed, Ruff passed, and Mypy passed for 29 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P3-01: define the research dataset and strategy interface foundation. Reuse
-the market data contracts and availability-time semantics; do not implement
-indicators or backtesting until the strategy boundary is explicit.
+P3-02: define indicator calculation contracts with explicit look-ahead tests.
+Indicators must consume point-in-time data and preserve the shared strategy
+boundary; do not build a backtest engine in this task.
 
 ## Recovery instructions
 
@@ -142,7 +157,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p2-04-timeframe-alignment
+git switch codex/p3-01-research-strategy-foundation
 docker compose ps
 ```
 
