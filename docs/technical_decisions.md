@@ -49,6 +49,13 @@ PostgreSQL is unavailable rather than reporting a false pass.
 
 Alembic configuration and an empty baseline revision may be created and
 validated offline autonomously. Applying the baseline to PostgreSQL is a
-separate gated action because it writes the `alembic_version` table. It
-requires explicit confirmation before execution. No business table may be
+separate gated action because it writes the `alembic_version` table; it was
+applied only after explicit continuation authorization. No business table was
 added as part of the baseline.
+
+## TD-009: Integration test isolation
+
+Database integration tests use the configured SQLAlchemy session factory only
+for read-only connectivity checks at this stage. Each fixture rolls back and
+closes its Session, and unavailable PostgreSQL causes a clear skip rather than
+a false pass. Business test data and schema changes remain out of scope.

@@ -2,8 +2,8 @@
 
 ## Current position
 
-- Current phase: P1 — engineering and database infrastructure.
-- Current task: P1-03-03 — Alembic baseline and migration workflow.
+- Current phase: P2 — market data system.
+- Current task: P2-01 — provider-neutral market data contracts and metadata.
 - Branch: `codex/p1-03-03-alembic`.
 - Recovery point before this task: commit `a8a49a1` on the prior feature branch.
 - Working tree at task start: clean.
@@ -24,8 +24,8 @@
   exposing them in logs or documentation.
 - `LIVE_TRADING_ENABLED` remains disabled.
 - SQLAlchemy 2 and Psycopg 3 connection infrastructure is implemented.
-- Alembic configuration and an empty baseline revision exist; the baseline has
-  not been applied to PostgreSQL.
+- Alembic configuration and an empty baseline revision exist; the baseline is
+  applied to PostgreSQL at `0001_baseline`.
 - No business table exists.
 
 ## P1-03-02 completed
@@ -43,7 +43,7 @@
 - Validation: 5 Pytest tests passed, Ruff passed, and Mypy passed for 21 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
-## P1-03-03 implementation status
+## P1-03-03 implementation record
 
 - Added `alembic.ini`, `migrations/env.py`,
   `migrations/script.py.mako`, and the empty `0001_baseline` revision.
@@ -52,18 +52,30 @@
 - `alembic heads`, `alembic history`, and `alembic upgrade head --sql` passed.
 - The generated offline SQL contains only the Alembic version table and no
   business tables.
-- `alembic current` connected successfully; the database has no
-  `alembic_version` table yet.
-- `alembic check` correctly reports that the target database is not up to date.
-- `alembic upgrade head` was not executed because it would write the version
-  table and requires explicit confirmation under TD-008.
+- `alembic current` reports `0001_baseline (head)`.
+- `alembic check` reports no new upgrade operations.
+
+## P1-03-03 completed
+
+- The development database now reports revision `0001_baseline (head)`.
+- `alembic check` reports no new upgrade operations.
+- The database contains the Alembic version table and no business tables.
+
+## P1-03-04 completed
+
+- Added `tests/integration/conftest.py` with a PostgreSQL-aware Session fixture.
+- The fixture skips clearly when PostgreSQL is unavailable and always rolls
+  back and closes the Session after each test.
+- Added a session-level `SELECT 1` integration test without creating tables or
+  persistent test data.
+- Validation: 6 Pytest tests passed, Ruff passed, and Mypy passed.
 
 ## Next task
 
-P1-03-03 database application is pending explicit confirmation because it will
-write the Alembic version table. After that confirmation, run the upgrade,
-verify the version, and then move to P1-03-04. Do not add business tables until
-the workflow is accepted.
+P2-01: define provider-neutral market data contracts, including symbol,
+exchange, timeframe, timestamp, availability timestamp, source, and data
+version metadata. Do not implement a concrete provider before the contracts
+and validation rules are documented.
 
 ## Recovery instructions
 
@@ -80,7 +92,8 @@ latest status entry and the current Git diff.
 
 ## Known limitations
 
-- Alembic baseline application is intentionally deferred pending confirmation;
-  business schema work is deferred.
+- No business schema has been added yet; future schema changes must use
+  Alembic.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.
+- Pytest emits one existing FastAPI/httpx deprecation warning.

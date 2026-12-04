@@ -24,8 +24,10 @@
 - [x] Connection testing uses `text("SELECT 1")` and has no import-time I/O.
 - [x] Alembic configuration and an empty baseline revision are added after the
   SQLAlchemy connection layer was accepted.
-- [ ] Alembic baseline is applied to the development database after explicit
+- [x] Alembic baseline is applied to the development database after explicit
   confirmation.
+- [x] Database integration tests provide a rollback/close fixture and skip
+  clearly when PostgreSQL is unavailable.
 
 ## Quantitative-system criteria
 

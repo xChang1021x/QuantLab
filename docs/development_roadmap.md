@@ -10,8 +10,8 @@ trading remains disabled by default and requires explicit human approval.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| P1 | Engineering and database infrastructure | In progress |
-| P2 | Market data providers, normalization, and validation | Planned |
+| P1 | Engineering and database infrastructure | Complete |
+| P2 | Market data providers, normalization, and validation | Next |
 | P3 | Research datasets, indicators, and strategy interfaces | Planned |
 | P4 | Reproducible backtesting with costs and slippage | Planned |
 | P5 | Paper trading and broker simulation | Planned |
@@ -27,8 +27,8 @@ trading remains disabled by default and requires explicit human approval.
 | P1-02 | FastAPI application foundation and health endpoint | Complete |
 | P1-03-01 | PostgreSQL 17 Docker infrastructure | Complete |
 | P1-03-02 | SQLAlchemy database connection layer | Complete |
-| P1-03-03 | Alembic baseline and migration workflow | In progress — database application pending confirmation |
-| P1-03-04 | Database integration test harness | Planned |
+| P1-03-03 | Alembic baseline and migration workflow | Complete |
+| P1-03-04 | Database integration test harness | Complete |
 
 ## Dependency order
 
