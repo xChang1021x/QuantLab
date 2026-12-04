@@ -45,6 +45,10 @@
   result warnings without mutating provider output.
 - [x] Provenance records and a persistence Protocol preserve source, version,
   request interval, price state, and ingestion time.
+- [x] Multi-timeframe alignment uses availability time and never exposes a
+  reference bar before it is available.
+- [x] Alignment utilities reject unordered, availability-regressing, or
+  mixed-instrument sequences without silently repairing them.
 - [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.

@@ -87,12 +87,10 @@ state violations are blocking errors. Provenance is represented by an
 immutable core record and a Protocol so database persistence can be added at a
 separate adapter boundary without coupling `quant_core` to SQLAlchemy.
 
-## TD-010: Market data contract semantics
+## TD-013: Multi-timeframe availability alignment
 
-Provider-neutral market data contracts live in `quant_core.data` and use only
-standard-library types. A bar timestamp represents the completed bar's end or
-close instant. `available_at` represents the earliest instant the bar may be
-consumed and must be greater than or equal to the bar timestamp. Both are aware
-UTC datetimes. OHLC values use `Decimal`, and each bar records source, data
-version, and raw/adjusted price state. Concrete providers must normalize into
-these contracts at the adapter boundary.
+Multi-timeframe utilities align reference bars to an anchor bar using
+`reference.available_at <= anchor.available_at`. They require chronological bar
+timestamps, non-decreasing availability times, and one instrument per sequence.
+They never sort, forward-fill unavailable data, or invent missing reference
+bars; missing data remains explicit for the caller to handle.

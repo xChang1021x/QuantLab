@@ -2,10 +2,10 @@
 
 ## Current position
 
-- Current phase: P2 — market data system.
-- Current task: P2-04 — multi-timeframe alignment and availability-time utilities.
-- Branch: `codex/p2-03-market-data-quality`.
-- Recovery point before this task: commit `d74141e` on the prior feature branch.
+- Current phase: P3 — research system.
+- Current task: P3-01 — research dataset and strategy interface foundation.
+- Branch: `codex/p2-04-timeframe-alignment`.
+- Recovery point before this task: commit `48ef4e5` on the prior feature branch.
 - Working tree at task start: one pre-existing `AGENTS.md` modification.
 
 ## Completed work
@@ -115,11 +115,26 @@
 - Validation: 27 Pytest tests passed, Ruff passed, and Mypy passed for 25 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P2-04 completed
+
+- Added availability-time utilities for selecting the latest known bar and
+  aligning anchor/reference timeframes.
+- Alignment only uses a reference bar when
+  `reference.available_at <= anchor.available_at`.
+- Inputs must be timestamp-ordered with non-decreasing availability times and
+  must represent one instrument; violations are rejected without repair.
+- Missing reference data remains `None` instead of being invented or silently
+  forward-filled.
+- Added `docs/multi_timeframe_alignment.md` and tests for delayed availability,
+  equality, missing data, ordering, instrument identity, and UTC queries.
+- Validation: 33 Pytest tests passed, Ruff passed, and Mypy passed for 26 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P2-04: add multi-timeframe alignment and availability-time utilities. Preserve
-the P2-01/P2-02 timestamp semantics and prove that higher-timeframe bars are
-usable only after their availability times.
+P3-01: define the research dataset and strategy interface foundation. Reuse
+the market data contracts and availability-time semantics; do not implement
+indicators or backtesting until the strategy boundary is explicit.
 
 ## Recovery instructions
 
@@ -127,7 +142,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p2-03-market-data-quality
+git switch codex/p2-04-timeframe-alignment
 docker compose ps
 ```
 

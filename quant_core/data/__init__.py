@@ -1,5 +1,11 @@
 """Market data domain types and provider adapters."""
 
+from quant_core.data.alignment import (
+    AlignmentError,
+    AvailabilityAlignedBar,
+    align_by_availability,
+    latest_available_bar,
+)
 from quant_core.data.contracts import (
     DataSourceMetadata,
     Instrument,
@@ -28,6 +34,8 @@ from quant_core.data.quality import (
 
 __all__ = [
     "DataSourceMetadata",
+    "AlignmentError",
+    "AvailabilityAlignedBar",
     "HistoricalDataProvider",
     "HistoricalDataRequest",
     "Instrument",
@@ -42,6 +50,8 @@ __all__ = [
     "QualityIssueCode",
     "QualitySeverity",
     "build_provenance",
+    "align_by_availability",
     "ingest_historical_bars",
+    "latest_available_bar",
     "validate_market_bars",
 ]

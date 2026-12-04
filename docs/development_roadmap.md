@@ -11,8 +11,8 @@ trading remains disabled by default and requires explicit human approval.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | P1 | Engineering and database infrastructure | Complete |
-| P2 | Market data providers, normalization, and validation | In progress |
-| P3 | Research datasets, indicators, and strategy interfaces | Planned |
+| P2 | Market data providers, normalization, and validation | Complete |
+| P3 | Research datasets, indicators, and strategy interfaces | Next |
 | P4 | Reproducible backtesting with costs and slippage | Planned |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
@@ -37,7 +37,15 @@ trading remains disabled by default and requires explicit human approval.
 | P2-01 | Provider-neutral market data contracts and metadata | Complete |
 | P2-02 | Historical data provider adapter and ingestion boundary | Complete |
 | P2-03 | Market data validation, quality reports, and provenance persistence | Complete |
-| P2-04 | Multi-timeframe alignment and availability-time utilities | Next |
+| P2-04 | Multi-timeframe alignment and availability-time utilities | Complete |
+
+## P3 work packages
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P3-01 | Research dataset and strategy interface foundation | Next |
+| P3-02 | Indicator calculation contracts and look-ahead tests | Planned |
+| P3-03 | Strategy versioning and parameter records | Planned |
 
 ## Dependency order
 
