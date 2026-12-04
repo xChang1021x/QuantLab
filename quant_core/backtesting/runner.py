@@ -19,7 +19,7 @@ from quant_core.backtesting.execution_bridge import (
 )
 from quant_core.backtesting.execution_events import OpeningEvent
 from quant_core.backtesting.identity import BacktestConfig, BacktestRunIdentity
-from quant_core.backtesting.ledger import PortfolioLedger, ValuationPrice
+from quant_core.backtesting.ledger import LedgerEntry, PortfolioLedger, ValuationPrice
 from quant_core.backtesting.loop import BacktestEventLoop, StrategyEvaluation
 from quant_core.backtesting.order_queue import PendingOrderQueue, QueuedOrder
 from quant_core.backtesting.position_sizing import (
@@ -83,6 +83,7 @@ class BacktestRun:
     execution_outcomes: tuple[ExecutionOutcome, ...]
     cancelled_orders: tuple[QueuedOrder, ...]
     curve_recording: EquityCurveRecording
+    ledger_entries: tuple[LedgerEntry, ...]
     diagnostics: tuple[str, ...]
 
 
@@ -206,6 +207,7 @@ class BacktestRunner:
             execution_outcomes=tuple(outcomes),
             cancelled_orders=tuple(cancelled),
             curve_recording=recording,
+            ledger_entries=ledger.entries,
             diagnostics=tuple(diagnostics),
         )
 

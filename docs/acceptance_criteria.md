@@ -139,6 +139,8 @@
   independent Decimal calculations, causality checks, ledger/cost equations,
   curve/analytics checks, failure distinctions, and deterministic repeat-run
   comparisons.
-- [ ] P4-06-07: repeat-run reproducibility and digest evidence.
+- [x] P4-06-07: cross-process repeat-run reproducibility, canonical result
+  summary comparison, configuration variation matrix, Result ID isolation,
+  and machine-readable verification evidence.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.

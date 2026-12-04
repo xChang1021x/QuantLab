@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-06-07 next — reproducibility and digest evidence.
+- Current task: P4 final acceptance review after P4-06-07.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-058 in `docs/technical_decisions.md`.
@@ -256,10 +256,42 @@ The full normative specification and Codex work instructions are in
 - `git diff --check` passed.
 - Existing FastAPI/httpx deprecation warning remains non-fatal.
 
+## P4-06-07 completed
+
+- Added `quant_core/backtesting/reproducibility.py` with canonical value/JSON
+  normalization and a complete result-summary adapter. It compares orders,
+  lifecycle history, fills, ledger entries, portfolio snapshots, valuation
+  audits, curves, metrics, costs, diagnostics, and limitations without using
+  Result ID as deterministic content.
+- Extended immutable `BacktestRun` with accepted `ledger_entries` so audit
+  comparison does not require widening `BacktestResult`.
+- Added `scripts/verify_backtest_reproducibility.py`, which starts two fresh
+  Python child processes and executes the strategy/configuration variation
+  matrix without PostgreSQL or external data.
+- Added canonical serialization unit tests and a non-skippable subprocess
+  integration test. No database, API, broker, paper, or live-trading path was
+  added.
+- TD-059 through TD-064 and `docs/reproducibility.md` document the approved
+  identity roles, serialization boundary, variation matrix, completeness
+  projection, and machine-readable report.
+
+## P4-06-07 validation record
+
+- Direct reproducibility script: passed; both child processes matched all
+  compared fields and produced distinct Result IDs.
+- Focused canonical/subprocess tests: 3 passed.
+- Full Pytest: 126 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 55 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
 ## Next task
 
-P4-06-07: produce machine-readable reproducibility and digest evidence across
-separate processes, including one-dimension-at-a-time identity mutation.
+P4 final acceptance review: review the complete P4 acceptance matrix and
+approve the transition to the next phase. No additional P4-06 implementation
+is started automatically.
 
 ## Recovery instructions
 
@@ -285,7 +317,7 @@ is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
-- P4-06-07 reproducibility evidence is not complete yet.
+- P4 final acceptance review is pending human review.
 - The runner consumes caller-supplied opening events and valuation prices.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.

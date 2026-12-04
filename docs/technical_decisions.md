@@ -465,3 +465,55 @@ market values, equity, realized/unrealized P&L, status, and diagnostics. A
 complete audit satisfies `equity = cash + total position market value` and
 reuses ledger P&L semantics. Repeating the same curve identity and content is
 idempotent; different content for that identity is a conflict.
+
+## TD-059: Cross-process reproducibility
+
+Reproducibility evidence must use independent Python subprocesses. Each child
+constructs the fixed in-memory fixture, creates a fresh strategy instance,
+runs `BacktestRunner`, emits a canonical summary, and exits. Shared Python
+objects, in-process caches, and object identity are not evidence of
+cross-process determinism.
+
+## TD-060: Canonical serialization boundary
+
+The P4-06-07 audit adapter uses one explicit canonicalization function for
+Decimal, aware datetime, UTC normalization, date, Enum, None, ordered
+sequence, mapping, Unicode, timedelta, and finite float values. Decimal values
+remain strings; NaN, Infinity, naive datetimes, sets, non-string mapping keys,
+and unsupported object representations are rejected. Existing identity and
+digest contracts remain authoritative; this adapter provides a versioned audit
+projection rather than silently changing historical hashes.
+
+## TD-061: Fingerprint, digest, and result-ID separation
+
+Run Fingerprint identifies configuration and execution rules. Result Digest
+identifies the normalized result content under the existing result contract,
+including its run-fingerprint linkage. Result ID identifies one execution and
+may differ between otherwise identical runs. Result ID is never used as an
+input to the fingerprint or digest comparison.
+
+## TD-062: Configuration variation experiments
+
+The reproducibility script varies strategy parameters, data version/content,
+commission, slippage, valuation configuration, engine version, and ledger
+policy version. Every identity-affecting variation must change the run
+fingerprint. The report records actual result-field changes instead of
+assuming every configuration change changes every output. A digest change is
+required only when the current approved digest contract or result content
+changes.
+
+## TD-063: Result completeness projection
+
+Reproducibility comparison is not limited to final equity. The audit summary
+compares orders, lifecycle history, fills, accepted ledger entries, portfolio
+snapshots, valuation audits, both equity curves, performance, trade and cost
+statistics, diagnostics, and limitations. `BacktestRun.ledger_entries` exposes
+the accepted transitions without expanding the public `BacktestResult` model.
+
+## TD-064: Machine-readable verification evidence
+
+`scripts/verify_backtest_reproducibility.py` emits a versioned JSON report with
+two child-process identities, per-field comparison statuses, configuration
+variation observations, environment metadata, and failure diagnostics. The
+report returns a non-zero process code on any mismatch or child failure.
+Environment metadata is explanatory and is excluded from simulation identity.

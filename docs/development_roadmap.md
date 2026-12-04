@@ -85,8 +85,9 @@ compatible order lifecycle fields, independent opening events, and the
 America/New_York exchange-calendar Protocol. P4-06-03 adds the pending-order
 queue and opening-event execution bridge. P4-06-04 adds snapshot-based
 valuation and event/session-close equity recording. P4-06-05 now connects
-those components through a pure-Python runner; Golden Test and reproducibility
-evidence remain separate follow-up work.
+those components through a pure-Python runner. P4-06-06 added independent
+Golden Test evidence; P4-06-07 adds cross-process identity and result-integrity
+verification without changing trading behavior.
 
 ## P4-06 subtask status
 
@@ -98,7 +99,7 @@ evidence remain separate follow-up work.
 | P4-06-04 | Ledger valuation and equity-curve recording | Complete |
 | P4-06-05 | Pure-Python end-to-end runner | Complete |
 | P4-06-06 | Golden and end-to-end integration tests | Complete |
-| P4-06-07 | Reproducibility and digest evidence | Next |
+| P4-06-07 | Reproducibility and digest evidence | Complete |
 
 ## MVP sequence after P1
 
