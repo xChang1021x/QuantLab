@@ -97,8 +97,8 @@ evidence remain separate follow-up work.
 | P4-06-03 | Pending-order execution bridge | Complete |
 | P4-06-04 | Ledger valuation and equity-curve recording | Complete |
 | P4-06-05 | Pure-Python end-to-end runner | Complete |
-| P4-06-06 | Golden and end-to-end integration tests | Next |
-| P4-06-07 | Reproducibility and digest evidence | Planned |
+| P4-06-06 | Golden and end-to-end integration tests | Complete |
+| P4-06-07 | Reproducibility and digest evidence | Next |
 
 ## MVP sequence after P1
 

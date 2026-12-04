@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-06-06 next — Golden Test and end-to-end integration evidence.
+- Current task: P4-06-07 next — reproducibility and digest evidence.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-058 in `docs/technical_decisions.md`.
@@ -239,11 +239,27 @@ The full normative specification and Codex work instructions are in
 - Pytest retains the existing FastAPI/httpx deprecation warning; it is
   non-fatal and unrelated to the runner.
 
+## P4-06-06 completed
+
+- Added `tests/integration/test_backtest_golden.py` with independent hand
+  calculations for the full Runner buy/flat case, the approved P4-04 partial
+  ledger case, deterministic repeat runs, and a failed out-of-scope input.
+- Added `docs/p4_golden_test_report.md` with actual expected-vs-observed
+  values, time-causality evidence, ledger/cost equations, equity curves,
+  analytics statuses, failure distinctions, and deferred scope.
+- No production trading semantics, database schema, API, broker, paper, or
+  live-trading behavior was added.
+- Full Pytest: 123 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 54 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
 ## Next task
 
-P4-06-06: add the independent Golden Test and complete end-to-end evidence for
-the runner, including hand calculations, multi-instrument deterministic FIFO,
-and final P4 acceptance mapping.
+P4-06-07: produce machine-readable reproducibility and digest evidence across
+separate processes, including one-dimension-at-a-time identity mutation.
 
 ## Recovery instructions
 
@@ -269,7 +285,7 @@ is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
-- P4-06-06 Golden Test and final end-to-end evidence are not complete yet.
+- P4-06-07 reproducibility evidence is not complete yet.
 - The runner consumes caller-supplied opening events and valuation prices.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.

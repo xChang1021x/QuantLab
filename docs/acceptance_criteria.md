@@ -135,7 +135,10 @@
   strategy intent, target sizing, opening execution, ledger snapshots,
   point-in-time valuation, equity curves, and `BacktestResult` assembly using
   fixed in-memory integration data.
-- [ ] P4-06-06: Golden Test and end-to-end integration suite.
+- [x] P4-06-06: Golden Test and end-to-end acceptance evidence with
+  independent Decimal calculations, causality checks, ledger/cost equations,
+  curve/analytics checks, failure distinctions, and deterministic repeat-run
+  comparisons.
 - [ ] P4-06-07: repeat-run reproducibility and digest evidence.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.
