@@ -35,8 +35,13 @@ class MarketOrder:
             raise ValueError("order instrument must match signal source bar")
         if self.timeframe is not self.signal.source_bar.timeframe:
             raise ValueError("order timeframe must match signal source bar")
+        try:
+            side = OrderSide(self.side)
+        except ValueError as exc:
+            raise ValueError("order side must be buy or sell") from exc
         _validate_positive(self.quantity, "quantity")
         object.__setattr__(self, "client_order_id", client_order_id)
+        object.__setattr__(self, "side", side)
 
     @classmethod
     def from_signal(
@@ -72,6 +77,7 @@ class MarketOrderFill:
     slippage_notional: Decimal
     commission_model: CostModelIdentity
     slippage_model: CostModelIdentity
+    fill_id: str = ""
 
     def __post_init__(self) -> None:
         """Validate fill scope, adverse price direction, and Decimal costs."""
@@ -99,7 +105,11 @@ class MarketOrderFill:
             raise ValueError("commission currency must be a three-letter code")
         if self.commission_model.currency != currency:
             raise ValueError("fill currency must match commission model currency")
+        fill_id = self.fill_id.strip() or self.order.client_order_id
+        if not fill_id:
+            raise ValueError("fill_id must not be empty")
         object.__setattr__(self, "commission_currency", currency)
+        object.__setattr__(self, "fill_id", fill_id)
 
 
 def fill_market_order(
@@ -110,6 +120,7 @@ def fill_market_order(
     execution_time: datetime,
     commission_model: CommissionModel,
     slippage_model: SlippageModel,
+    fill_id: str | None = None,
 ) -> MarketOrderFill:
     """Fill one market order at a later bar open and apply named cost models.
 
@@ -146,6 +157,7 @@ def fill_market_order(
         slippage_notional=slippage_notional,
         commission_model=identity,
         slippage_model=slippage_model.identity,
+        fill_id=fill_id or order.client_order_id,
     )
 
 

@@ -161,3 +161,56 @@ reject non-finite numbers. `run_fingerprint` identifies the complete
 configuration; `backtest_result_id` uniquely identifies one actual execution,
 including repeated executions with the same fingerprint. A fingerprint alone
 does not prove deterministic outputs; that requires engine-level tests.
+
+## TD-021: Long-only USD cash account
+
+The initial portfolio ledger uses a long-only cash account with USD as its
+base currency, positive finite Decimal initial cash, and no initial positions.
+Short selling, margin, leverage, financing, and negative cash or positions are
+unsupported.
+
+## TD-022: Ledger trade constraints and idempotency
+
+Buy notional plus commission must fit available cash. A sell must not exceed
+the current position and cannot create a position from zero. Quantities are
+never silently reduced and partial fills are never invented. A rejected
+operation leaves the ledger unchanged. Fill IDs are idempotent when the full
+fill content matches and raise a conflict when the same ID has different
+content. Validation completes before any state mutation.
+
+## TD-023: Moving weighted-average cost basis
+
+Buy notional plus buy commission increases cost basis. The average cost is
+cost basis divided by quantity. A sell reduces cost basis at the current
+average cost; a full close explicitly resets both quantity and cost basis to
+zero, avoiding Decimal residuals.
+
+## TD-024: Realized and unrealized P&L
+
+Realized P&L on a sell is quantity times execution price minus current average
+cost, less sell commission. Buy commission is included in cost basis. The
+ledger retains cumulative realized P&L after a full close. Unrealized P&L is
+market value less remaining cost basis. Slippage is already present in the
+fill execution price and is never charged again by the ledger.
+
+## TD-025: Immediate internal accounting
+
+Backtest fills update cash and positions immediately and atomically. The
+ledger does not model real settlement cycles, settled cash, margin buying
+power, or securities-lending constraints.
+
+## TD-026: Point-in-time asset valuation
+
+Equity is cash plus market value. Valuation prices must be raw, positive,
+Decimal prices whose price time and availability time are not later than the
+valuation time. Missing prices produce an explicit incomplete valuation with
+no zero substitution. Adjusted prices require an explicit conversion and are
+not accepted implicitly.
+
+## TD-027: Deterministic auditable ledger state
+
+All ledger values use finite Decimal arithmetic without arbitrary intermediate
+rounding. New fills must advance a deterministic `(execution_time, fill_id)`
+event key. Applied fills, fill IDs, snapshots, cost-basis transitions, and
+valuation completeness remain auditable in memory. No database schema is
+introduced by this decision.

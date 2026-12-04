@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-04 — implement the account, positions, and portfolio ledger.
+- Current task: P4-05 planning gate — define result and performance semantics.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
 - P4-01 implementation and validation: complete; see the record below.
@@ -84,11 +84,30 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-04 completed
+
+- Added the immutable `LedgerPolicy` and included account, cost-basis, cash,
+  and valuation semantics in `BacktestConfig` identity serialization.
+- Added `PortfolioLedger` for immediate, atomic Long-only USD cash accounting.
+- Added moving weighted-average positions, buy/sell constraints, cumulative
+  realized P&L, and explicit full-close residual reset.
+- Added fill-ID idempotency/conflict detection and monotonic deterministic
+  event ordering with audit snapshots and applied fills.
+- Added point-in-time raw-price valuation with complete/incomplete status;
+  missing prices are never converted to zero and future prices are rejected.
+- Added `docs/portfolio_accounting.md` and the independent 50,000 USD
+  acceptance calculation.
+- Validation: 73 Pytest tests passed, 2 PostgreSQL integration tests skipped
+  because PostgreSQL was unavailable, Ruff passed, Mypy passed for 39 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-04: implement account, positions, and portfolio ledger only. Preserve the
-P4-01 through P4-03 contracts; do not add performance metrics, database
-persistence, broker integration, API, frontend, or live-order paths.
+P4-05 planning gate: define the approved result record, performance metric
+definitions, benchmark/cost presentation, and reproducibility evidence before
+implementing result or metrics behavior. Do not infer financial reporting
+semantics from the current ledger alone.
 
 ## Recovery instructions
 

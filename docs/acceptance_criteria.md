@@ -87,7 +87,15 @@
   Decimal slippage before explicit commission calculation.
 - [x] Fill records preserve client-order identity, execution price, costs,
   currencies, and cost-model identities without maintaining an account ledger.
-- [ ] P4-04: account, positions, and portfolio ledger.
+- [x] P4-04: account, positions, and portfolio ledger.
+- [x] Long-only USD cash accounting rejects negative cash, short positions,
+  oversells, and buys that exceed available cash.
+- [x] Moving weighted-average cost basis includes buy commission and retains
+  cumulative realized P&L after full close.
+- [x] Fill processing is atomic, deterministic, auditable, and idempotent by
+  fill ID with conflicts rejected.
+- [x] Point-in-time valuation records price time and completeness; missing and
+  future prices are handled explicitly without zero substitution.
 - [ ] P4-05: backtest results and performance metrics.
 - [ ] P4-06: end-to-end validation and reproducibility.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,

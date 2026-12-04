@@ -17,6 +17,7 @@ from quant_core.backtesting import (
     IntrabarAmbiguityAction,
     IntrabarAmbiguityDiagnostic,
     IntrabarAmbiguityPolicy,
+    LedgerPolicy,
     OrderSide,
     PerShareCommission,
 )
@@ -219,6 +220,7 @@ def test_each_run_identity_dimension_changes_the_fingerprint() -> None:
             intrabar_ambiguity_policy=IntrabarAmbiguityPolicy(version="2.0.0"),
         ),
         replace(base, engine_version="0.2.0"),
+        replace(base, ledger_policy=LedgerPolicy(version="2.0.0")),
     )
 
     assert all(BacktestRunIdentity(variant).run_fingerprint != baseline for variant in variants)
