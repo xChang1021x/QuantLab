@@ -13,7 +13,7 @@ trading remains disabled by default and requires explicit human approval.
 | P1 | Engineering and database infrastructure | Complete |
 | P2 | Market data providers, normalization, and validation | Complete |
 | P3 | Research datasets, indicators, and strategy interfaces | Complete |
-| P4 | Reproducible backtesting with costs and slippage | In progress |
+| P4 | Reproducible backtesting with costs and slippage | Complete |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
 | P7 | Live-trading readiness review, without enabling live orders | Planned |
@@ -55,8 +55,8 @@ trading remains disabled by default and requires explicit human approval.
 | P4-02 | Event-driven backtest clock and event loop | Complete |
 | P4-03 | Order fills, commissions, and slippage | Complete |
 | P4-04 | Account, positions, and portfolio ledger | Complete |
-| P4-05 | Backtest results and performance metrics | Planning gate |
-| P4-06 | End-to-end validation and reproducibility | Planned |
+| P4-05 | Backtest results and performance metrics | Complete |
+| P4-06 | End-to-end validation and reproducibility | Complete |
 
 ## Dependency order
 
@@ -68,8 +68,40 @@ trading modules must not bypass the database/session boundary.
 P4-01 freezes and expresses the approved event-clock, cost, intrabar
 uncertainty, and result-identity contracts. The approved decisions are recorded
 in `docs/backtesting_contracts.md` as TD-017 through TD-020. P4-01 does not
-build the complete backtest engine. P4-02 through P4-06 implement and validate
-the engine in dependency order.
+build the complete backtest engine. P4-02 through P4-05 implement the
+framework-independent simulation and result contracts in dependency order.
+P4-06-01 completed the planning gate. P4-06 implementation now proceeds in
+small independently verifiable contracts, with the final engine and
+reproducibility evidence still pending.
+
+P4-06-01 completed the read-only integration audit and recorded the proposed
+implementation sequence, gaps, risks, and Golden Test in
+`docs/p4_end_to_end_validation_plan.md`. The execution-opportunity and sizing
+policies were approved for P4-06-02 and are now represented by contracts;
+P4-06-03 must still enforce them without introducing a weekday-only calendar.
+
+P4-06-02 defines fixed-quantity signal mapping, long-only target resolution,
+compatible order lifecycle fields, independent opening events, and the
+America/New_York exchange-calendar Protocol. P4-06-03 adds the pending-order
+queue and opening-event execution bridge. P4-06-04 adds snapshot-based
+valuation and event/session-close equity recording. P4-06-05 now connects
+those components through a pure-Python runner. P4-06-06 added independent
+Golden Test evidence; P4-06-07 adds cross-process identity and result-integrity
+verification without changing trading behavior. P4-06-08 completed the final
+acceptance matrix and formally closed P4 for the approved pure-Python scope.
+
+## P4-06 subtask status
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P4-06-01 | End-to-end integration audit and gap plan | Complete |
+| P4-06-02 | Signal, order, opening-event, and calendar contracts | Complete |
+| P4-06-03 | Pending-order execution bridge | Complete |
+| P4-06-04 | Ledger valuation and equity-curve recording | Complete |
+| P4-06-05 | Pure-Python end-to-end runner | Complete |
+| P4-06-06 | Golden and end-to-end integration tests | Complete |
+| P4-06-07 | Reproducibility and digest evidence | Complete |
+| P4-06-08 | Final acceptance and phase closure | Complete |
 
 ## MVP sequence after P1
 
@@ -78,7 +110,7 @@ the engine in dependency order.
    validation.
 3. Define reusable strategy interfaces shared by backtest and paper trading.
 4. Build a reproducible backtest engine with commissions, slippage, and
-   anti-lookahead tests.
+   anti-lookahead tests. **Complete for the approved pure-Python P4 scope.**
 5. Add paper trading, risk checks, order identity, and reconciliation.
 6. Integrate the frontend and operational workflows.
 7. Complete backup/restore and acceptance tests before any live-trading review.

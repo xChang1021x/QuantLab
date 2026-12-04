@@ -34,19 +34,23 @@ class BacktestEventLoop:
     strategy: Strategy
     clock: AvailabilityEventClock
 
+    def evaluate_event(self, event: MarketDataAvailable) -> StrategyEvaluation:
+        """Evaluate one availability event with a point-in-time context."""
+
+        if event not in self.clock.events:
+            raise ValueError("event is not part of this event loop clock")
+        context = StrategyContext.from_dataset(
+            self.dataset,
+            event.bar.instrument,
+            event.bar.timeframe,
+            as_of=event.event_time,
+        )
+        if event.bar not in context.bars:
+            raise ValueError("event bar is missing from its point-in-time context")
+        signal = self.strategy.evaluate(context)
+        return StrategyEvaluation(event, context, signal)
+
     def run(self) -> tuple[StrategyEvaluation, ...]:
         """Return point-in-time evaluations without executing or accounting orders."""
 
-        evaluations: list[StrategyEvaluation] = []
-        for event in self.clock:
-            context = StrategyContext.from_dataset(
-                self.dataset,
-                event.bar.instrument,
-                event.bar.timeframe,
-                as_of=event.event_time,
-            )
-            if event.bar not in context.bars:
-                raise ValueError("event bar is missing from its point-in-time context")
-            signal = self.strategy.evaluate(context)
-            evaluations.append(StrategyEvaluation(event, context, signal))
-        return tuple(evaluations)
+        return tuple(self.evaluate_event(event) for event in self.clock)

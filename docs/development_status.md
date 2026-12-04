@@ -3,10 +3,12 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-05 planning gate — define result and performance semantics.
+- Current task: P4 closed; awaiting human acceptance before P5 planning.
 - Working branch: `codex/p4-01-backtest-contracts`.
-- P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
-- P4-01 implementation and validation: complete; see the record below.
+- P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
+  TD-064 in `docs/technical_decisions.md`.
+- P4-01 through P4-05 implementation and validation: complete; see the
+  records below.
 
 ## Completed work
 
@@ -102,12 +104,222 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-05 completed
+
+- Added explicit immutable event and trading-day equity point contracts with
+  Decimal performance configuration and metric statuses.
+- Added total return, annualized return, sample volatility, maximum drawdown,
+  Sharpe, Sortino, Calmar, and daily-return calculations without filling
+  missing samples or fabricating undefined denominators.
+- Added optional aligned benchmark contracts with data version, price type,
+  effective interval, dividend/cost assumptions, and future-value rejection.
+- Added auditable ledger entries plus fill-based trade statistics and
+  commission/slippage cost statistics; costs are not deducted twice.
+- Extended the backtest fingerprint with P4-05 sampling and benchmark rules;
+  added an immutable `BacktestResult` and result-ID-independent SHA-256
+  output digest.
+- Added `docs/backtest_performance.md`, TD-028 through TD-036, acceptance
+  criteria, and focused P4-05 tests.
+- Validation: 81 Pytest tests passed, 2 PostgreSQL integration tests skipped
+  because PostgreSQL was unavailable, Ruff passed, Mypy passed for 43 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
+## P4-06-02 completed
+
+- Added fixed per-instrument Decimal sizing and deterministic target-position
+  resolution with signed pending quantities.
+- Added unified signal mapping statuses and rejection diagnostics; short
+  targets are rejected without producing orders.
+- Extended the existing P4-03 `MarketOrder` with compatible order ID,
+  source-signal, lifecycle-time, and status fields while retaining the legacy
+  bar-bound fill path.
+- Added `OpeningEvent` to separate open-time raw price availability from the
+  completed OHLCV `MarketBar`.
+- Added the `ExchangeCalendar` Protocol and validated
+  `America/New_York`-aware session type; no real calendar provider was added.
+- Included fixed sizing in `BacktestConfig` run fingerprint.
+- Added 9 focused tests; full validation is recorded below.
+- No queue, scheduler, full runner, database, API, broker, paper-trading, or
+  live-trading path was added.
+
+## P4-06-02 validation record
+
+- Focused tests: 9 passed.
+- Full Pytest: 90 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 48 source files.
+- Pytest emitted one existing FastAPI/httpx deprecation warning.
+
+## P4-06-03 completed
+
+- Added the immutable-state `PendingOrderQueue` with explicit CREATED,
+  PENDING, FILLED, REJECTED, and CANCELLED lifecycle history, duplicate
+  idempotency, ID conflict detection, FIFO ordering, conflict cancellation,
+  and exclusive end-of-backtest cancellation.
+- Added `OpeningEventScheduler` with deterministic event identity/order,
+  explicit calendar/session validation, strict availability and creation-time
+  causality, timeframe/instrument matching, source-bar identity protection,
+  and diagnostic reasons for skipped or invalid execution opportunities.
+- Added `OpeningEventExecutionBridge` that creates deterministic opening-event
+  fills, applies existing slippage and commission models once, applies the
+  fill to `PortfolioLedger`, and marks the order filled only after ledger
+  success. Fill and ledger failures reject without partial state changes.
+- Added `docs/backtest_order_scheduler.md`, TD-044 through TD-051, and focused
+  unit coverage for lifecycle, FIFO, causality, sessions, costs, ledger
+  rejection, duplicate replay, and end cancellation.
+- No complete runner, database change, broker, API, frontend, paper-trading,
+  or live-trading path was added.
+
+## P4-06-03 validation record
+
+- Focused queue/scheduler tests: 10 passed.
+- Full Pytest: 100 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 51 source files.
+- `git diff --check` passed.
+- Pytest retains the existing FastAPI/httpx deprecation warning; this is not a
+  QuantLab test failure.
+
+## P4-06-04 completed
+
+- Added `ValuationConfig` with explicit valuation policy version, raw price
+  type, conservative staleness window, daily sampling policy, and session
+  boundary policy; included it in `BacktestConfig` run identity.
+- Added deterministic `PortfolioSnapshot.snapshot_id` and enriched
+  `ValuationPrice` with price type and data identity while preserving the
+  existing positional constructor compatibility.
+- Added `PointInTimeValuator` and immutable `ValuationAudit`/`ValuationMark`
+  records. Future prices are rejected; missing, stale, or disallowed marks
+  produce `INCOMPLETE` diagnostics without zero substitution or ledger writes.
+- Added `EquityCurveRecorder` for event-time and explicit
+  `America/New_York` session-close daily points, including DST and early-close
+  boundaries, idempotent duplicate recording, and identity conflict checks.
+- Added `docs/backtest_valuation.md`, TD-052 through TD-058, and focused
+  valuation/equity-curve tests. No runner, persistence, API, broker, or live
+  trading path was added.
+
+## P4-06-04 validation record
+
+- Focused valuation tests: 9 passed.
+- Full Pytest: 109 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 53 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
+## P4-06-05 completed
+
+- Added `BacktestRunnerInput` and `BacktestRunner` as a pure-Python
+  coordinator over the existing clock, strategy loop, target resolver, order
+  queue, opening scheduler, execution bridge, ledger, valuation recorder,
+  analytics, and result assembly.
+- Enforced explicit opening-before-data-before-session-close ordering, fresh
+  strategy instances, point-in-time strategy contexts, exclusive end-of-run
+  cancellation, and no forced liquidation.
+- Added `tests/integration/test_backtest_runner.py` with fixed in-memory
+  scenarios for buy/flat, same-timestamp causality, short and cash rejection,
+  incomplete valuation, GTC overnight execution, result creation, and repeat
+  digest behavior.
+- Added `docs/backtest_runner.md`. No database, API, frontend, broker, paper,
+  or live-trading path was added.
+
+## P4-06-05 validation record
+
+- Focused runner tests: 10 passed after correcting assertions to the existing
+  fill-based trade and cost-statistics contracts.
+- Full Pytest: 119 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 54 source files.
+- `git diff --check` passed.
+- Pytest retains the existing FastAPI/httpx deprecation warning; it is
+  non-fatal and unrelated to the runner.
+
+## P4-06-06 completed
+
+- Added `tests/integration/test_backtest_golden.py` with independent hand
+  calculations for the full Runner buy/flat case, the approved P4-04 partial
+  ledger case, deterministic repeat runs, and a failed out-of-scope input.
+- Added `docs/p4_golden_test_report.md` with actual expected-vs-observed
+  values, time-causality evidence, ledger/cost equations, equity curves,
+  analytics statuses, failure distinctions, and deferred scope.
+- No production trading semantics, database schema, API, broker, paper, or
+  live-trading behavior was added.
+- Full Pytest: 123 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 54 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
+## P4-06-07 completed
+
+- Added `quant_core/backtesting/reproducibility.py` with canonical value/JSON
+  normalization and a complete result-summary adapter. It compares orders,
+  lifecycle history, fills, ledger entries, portfolio snapshots, valuation
+  audits, curves, metrics, costs, diagnostics, and limitations without using
+  Result ID as deterministic content.
+- Extended immutable `BacktestRun` with accepted `ledger_entries` so audit
+  comparison does not require widening `BacktestResult`.
+- Added `scripts/verify_backtest_reproducibility.py`, which starts two fresh
+  Python child processes and executes the strategy/configuration variation
+  matrix without PostgreSQL or external data.
+- Added canonical serialization unit tests and a non-skippable subprocess
+  integration test. No database, API, broker, paper, or live-trading path was
+  added.
+- TD-059 through TD-064 and `docs/reproducibility.md` document the approved
+  identity roles, serialization boundary, variation matrix, completeness
+  projection, and machine-readable report.
+
+## P4-06-07 validation record
+
+- Direct reproducibility script: passed; both child processes matched all
+  compared fields and produced distinct Result IDs.
+- Focused canonical/subprocess tests: 3 passed.
+- Full Pytest: 126 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 55 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
+## P4-06-08 completed
+
+- Reviewed the complete P4 data, research, strategy, execution, accounting,
+  valuation, analytics, result-identity and reproducibility chain against the
+  implementation and tests.
+- Added `docs/p4_final_acceptance_report.md` with a machine-readable and
+  human-readable acceptance matrix, TD-001 through TD-064 review, Golden Test
+  evidence, reproducibility evidence, limitations, and P5 prerequisites.
+- P4 is closed for the approved pure-Python scope. PostgreSQL integration,
+  complete multi-instrument cash contention in the Runner, composite
+  multi-timeframe strategy context, and quantity-aware partial-sell Runner
+  signals remain explicitly outside the verified scope.
+- No database schema, API, frontend, broker, paper-trading, or live-trading
+  behavior was added.
+
+## P4-06-08 validation record
+
+- Full Pytest: 126 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable; one existing FastAPI/httpx deprecation warning
+  remained non-fatal.
+- Ruff passed.
+- Mypy passed with no issues in 55 source files.
+- Cross-process reproducibility script passed; all compared result fields
+  matched, Result IDs were distinct, and all seven configured identity
+  variations changed the Run Fingerprint.
+- `git diff --check` passed before final documentation changes.
+- Final acceptance report: `docs/p4_final_acceptance_report.md`.
+
 ## Next task
 
-P4-05 planning gate: define the approved result record, performance metric
-definitions, benchmark/cost presentation, and reproducibility evidence before
-implementing result or metrics behavior. Do not infer financial reporting
-semantics from the current ledger alone.
+Human acceptance of the P4 closure, followed by a separately scoped P5 Paper
+Trading design and risk-control review. Do not infer broker or live-trading
+authorization from the P4 closure.
 
 ## Recovery instructions
 
@@ -121,12 +333,21 @@ git log -5 --oneline
 ```
 
 Preserve local changes. Do not delete the PostgreSQL Volume, reset the branch,
-or alter database state. Read `AGENTS.md` and
-`docs/backtesting_contracts.md` before implementation.
+or alter database state. Read `AGENTS.md`, `docs/backtesting_contracts.md`,
+and `docs/backtest_performance.md` before implementation.
+The P4-06-01 audit and recovery plan is in
+`docs/p4_end_to_end_validation_plan.md`.
+The P4-06-02 contract specification is in
+`docs/backtest_execution_contracts.md`.
+The P4-06-03 scheduler specification is in
+`docs/backtest_order_scheduler.md`, and the P4-06-04 valuation specification
+is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
-- No complete backtest engine exists yet.
+- P4 final acceptance report is complete and awaits human review.
+- PostgreSQL integration remains unverified in the current environment.
+- The runner consumes caller-supplied opening events and valuation prices.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.

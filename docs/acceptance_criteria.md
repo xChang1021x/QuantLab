@@ -66,7 +66,7 @@
 - [x] Market bars carry explicit availability timestamps.
 - [x] Multi-timeframe alignment is based on availability time.
 
-## P4 design baseline — approved, implementation pending
+## P4 design baseline — implemented and finally accepted for pure-Python scope
 
 - [x] TD-017 approved: event-driven clock and next-eligible-bar-open market
   execution semantics are specified.
@@ -96,7 +96,66 @@
   fill ID with conflicts rejected.
 - [x] Point-in-time valuation records price time and completeness; missing and
   future prices are handled explicitly without zero substitution.
-- [ ] P4-05: backtest results and performance metrics.
-- [ ] P4-06: end-to-end validation and reproducibility.
-- [ ] Backtest runs record strategy, parameters, data versions, costs,
+- [x] P4-05: immutable backtest result envelope contains run identity,
+  strategy identity, event/daily curves, metrics, trade/cost statistics,
+  optional benchmark, diagnostics, limitations, and a result digest.
+- [x] P4-05 daily performance uses explicit trading-day samples, Decimal
+  formulas, explicit undefined/insufficient/incomplete statuses, drawdown
+  peak/trough records, and no missing-value fill.
+- [x] P4-05 trade and cost statistics derive from accepted ledger entries;
+  commission and recorded slippage are not deducted twice.
+- [x] P4-05 benchmark alignment rejects missing or future values and records
+  benchmark assumptions and data version.
+- [x] P4-05 extends run identity with sampling, annualization, risk-free,
+  metric-rule, Decimal, and benchmark dimensions; result digest excludes the
+  independent result ID.
+- [x] P4-06-01: integration audit, gap register, implementation sequence,
+  Golden Test design, end-to-end fixture design, and final P4 acceptance
+  standard are documented.
+- [x] P4-06-02: fixed-quantity signal mapping, long-only target resolver,
+  deterministic order lifecycle fields, independent opening-event contract,
+  and exchange-calendar Protocol are defined and tested.
+- [x] P4-06-02 rejects unsupported short targets, missing/invalid quantities,
+  conflicting pending directions, duplicate order IDs, invalid opening prices,
+  adjusted opening prices, and open-time-unavailable events.
+- [x] P4-06-03: deterministic pending-order queue, explicit opening-event
+  scheduler, full-fill-or-reject execution bridge, lifecycle diagnostics,
+  conflict cancellation, and exclusive end-of-backtest cancellation.
+- [x] P4-06-03 verifies FIFO order identity, strict `eligible_after` and
+  creation-time causality, source-bar/same-bar protection, session/DST/early
+  close fixture behavior, single application of commission and slippage, and
+  ledger-then-queue atomicity.
+- [x] P4-06-04: snapshot-based point-in-time valuation, explicit raw price
+  identity and availability checks, conservative staleness handling,
+  incomplete valuation diagnostics, and event/session-close equity curves.
+- [x] P4-06-04 records snapshot IDs, marks, cash, quantities, market values,
+  P&L, completeness status, and curve idempotency/conflict behavior; valuation
+  rules are included in the backtest fingerprint.
+- [x] P4-06-05: pure-Python end-to-end runner connects availability events,
+  strategy intent, target sizing, opening execution, ledger snapshots,
+  point-in-time valuation, equity curves, and `BacktestResult` assembly using
+  fixed in-memory integration data.
+- [x] P4-06-06: Golden Test and end-to-end acceptance evidence with
+  independent Decimal calculations, causality checks, ledger/cost equations,
+  curve/analytics checks, failure distinctions, and deterministic repeat-run
+  comparisons.
+- [x] P4-06-07: cross-process repeat-run reproducibility, canonical result
+  summary comparison, configuration variation matrix, Result ID isolation,
+  and machine-readable verification evidence.
+- [x] P4-06-08: final P4 module review, technical-decision consistency review,
+  complete acceptance matrix, Golden Test and cross-process evidence archive,
+  limitation classification, and phase-closure report.
+- [x] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.
+
+### P4 closure boundaries
+
+- [x] Pure-Python Backtest Runner, ledger, valuation, curves, analytics and
+  immutable result envelope are integrated and validated.
+- [x] Golden Test, same-process determinism and cross-process reproducibility
+  evidence are recorded in `docs/p4_final_acceptance_report.md`.
+- [ ] PostgreSQL integration is not verified when the local PostgreSQL service
+  is unavailable; skipped tests are not treated as passes.
+- [ ] Complete multi-instrument cash competition, composite multi-timeframe
+  strategy context, and quantity-aware partial-sell Runner signals remain
+  deferred and are not part of the P4 closure claim.

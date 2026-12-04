@@ -1,5 +1,7 @@
 """Pure in-memory long-only cash-account and portfolio ledger contracts."""
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -57,6 +59,12 @@ class ValuationPolicy(StrEnum):
     """Point-in-time valuation policy for portfolio snapshots."""
 
     AVAILABLE_PRICE_ONLY = "available_price_only"
+
+
+class ValuationPriceType(StrEnum):
+    """Price type accepted by the initial point-in-time valuation policy."""
+
+    RAW_MARKET = "raw_market"
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +161,82 @@ class PortfolioSnapshot:
             None,
         )
 
+    @property
+    def snapshot_id(self) -> str:
+        """Return a deterministic identity for this accepted ledger state."""
+
+        canonical = json.dumps(
+            self.canonical_mapping(),
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return f"snap-{hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:32]}"
+
+    def canonical_mapping(self) -> dict[str, object]:
+        """Return stable snapshot content for valuation audit and identity."""
+
+        return {
+            "base_currency": self.base_currency,
+            "cash": format(self.cash, "f"),
+            "last_event_time": (
+                None if self.last_event_time is None else self.last_event_time.isoformat()
+            ),
+            "last_fill_id": self.last_fill_id,
+            "positions": tuple(
+                _position_mapping(position) for position in self.positions
+            ),
+            "processed_fill_ids": self.processed_fill_ids,
+            "realized_pnl": format(self.realized_pnl, "f"),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerEntry:
+    """Auditable atomic transition produced by one accepted fill."""
+
+    fill: MarketOrderFill
+    cash_before: Decimal
+    cash_after: Decimal
+    position_before: Position | None
+    position_after: Position | None
+    realized_pnl_delta: Decimal
+
+    def canonical_mapping(self) -> dict[str, object]:
+        """Return deterministic fill and transition data for result hashing."""
+
+        fill = self.fill
+        created_at = fill.order.created_at
+        if created_at is None:
+            raise AssertionError("validated orders must have created_at")
+        return {
+            "cash_after": format(self.cash_after, "f"),
+            "cash_before": format(self.cash_before, "f"),
+            "fill": {
+                "commission": format(fill.commission, "f"),
+                "commission_currency": fill.commission_currency,
+                "commission_model": fill.commission_model.canonical_mapping,
+                "execution_price": format(fill.execution_price, "f"),
+                "execution_time": fill.execution.execution_time.isoformat(),
+                "fill_id": fill.fill_id,
+                "gross_notional": format(fill.gross_notional, "f"),
+                "instrument": {
+                    "exchange": fill.order.instrument.exchange,
+                    "symbol": fill.order.instrument.symbol,
+                },
+                "quantity": format(fill.order.quantity, "f"),
+                "reference_price": format(fill.execution.reference_price, "f"),
+                "side": fill.order.side.value,
+                "signal_time": created_at.isoformat(),
+                "slippage_model": fill.slippage_model.canonical_mapping,
+                "slippage_notional": format(fill.slippage_notional, "f"),
+                "timeframe": fill.order.timeframe.value,
+            },
+            "position_after": _position_mapping(self.position_after),
+            "position_before": _position_mapping(self.position_before),
+            "realized_pnl_delta": format(self.realized_pnl_delta, "f"),
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class ValuationPrice:
@@ -163,6 +247,8 @@ class ValuationPrice:
     price_time: datetime
     available_at: datetime
     price_adjustment: PriceAdjustment = PriceAdjustment.RAW
+    price_type: ValuationPriceType = ValuationPriceType.RAW_MARKET
+    data_identity: str = "legacy"
 
     def __post_init__(self) -> None:
         """Reject invalid, future, or implicitly adjusted valuation prices."""
@@ -174,6 +260,14 @@ class ValuationPrice:
             raise ValueError("available_at must not be before price_time")
         if self.price_adjustment is not PriceAdjustment.RAW:
             raise ValueError("adjusted valuation prices require explicit conversion")
+        price_type = ValuationPriceType(self.price_type)
+        if price_type is not ValuationPriceType.RAW_MARKET:
+            raise ValueError("only raw market valuation prices are supported")
+        data_identity = self.data_identity.strip()
+        if not data_identity:
+            raise ValueError("data_identity must not be empty")
+        object.__setattr__(self, "price_type", price_type)
+        object.__setattr__(self, "data_identity", data_identity)
 
 
 class ValuationCompleteness(StrEnum):
@@ -224,6 +318,7 @@ class PortfolioLedger:
         self._realized_pnl = Decimal("0")
         self._fills: dict[str, MarketOrderFill] = {}
         self._fill_order: list[str] = []
+        self._entries: list[LedgerEntry] = []
         self._last_event_key: tuple[datetime, str] | None = None
 
     @property
@@ -237,6 +332,12 @@ class PortfolioLedger:
         """Return applied fills in deterministic ledger order."""
 
         return tuple(self._fills[fill_id] for fill_id in self._fill_order)
+
+    @property
+    def entries(self) -> tuple[LedgerEntry, ...]:
+        """Return immutable atomic transitions in deterministic event order."""
+
+        return tuple(self._entries)
 
     def snapshot(self) -> PortfolioSnapshot:
         """Return an immutable audit snapshot without mutating the ledger."""
@@ -282,7 +383,10 @@ class PortfolioLedger:
         realized_pnl = self._realized_pnl
         instrument = fill.order.instrument
         current = positions.get(instrument)
+        cash_before = cash
+        position_before = current
         quantity = fill.order.quantity
+        realized_pnl_delta = Decimal("0")
         if fill.order.side is OrderSide.BUY:
             total_cost = fill.gross_notional + fill.commission
             if total_cost > cash:
@@ -315,13 +419,24 @@ class PortfolioLedger:
                     remaining_cost,
                 )
             cash += fill.gross_notional - fill.commission
-            realized_pnl += quantity * (fill.execution_price - average_cost) - fill.commission
+            realized_pnl_delta = quantity * (fill.execution_price - average_cost) - fill.commission
+            realized_pnl += realized_pnl_delta
 
         self._cash = cash
         self._positions = positions
         self._realized_pnl = realized_pnl
         self._fills[fill.fill_id] = fill
         self._fill_order.append(fill.fill_id)
+        self._entries.append(
+            LedgerEntry(
+                fill=fill,
+                cash_before=cash_before,
+                cash_after=cash,
+                position_before=position_before,
+                position_after=positions.get(instrument),
+                realized_pnl_delta=realized_pnl_delta,
+            )
+        )
         self._last_event_key = event_key
         return self.snapshot()
 
@@ -416,6 +531,19 @@ def _validate_utc(value: datetime, field_name: str) -> None:
 
     if value.tzinfo is None or value.utcoffset() != timedelta(0):
         raise ValueError(f"{field_name} must be an aware UTC datetime")
+
+
+def _position_mapping(position: Position | None) -> dict[str, str] | None:
+    """Serialize one position without using binary or object repr state."""
+
+    if position is None:
+        return None
+    return {
+        "cost_basis": format(position.cost_basis, "f"),
+        "exchange": position.instrument.exchange,
+        "quantity": format(position.quantity, "f"),
+        "symbol": position.instrument.symbol,
+    }
 
 
 def _validate_non_negative(value: Decimal, field_name: str) -> None:
