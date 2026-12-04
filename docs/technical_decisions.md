@@ -59,3 +59,32 @@ Database integration tests use the configured SQLAlchemy session factory only
 for read-only connectivity checks at this stage. Each fixture rolls back and
 closes its Session, and unavailable PostgreSQL causes a clear skip rather than
 a false pass. Business test data and schema changes remain out of scope.
+
+## TD-010: Market data contract semantics
+
+Provider-neutral market data contracts live in `quant_core.data` and use only
+standard-library types. A bar timestamp represents the completed bar's end or
+close instant. `available_at` represents the earliest instant the bar may be
+consumed and must be greater than or equal to the bar timestamp. Both are aware
+UTC datetimes. OHLC values use `Decimal`, and each bar records source, data
+version, and raw/adjusted price state. Concrete providers must normalize into
+these contracts at the adapter boundary.
+
+## TD-011: Historical provider ingestion boundary
+
+Historical requests use half-open UTC intervals `[start, end)`. Provider
+adapters return normalized `MarketBar` values through a small Protocol. The
+ingestion boundary rejects identity, range, provenance, price-state, data
+version, ordering, and duplicate violations. It does not sort, deduplicate, or
+repair provider output implicitly, and it does not persist data; later tasks
+own quality reports and storage.
+
+## TD-010: Market data contract semantics
+
+Provider-neutral market data contracts live in `quant_core.data` and use only
+standard-library types. A bar timestamp represents the completed bar's end or
+close instant. `available_at` represents the earliest instant the bar may be
+consumed and must be greater than or equal to the bar timestamp. Both are aware
+UTC datetimes. OHLC values use `Decimal`, and each bar records source, data
+version, and raw/adjusted price state. Concrete providers must normalize into
+these contracts at the adapter boundary.

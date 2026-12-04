@@ -31,7 +31,17 @@
 
 ## Quantitative-system criteria
 
-- [ ] Market bars carry explicit availability timestamps.
+- [x] Provider-neutral market data contracts record symbol, exchange,
+  timeframe, timestamps, source, data version, and price adjustment state.
+- [x] Market data contracts require UTC timestamps and reject availability
+  times earlier than the completed bar timestamp.
+- [ ] Provider adapters normalize vendor responses without leaking vendor types
+  into `quant_core`.
+- [x] Historical provider adapters emit normalized bars through a provider
+  Protocol and preserve source/version metadata.
+- [x] The ingestion boundary rejects out-of-range, unsorted, duplicated,
+  mismatched, or mixed-version provider output.
+- [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
 - [ ] Strategy logic is independent from FastAPI and broker execution.

@@ -3,10 +3,10 @@
 ## Current position
 
 - Current phase: P2 — market data system.
-- Current task: P2-01 — provider-neutral market data contracts and metadata.
-- Branch: `codex/p1-03-03-alembic`.
-- Recovery point before this task: commit `a8a49a1` on the prior feature branch.
-- Working tree at task start: clean.
+- Current task: P2-03 — market data validation, quality reports, and provenance persistence.
+- Branch: `codex/p2-02-provider-ingestion`.
+- Recovery point before this task: commit `5afa715` on the prior feature branch.
+- Working tree at task start: one pre-existing `AGENTS.md` modification.
 
 ## Completed work
 
@@ -70,12 +70,40 @@
   persistent test data.
 - Validation: 6 Pytest tests passed, Ruff passed, and Mypy passed.
 
+## P2-01 completed
+
+- Added `quant_core/data/contracts.py` with provider-neutral `Instrument`,
+  `Timeframe`, `DataSourceMetadata`, `PriceAdjustment`, and `MarketBar`.
+- Enforced canonical symbol/exchange identifiers, Decimal OHLC values,
+  positive prices, valid high/low envelopes, and non-negative integer volume.
+- Enforced aware UTC timestamps and `available_at >= timestamp` to make
+  availability semantics explicit and prevent future-data leakage.
+- Recorded data source, data version, and raw/adjusted price state on every
+  bar contract.
+- Added unit tests for valid contracts, UTC requirements, availability order,
+  OHLCV validation, and provenance fields.
+- Added `docs/market_data_contracts.md` describing the provider adapter boundary.
+- Validation: 11 Pytest tests passed, Ruff passed, and Mypy passed for 22 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
+## P2-02 completed
+
+- Added `HistoricalDataRequest` with UTC half-open intervals `[start, end)`.
+- Added the `HistoricalDataProvider` Protocol without a vendor SDK or network
+  dependency.
+- Added `ingest_historical_bars` to enforce request identity, time range,
+  source, price state, single data version, and strict chronological order.
+- The ingestion boundary rejects duplicates and invalid output instead of
+  silently sorting or repairing provider data.
+- Added `docs/market_data_provider_boundary.md` and fake-provider unit tests.
+- Validation: 20 Pytest tests passed, Ruff passed, and Mypy passed for 23 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P2-01: define provider-neutral market data contracts, including symbol,
-exchange, timeframe, timestamp, availability timestamp, source, and data
-version metadata. Do not implement a concrete provider before the contracts
-and validation rules are documented.
+P2-03: add deterministic market data validation and quality reporting, then
+define the persistence boundary for provenance metadata. Keep validation
+provider-neutral and do not silently repair suspicious data.
 
 ## Recovery instructions
 
@@ -83,7 +111,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p1-03-03-alembic
+git switch codex/p2-02-provider-ingestion
 docker compose ps
 ```
 

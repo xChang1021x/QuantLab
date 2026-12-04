@@ -11,7 +11,7 @@ trading remains disabled by default and requires explicit human approval.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | P1 | Engineering and database infrastructure | Complete |
-| P2 | Market data providers, normalization, and validation | Next |
+| P2 | Market data providers, normalization, and validation | In progress |
 | P3 | Research datasets, indicators, and strategy interfaces | Planned |
 | P4 | Reproducible backtesting with costs and slippage | Planned |
 | P5 | Paper trading and broker simulation | Planned |
@@ -29,6 +29,15 @@ trading remains disabled by default and requires explicit human approval.
 | P1-03-02 | SQLAlchemy database connection layer | Complete |
 | P1-03-03 | Alembic baseline and migration workflow | Complete |
 | P1-03-04 | Database integration test harness | Complete |
+
+## P2 work packages
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P2-01 | Provider-neutral market data contracts and metadata | Complete |
+| P2-02 | Historical data provider adapter and ingestion boundary | Next |
+| P2-03 | Market data validation, quality reports, and provenance persistence | Planned |
+| P2-04 | Multi-timeframe alignment and availability-time utilities | Planned |
 
 ## Dependency order
 
