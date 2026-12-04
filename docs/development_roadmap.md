@@ -35,9 +35,9 @@ trading remains disabled by default and requires explicit human approval.
 | ID | Work package | Status |
 | --- | --- | --- |
 | P2-01 | Provider-neutral market data contracts and metadata | Complete |
-| P2-02 | Historical data provider adapter and ingestion boundary | Next |
-| P2-03 | Market data validation, quality reports, and provenance persistence | Planned |
-| P2-04 | Multi-timeframe alignment and availability-time utilities | Planned |
+| P2-02 | Historical data provider adapter and ingestion boundary | Complete |
+| P2-03 | Market data validation, quality reports, and provenance persistence | Complete |
+| P2-04 | Multi-timeframe alignment and availability-time utilities | Next |
 
 ## Dependency order
 

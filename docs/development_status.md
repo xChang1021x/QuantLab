@@ -3,9 +3,9 @@
 ## Current position
 
 - Current phase: P2 — market data system.
-- Current task: P2-03 — market data validation, quality reports, and provenance persistence.
-- Branch: `codex/p2-02-provider-ingestion`.
-- Recovery point before this task: commit `5afa715` on the prior feature branch.
+- Current task: P2-04 — multi-timeframe alignment and availability-time utilities.
+- Branch: `codex/p2-03-market-data-quality`.
+- Recovery point before this task: commit `d74141e` on the prior feature branch.
 - Working tree at task start: one pre-existing `AGENTS.md` modification.
 
 ## Completed work
@@ -99,11 +99,27 @@
 - Validation: 20 Pytest tests passed, Ruff passed, and Mypy passed for 23 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P2-03 completed
+
+- Added deterministic `DataQualityReport`, `DataQualityIssue`, severity, and
+  stable issue-code types.
+- Validation detects empty batches, duplicates, out-of-order bars, request
+  range violations, identity mismatches, mixed source/version metadata, and
+  mixed raw/adjusted price states without repairing the input.
+- Added immutable `MarketDataProvenance` records and a
+  `MarketDataProvenanceStore` Protocol as the future persistence boundary.
+- Added `build_provenance` and unit tests for quality reports and provenance
+  metadata validation.
+- No SQLAlchemy model, Alembic migration, database write, or concrete provider
+  storage adapter was added.
+- Validation: 27 Pytest tests passed, Ruff passed, and Mypy passed for 25 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P2-03: add deterministic market data validation and quality reporting, then
-define the persistence boundary for provenance metadata. Keep validation
-provider-neutral and do not silently repair suspicious data.
+P2-04: add multi-timeframe alignment and availability-time utilities. Preserve
+the P2-01/P2-02 timestamp semantics and prove that higher-timeframe bars are
+usable only after their availability times.
 
 ## Recovery instructions
 
@@ -111,7 +127,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p2-02-provider-ingestion
+git switch codex/p2-03-market-data-quality
 docker compose ps
 ```
 

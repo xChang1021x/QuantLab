@@ -41,6 +41,10 @@
   Protocol and preserve source/version metadata.
 - [x] The ingestion boundary rejects out-of-range, unsorted, duplicated,
   mismatched, or mixed-version provider output.
+- [x] Deterministic data quality reports distinguish blocking errors from empty
+  result warnings without mutating provider output.
+- [x] Provenance records and a persistence Protocol preserve source, version,
+  request interval, price state, and ingestion time.
 - [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.

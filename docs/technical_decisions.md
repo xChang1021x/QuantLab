@@ -79,6 +79,14 @@ version, ordering, and duplicate violations. It does not sort, deduplicate, or
 repair provider output implicitly, and it does not persist data; later tasks
 own quality reports and storage.
 
+## TD-012: Market data quality and provenance
+
+Quality validation is deterministic and non-mutating. Empty batches are
+warnings; duplicates, ordering, identity, range, provenance, version, and price
+state violations are blocking errors. Provenance is represented by an
+immutable core record and a Protocol so database persistence can be added at a
+separate adapter boundary without coupling `quant_core` to SQLAlchemy.
+
 ## TD-010: Market data contract semantics
 
 Provider-neutral market data contracts live in `quant_core.data` and use only
