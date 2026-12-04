@@ -53,6 +53,12 @@
   version metadata.
 - [x] Strategy interfaces consume point-in-time context and emit intent rather
   than broker orders or execution instructions.
+- [x] Indicator contexts expose only point-in-time bars and preserve
+  dataset/data-version identity.
+- [x] Indicator results record indicator name, implementation version,
+  parameters, input end time, dataset ID, and data version.
+- [x] Look-ahead tests prove that bars remain invisible before their
+  availability time.
 - [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.

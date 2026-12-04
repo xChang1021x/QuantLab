@@ -44,8 +44,8 @@ trading remains disabled by default and requires explicit human approval.
 | ID | Work package | Status |
 | --- | --- | --- |
 | P3-01 | Research dataset and strategy interface foundation | Complete |
-| P3-02 | Indicator calculation contracts and look-ahead tests | Next |
-| P3-03 | Strategy versioning and parameter records | Planned |
+| P3-02 | Indicator calculation contracts and look-ahead tests | Complete |
+| P3-03 | Strategy versioning and parameter records | Next |
 
 ## Dependency order
 

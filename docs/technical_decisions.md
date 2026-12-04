@@ -103,3 +103,11 @@ plus dataset and data-version identity. Strategies return target intent signals,
 not broker orders; sizing, risk, routing, and execution remain separate so the
 same strategy interface can be reused by research, backtesting, and paper
 trading.
+
+## TD-015: Indicator calculation boundary
+
+Indicators consume a validated point-in-time context and return immutable
+results containing implementation version, serialized parameters, input end
+time, dataset ID, and data version. An indicator never reads a provider or
+broker directly and never emits an order. Look-ahead tests must prove that a
+bar remains invisible until its `available_at` time.

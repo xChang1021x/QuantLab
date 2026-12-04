@@ -3,9 +3,9 @@
 ## Current position
 
 - Current phase: P3 — research system.
-- Current task: P3-02 — indicator calculation contracts and look-ahead tests.
-- Branch: `codex/p3-01-research-strategy-foundation`.
-- Recovery point before this task: commit `8ecd4c0` on the prior feature branch.
+- Current task: P3-03 — strategy versioning and parameter records.
+- Branch: `codex/p3-02-indicator-contracts`.
+- Recovery point before this task: commit `617b58c` on the prior feature branch.
 - Working tree at task start: one pre-existing `AGENTS.md` modification.
 
 ## Completed work
@@ -145,11 +145,23 @@
 - Validation: 41 Pytest tests passed, Ruff passed, and Mypy passed for 29 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P3-02 completed
+
+- Added `IndicatorContext` with point-in-time bars, dataset identity, and data
+  version checks.
+- Added the `Indicator` Protocol and reproducible `IndicatorResult` metadata.
+- Added `SimpleMovingAverage` as the minimal Decimal reference indicator.
+- Indicator calculations return no value until the full lookback is available
+  and cannot see bars unavailable at `as_of`.
+- Added `docs/indicator_contracts.md` and explicit future-data leakage tests.
+- Validation: 45 Pytest tests passed, Ruff passed, and Mypy passed for 30 source
+  files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P3-02: define indicator calculation contracts with explicit look-ahead tests.
-Indicators must consume point-in-time data and preserve the shared strategy
-boundary; do not build a backtest engine in this task.
+P3-03: add strategy versioning and parameter records. Preserve the existing
+strategy/indicator boundaries and make run identity reproducible before any
+backtest engine is introduced.
 
 ## Recovery instructions
 
@@ -157,7 +169,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p3-01-research-strategy-foundation
+git switch codex/p3-02-indicator-contracts
 docker compose ps
 ```
 
