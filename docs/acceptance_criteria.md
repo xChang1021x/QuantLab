@@ -1,0 +1,71 @@
+# QuantLab Acceptance Criteria
+
+## Global criteria
+
+- [ ] A fresh Windows/Python 3.12 setup can install the declared project
+  dependencies.
+- [ ] FastAPI starts locally with documented commands.
+- [ ] PostgreSQL runs through Docker Compose with a localhost-only binding,
+  healthcheck, and persistent Named Volume.
+- [ ] `.env` and credentials are never tracked or logged.
+- [ ] Core tests, lint, and type checks run without lowering configured
+  standards.
+- [ ] Live trading is disabled by default and has no implicit order path.
+
+## P1 criteria
+
+- [x] Monorepo structure and Python package configuration exist.
+- [x] FastAPI app, versioned router, CORS allowlist, and health endpoint exist.
+- [x] PostgreSQL 17 Compose service is healthy and persistent.
+- [x] SQLAlchemy engine uses Pydantic Settings and `pool_pre_ping`.
+- [x] ORM base is defined with `DeclarativeBase` and no business models.
+- [x] Session factory uses `autoflush=False` and `expire_on_commit=False`.
+- [x] FastAPI database dependency yields and closes request-scoped sessions.
+- [x] Connection testing uses `text("SELECT 1")` and has no import-time I/O.
+- [x] Alembic configuration and an empty baseline revision are added after the
+  SQLAlchemy connection layer was accepted.
+- [x] Alembic baseline is applied to the development database after explicit
+  confirmation.
+- [x] Database integration tests provide a rollback/close fixture and skip
+  clearly when PostgreSQL is unavailable.
+
+## Quantitative-system criteria
+
+- [x] Provider-neutral market data contracts record symbol, exchange,
+  timeframe, timestamps, source, data version, and price adjustment state.
+- [x] Market data contracts require UTC timestamps and reject availability
+  times earlier than the completed bar timestamp.
+- [ ] Provider adapters normalize vendor responses without leaking vendor types
+  into `quant_core`.
+- [x] Historical provider adapters emit normalized bars through a provider
+  Protocol and preserve source/version metadata.
+- [x] The ingestion boundary rejects out-of-range, unsorted, duplicated,
+  mismatched, or mixed-version provider output.
+- [x] Deterministic data quality reports distinguish blocking errors from empty
+  result warnings without mutating provider output.
+- [x] Provenance records and a persistence Protocol preserve source, version,
+  request interval, price state, and ingestion time.
+- [x] Multi-timeframe alignment uses availability time and never exposes a
+  reference bar before it is available.
+- [x] Alignment utilities reject unordered, availability-regressing, or
+  mixed-instrument sequences without silently repairing them.
+- [x] Research dataset queries are point-in-time and expose dataset/data
+  version metadata.
+- [x] Strategy interfaces consume point-in-time context and emit intent rather
+  than broker orders or execution instructions.
+- [x] Strategy definitions record stable names, implementation versions, and
+  deterministic parameter values.
+- [x] Strategy run identities include strategy, dataset, and data-version
+  metadata with a deterministic fingerprint.
+- [x] Indicator contexts expose only point-in-time bars and preserve
+  dataset/data-version identity.
+- [x] Indicator results record indicator name, implementation version,
+  parameters, input end time, dataset ID, and data version.
+- [x] Look-ahead tests prove that bars remain invisible before their
+  availability time.
+- [x] Market bars carry explicit availability timestamps.
+- [ ] Multi-timeframe alignment is based on availability time.
+- [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
+- [x] Strategy logic is independent from FastAPI and broker execution.
+- [ ] Backtest runs record strategy, parameters, and data versions.
+- [ ] Paper trading and live trading remain isolated.
