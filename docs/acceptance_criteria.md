@@ -125,7 +125,12 @@
   creation-time causality, source-bar/same-bar protection, session/DST/early
   close fixture behavior, single application of commission and slippage, and
   ledger-then-queue atomicity.
-- [ ] P4-06-04: ledger valuation and equity-curve recording integration.
+- [x] P4-06-04: snapshot-based point-in-time valuation, explicit raw price
+  identity and availability checks, conservative staleness handling,
+  incomplete valuation diagnostics, and event/session-close equity curves.
+- [x] P4-06-04 records snapshot IDs, marks, cash, quantities, market values,
+  P&L, completeness status, and curve idempotency/conflict behavior; valuation
+  rules are included in the backtest fingerprint.
 - [ ] P4-06-05: pure-Python end-to-end backtest engine result assembly.
 - [ ] P4-06-06: Golden Test and end-to-end integration suite.
 - [ ] P4-06-07: repeat-run reproducibility and digest evidence.

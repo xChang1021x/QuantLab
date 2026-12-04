@@ -83,8 +83,9 @@ P4-06-03 must still enforce them without introducing a weekday-only calendar.
 P4-06-02 defines fixed-quantity signal mapping, long-only target resolution,
 compatible order lifecycle fields, independent opening events, and the
 America/New_York exchange-calendar Protocol. P4-06-03 adds the pending-order
-queue and opening-event execution bridge. P4-06-04 through P4-06-07 remain
-planned and are not implemented by this task.
+queue and opening-event execution bridge. P4-06-04 adds snapshot-based
+valuation and event/session-close equity recording. P4-06-05 through P4-06-07
+remain planned and are not implemented by this task.
 
 ## P4-06 subtask status
 
@@ -93,8 +94,8 @@ planned and are not implemented by this task.
 | P4-06-01 | End-to-end integration audit and gap plan | Complete |
 | P4-06-02 | Signal, order, opening-event, and calendar contracts | Complete |
 | P4-06-03 | Pending-order execution bridge | Complete |
-| P4-06-04 | Ledger valuation and equity-curve recording | Next |
-| P4-06-05 | Pure-Python end-to-end runner | Planned |
+| P4-06-04 | Ledger valuation and equity-curve recording | Complete |
+| P4-06-05 | Pure-Python end-to-end runner | Next |
 | P4-06-06 | Golden and end-to-end integration tests | Planned |
 | P4-06-07 | Reproducibility and digest evidence | Planned |
 

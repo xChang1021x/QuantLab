@@ -413,3 +413,55 @@ and only then transitions the queue order to `FILLED`. Fill-construction or
 ledger failures produce a rejected order and no ledger mutation. Fill IDs are
 idempotent and conflicting reuse remains an error. The bridge returns explicit
 outcomes and diagnostics for auditability.
+
+## TD-052: Snapshot-based valuation
+
+Point-in-time valuation reads accepted immutable `PortfolioSnapshot` values.
+It never creates fills, changes ledger history, recalculates commissions or
+slippage, or substitutes a different account state. Every valuation audit
+retains the source snapshot and deterministic snapshot identity.
+
+## TD-053: Point-in-time price availability
+
+Every valuation price records instrument, price time, availability time, price
+type, and data identity. Both price time and availability time must be at or
+before the valuation timestamp. Future or not-yet-published prices are
+rejected; a completed-bar timestamp is not treated as its availability time.
+
+## TD-054: Missing-price incompleteness
+
+Missing any held-position price produces `INCOMPLETE` status and an explicit
+instrument diagnostic. Missing market value and complete equity are not
+replaced with zero. Known cash and partial mark information may be retained,
+but it is never labeled as a complete net value.
+
+## TD-055: Explicit conservative freshness
+
+Price freshness is a versioned valuation configuration dimension. The default
+policy rejects stale prices with `STALE_PRICE` and uses a zero-age freshness
+window; no unapproved minute threshold or automatic carry-forward exists. A
+caller must explicitly configure a non-zero freshness window to permit older
+prices.
+
+## TD-056: Dual event and daily equity curves
+
+Event equity is recorded after a ledger change with its UTC timestamp and
+snapshot identity. Daily equity uses an explicit `ExchangeCalendar` session
+close in `America/New_York`, including DST and early-close behavior. The
+curves share the same valuation formula, do not infer UTC trading days, and do
+not fill missing sessions or prices.
+
+## TD-057: Raw valuation price type
+
+The first valuation policy accepts only explicitly marked raw market prices.
+Split-adjusted, dividend-adjusted, total-return, or otherwise unclear prices
+are rejected unless a separately verified conversion model exists. Valuation
+price data identity is retained in audit marks.
+
+## TD-058: Valuation audit consistency and idempotency
+
+Valuation audits retain snapshot ID, timestamp, cash, quantities, marks,
+market values, equity, realized/unrealized P&L, status, and diagnostics. A
+complete audit satisfies `equity = cash + total position market value` and
+reuses ledger P&L semantics. Repeating the same curve identity and content is
+idempotent; different content for that identity is a conflict.

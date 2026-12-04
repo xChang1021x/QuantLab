@@ -165,8 +165,11 @@ def _result_digest(
             {
                 "as_of": point.as_of.isoformat(),
                 "complete": point.complete,
+                "diagnostics": point.diagnostics,
                 "equity": format(point.equity, "f"),
+                "snapshot_id": point.snapshot_id,
                 "trading_day": point.trading_day.isoformat(),
+                "valuation_status": point.valuation_status.value,
             }
             for point in daily_equity_curve
         ),
@@ -175,8 +178,11 @@ def _result_digest(
         "event_equity_curve": tuple(
             {
                 "complete": point.complete,
+                "diagnostics": point.diagnostics,
                 "equity": format(point.equity, "f"),
+                "snapshot_id": point.snapshot_id,
                 "timestamp": point.timestamp.isoformat(),
+                "valuation_status": point.valuation_status.value,
             }
             for point in event_equity_curve
         ),

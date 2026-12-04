@@ -137,6 +137,9 @@ class EventEquityPoint:
     timestamp: datetime
     equity: Decimal
     complete: bool = True
+    valuation_status: MetricStatus = MetricStatus.VALID
+    snapshot_id: str = ""
+    diagnostics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Require an available UTC timestamp and positive finite equity."""
@@ -145,6 +148,12 @@ class EventEquityPoint:
         _validate_positive(self.equity, "equity")
         if not isinstance(self.complete, bool):
             raise TypeError("complete must be bool")
+        status = MetricStatus(self.valuation_status)
+        if self.complete and status is not MetricStatus.VALID:
+            raise ValueError("complete equity points must have VALID valuation status")
+        if not self.complete and status is MetricStatus.VALID:
+            status = MetricStatus.INCOMPLETE
+        object.__setattr__(self, "valuation_status", status)
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +164,9 @@ class DailyEquityPoint:
     as_of: datetime
     equity: Decimal
     complete: bool = True
+    valuation_status: MetricStatus = MetricStatus.VALID
+    snapshot_id: str = ""
+    diagnostics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject inferred dates, invalid timestamps, and incomplete values."""
@@ -165,6 +177,12 @@ class DailyEquityPoint:
         _validate_positive(self.equity, "equity")
         if not isinstance(self.complete, bool):
             raise TypeError("complete must be bool")
+        status = MetricStatus(self.valuation_status)
+        if self.complete and status is not MetricStatus.VALID:
+            raise ValueError("complete equity points must have VALID valuation status")
+        if not self.complete and status is MetricStatus.VALID:
+            status = MetricStatus.INCOMPLETE
+        object.__setattr__(self, "valuation_status", status)
 
 
 @dataclass(frozen=True, slots=True)

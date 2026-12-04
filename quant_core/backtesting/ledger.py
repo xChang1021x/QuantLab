@@ -1,5 +1,7 @@
 """Pure in-memory long-only cash-account and portfolio ledger contracts."""
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -57,6 +59,12 @@ class ValuationPolicy(StrEnum):
     """Point-in-time valuation policy for portfolio snapshots."""
 
     AVAILABLE_PRICE_ONLY = "available_price_only"
+
+
+class ValuationPriceType(StrEnum):
+    """Price type accepted by the initial point-in-time valuation policy."""
+
+    RAW_MARKET = "raw_market"
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +161,35 @@ class PortfolioSnapshot:
             None,
         )
 
+    @property
+    def snapshot_id(self) -> str:
+        """Return a deterministic identity for this accepted ledger state."""
+
+        canonical = json.dumps(
+            self.canonical_mapping(),
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return f"snap-{hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:32]}"
+
+    def canonical_mapping(self) -> dict[str, object]:
+        """Return stable snapshot content for valuation audit and identity."""
+
+        return {
+            "base_currency": self.base_currency,
+            "cash": format(self.cash, "f"),
+            "last_event_time": (
+                None if self.last_event_time is None else self.last_event_time.isoformat()
+            ),
+            "last_fill_id": self.last_fill_id,
+            "positions": tuple(
+                _position_mapping(position) for position in self.positions
+            ),
+            "processed_fill_ids": self.processed_fill_ids,
+            "realized_pnl": format(self.realized_pnl, "f"),
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class LedgerEntry:
@@ -210,6 +247,8 @@ class ValuationPrice:
     price_time: datetime
     available_at: datetime
     price_adjustment: PriceAdjustment = PriceAdjustment.RAW
+    price_type: ValuationPriceType = ValuationPriceType.RAW_MARKET
+    data_identity: str = "legacy"
 
     def __post_init__(self) -> None:
         """Reject invalid, future, or implicitly adjusted valuation prices."""
@@ -221,6 +260,14 @@ class ValuationPrice:
             raise ValueError("available_at must not be before price_time")
         if self.price_adjustment is not PriceAdjustment.RAW:
             raise ValueError("adjusted valuation prices require explicit conversion")
+        price_type = ValuationPriceType(self.price_type)
+        if price_type is not ValuationPriceType.RAW_MARKET:
+            raise ValueError("only raw market valuation prices are supported")
+        data_identity = self.data_identity.strip()
+        if not data_identity:
+            raise ValueError("data_identity must not be empty")
+        object.__setattr__(self, "price_type", price_type)
+        object.__setattr__(self, "data_identity", data_identity)
 
 
 class ValuationCompleteness(StrEnum):

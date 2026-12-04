@@ -6,7 +6,7 @@
 - Current task: P4-06-03 planned — pending-order execution bridge.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
-  TD-051 in `docs/technical_decisions.md`.
+  TD-058 in `docs/technical_decisions.md`.
 - P4-01 through P4-05 implementation and validation: complete; see the
   records below.
 
@@ -183,12 +183,40 @@ The full normative specification and Codex work instructions are in
 - Pytest retains the existing FastAPI/httpx deprecation warning; this is not a
   QuantLab test failure.
 
+## P4-06-04 completed
+
+- Added `ValuationConfig` with explicit valuation policy version, raw price
+  type, conservative staleness window, daily sampling policy, and session
+  boundary policy; included it in `BacktestConfig` run identity.
+- Added deterministic `PortfolioSnapshot.snapshot_id` and enriched
+  `ValuationPrice` with price type and data identity while preserving the
+  existing positional constructor compatibility.
+- Added `PointInTimeValuator` and immutable `ValuationAudit`/`ValuationMark`
+  records. Future prices are rejected; missing, stale, or disallowed marks
+  produce `INCOMPLETE` diagnostics without zero substitution or ledger writes.
+- Added `EquityCurveRecorder` for event-time and explicit
+  `America/New_York` session-close daily points, including DST and early-close
+  boundaries, idempotent duplicate recording, and identity conflict checks.
+- Added `docs/backtest_valuation.md`, TD-052 through TD-058, and focused
+  valuation/equity-curve tests. No runner, persistence, API, broker, or live
+  trading path was added.
+
+## P4-06-04 validation record
+
+- Focused valuation tests: 9 passed.
+- Full Pytest: 109 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 53 source files.
+- `git diff --check` passed.
+- Existing FastAPI/httpx deprecation warning remains non-fatal.
+
 ## Next task
 
-P4-06-04: connect accepted ledger fills and snapshots to point-in-time
-valuation and equity-curve recording. Preserve the explicit event ordering,
-missing-price status, and no-future-price rules; do not build the full runner
-or result assembly yet.
+P4-06-05: connect the availability event loop, strategy intent, order queue,
+execution bridge, snapshot capture, valuation recorder, analytics, and
+immutable result assembly into a pure-Python backtest runner. Preserve all
+P4-06-04 incomplete-data and session-boundary rules.
 
 ## Recovery instructions
 
@@ -208,11 +236,14 @@ The P4-06-01 audit and recovery plan is in
 `docs/p4_end_to_end_validation_plan.md`.
 The P4-06-02 contract specification is in
 `docs/backtest_execution_contracts.md`.
+The P4-06-03 scheduler specification is in
+`docs/backtest_order_scheduler.md`, and the P4-06-04 valuation specification
+is in `docs/backtest_valuation.md`.
 
 ## Known limitations
 
 - No complete backtest engine exists yet.
-- P4-06-04 has not yet connected ledger snapshots to an equity curve.
+- P4-06-05 has not yet connected the separate components into a full runner.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.

@@ -41,6 +41,14 @@ from quant_core.backtesting.costs import (
     PerShareCommission,
     SlippageModel,
 )
+from quant_core.backtesting.equity_curve import (
+    EquityCurveConflictError,
+    EquityCurveError,
+    EquityCurveOrderError,
+    EquityCurveRecorder,
+    EquityCurveRecording,
+    MissingSessionError,
+)
 from quant_core.backtesting.execution_bridge import (
     ExecutionOutcome,
     ExecutionRun,
@@ -78,6 +86,7 @@ from quant_core.backtesting.ledger import (
     ValuationCompleteness,
     ValuationPolicy,
     ValuationPrice,
+    ValuationPriceType,
 )
 from quant_core.backtesting.loop import BacktestEventLoop, StrategyEvaluation
 from quant_core.backtesting.order_models import (
@@ -122,6 +131,17 @@ from quant_core.backtesting.trade_stats import (
     calculate_cost_statistics,
     calculate_trade_statistics,
 )
+from quant_core.backtesting.valuation import (
+    DailySamplingPolicy,
+    PointInTimeValuator,
+    SessionBoundaryPolicy,
+    StalenessPolicy,
+    ValuationAudit,
+    ValuationConfig,
+    ValuationDiagnostic,
+    ValuationDiagnosticReason,
+    ValuationMark,
+)
 
 __all__ = [
     "BacktestConfig",
@@ -148,6 +168,11 @@ __all__ = [
     "EventOrderError",
     "EventScheduleError",
     "EventEquityPoint",
+    "EquityCurveConflictError",
+    "EquityCurveError",
+    "EquityCurveOrderError",
+    "EquityCurveRecorder",
+    "EquityCurveRecording",
     "ExecutionDiagnostic",
     "ExecutionDiagnosticReason",
     "ExecutionOutcome",
@@ -203,8 +228,19 @@ __all__ = [
     "TargetPositionResolver",
     "TradeStatistics",
     "ValuationCompleteness",
+    "ValuationPriceType",
     "ValuationPolicy",
     "ValuationPrice",
+    "ValuationAudit",
+    "ValuationConfig",
+    "ValuationDiagnostic",
+    "ValuationDiagnosticReason",
+    "ValuationMark",
+    "PointInTimeValuator",
+    "DailySamplingPolicy",
+    "SessionBoundaryPolicy",
+    "StalenessPolicy",
+    "MissingSessionError",
     "fill_market_order",
     "fill_order_at_opening_event",
     "calculate_benchmark",
