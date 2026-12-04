@@ -3,10 +3,13 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-05 planning gate — define result and performance semantics.
+- Current task: P4-06 planning gate — define end-to-end engine and
+  reproducibility evidence.
 - Working branch: `codex/p4-01-backtest-contracts`.
-- P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
-- P4-01 implementation and validation: complete; see the record below.
+- P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
+  TD-036 in `docs/technical_decisions.md`.
+- P4-01 through P4-05 implementation and validation: complete; see the
+  records below.
 
 ## Completed work
 
@@ -102,12 +105,32 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-05 completed
+
+- Added explicit immutable event and trading-day equity point contracts with
+  Decimal performance configuration and metric statuses.
+- Added total return, annualized return, sample volatility, maximum drawdown,
+  Sharpe, Sortino, Calmar, and daily-return calculations without filling
+  missing samples or fabricating undefined denominators.
+- Added optional aligned benchmark contracts with data version, price type,
+  effective interval, dividend/cost assumptions, and future-value rejection.
+- Added auditable ledger entries plus fill-based trade statistics and
+  commission/slippage cost statistics; costs are not deducted twice.
+- Extended the backtest fingerprint with P4-05 sampling and benchmark rules;
+  added an immutable `BacktestResult` and result-ID-independent SHA-256
+  output digest.
+- Added `docs/backtest_performance.md`, TD-028 through TD-036, acceptance
+  criteria, and focused P4-05 tests.
+- Validation: 81 Pytest tests passed, 2 PostgreSQL integration tests skipped
+  because PostgreSQL was unavailable, Ruff passed, Mypy passed for 43 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-05 planning gate: define the approved result record, performance metric
-definitions, benchmark/cost presentation, and reproducibility evidence before
-implementing result or metrics behavior. Do not infer financial reporting
-semantics from the current ledger alone.
+P4-06 planning gate: define the complete event-driven engine scope, end-to-end
+fixtures, and reproducibility evidence. Do not start P4-06 until its engine,
+accounting integration, and acceptance boundaries are explicitly approved.
 
 ## Recovery instructions
 
@@ -121,8 +144,8 @@ git log -5 --oneline
 ```
 
 Preserve local changes. Do not delete the PostgreSQL Volume, reset the branch,
-or alter database state. Read `AGENTS.md` and
-`docs/backtesting_contracts.md` before implementation.
+or alter database state. Read `AGENTS.md`, `docs/backtesting_contracts.md`,
+and `docs/backtest_performance.md` before implementation.
 
 ## Known limitations
 

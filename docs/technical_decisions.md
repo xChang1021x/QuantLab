@@ -214,3 +214,84 @@ rounding. New fills must advance a deterministic `(execution_time, fill_id)`
 event key. Applied fills, fill IDs, snapshots, cost-basis transitions, and
 valuation completeness remain auditable in memory. No database schema is
 introduced by this decision.
+
+## TD-028: Immutable backtest result envelope
+
+P4-05 results are immutable validated `BacktestResult` values containing the
+independent result ID, run fingerprint, strategy-run identity, engine version,
+event and daily equity curves, performance metrics, fill/ledger trade
+statistics, commission and slippage totals, optional benchmark, diagnostics,
+limitations, and a deterministic result digest. Result construction remains
+pure Python and does not add persistence or API behavior.
+
+## TD-029: Explicit daily equity sampling
+
+Event-time equity and formal daily equity are separate curves. Daily samples
+are supplied with an explicit continuous trading-day label and UTC availability
+timestamp by the caller. Analytics never infers a sample from UTC dates or a
+fixed close, forward-fills missing data, or mixes frequencies. The initial
+sample is the baseline; annualization defaults to 252 valid daily return
+periods and the sampling/annualization rules are part of run identity.
+
+## TD-030: Return and annualization formulas
+
+Total P&L is final less initial equity, total return is final divided by
+initial less one, and annualized return is `(final / initial) ** (factor /
+valid_periods) - 1`. No external cash-flow adjustment is applied in this
+phase. Short curves report insufficient data instead of fabricated annualized
+values.
+
+## TD-031: Risk and drawdown metrics
+
+Annualized volatility uses sample standard deviation with `ddof=1` multiplied
+by `sqrt(factor)`. Maximum drawdown is calculated from the running equity peak
+and records peak/trough samples. Sharpe uses daily excess returns and sample
+standard deviation; Sortino uses downside deviation over all valid periods;
+Calmar uses geometric annualized return divided by maximum drawdown. Zero or
+insufficient denominators are explicitly undefined or insufficient. The
+annual risk-free rate defaults to Decimal zero. Rules version, Decimal
+precision, and rounding are recorded.
+
+## TD-032: Optional benchmark alignment
+
+A benchmark is a caller-supplied Buy-and-Hold price or NAV sequence with
+instrument, data version, price type, effective interval, initial funds,
+dividend treatment, and cost assumptions. It must match every strategy daily
+valuation date and be available at that sample's `as_of` time. Missing or
+future values are not filled. Price-only output is labeled as not being a
+complete total-return series. Benchmark configuration and data version affect
+run identity.
+
+## TD-033: Fill and ledger trade statistics
+
+Trade statistics are derived from accepted immutable ledger entries: total,
+buy, and sell fills; winning, losing, and breakeven sell events; sell-event
+win rate; gross profit/loss; profit factor; average win/loss; and traded
+notional. Breakeven sell events remain in the denominator. The result does not
+claim full round-trip matching and duplicate idempotent fills are not counted.
+
+## TD-034: Commission and slippage reporting
+
+Commission and recorded slippage notional are aggregated from fills, along
+with total transaction cost and cost as a fraction of initial capital. A
+recorded execution/reference/side/quantity-derived slippage amount is used;
+the result layer does not assume an absent amount is zero. Costs already in
+ledger equity are never deducted again.
+
+## TD-035: Explicit metric status and invalid-data handling
+
+Metrics use `VALID`, `NOT_APPLICABLE`, `INSUFFICIENT_DATA`, `INCOMPLETE`, or
+`UNDEFINED`. Non-finite values, reverse or duplicate samples, future prices,
+and incomplete valuation inputs are rejected or explicitly marked; missing
+data is never converted to zero. A complete curve with zero trades may still
+produce valid performance metrics.
+
+## TD-036: Result digest and extended run identity
+
+The existing run fingerprint is extended with sampling strategy,
+annualization factor, risk-free rate, metric rules version, Decimal
+precision/rounding, and benchmark configuration/data version. `result_digest`
+is SHA-256 over deterministic curves, accepted ledger records, metrics, costs,
+benchmark content, diagnostics, and limitations. It excludes the random
+result ID, execution time, and duration. Digest equality is output evidence,
+not a substitute for P4-06 engine-level reproducibility validation.

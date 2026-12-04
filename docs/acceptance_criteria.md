@@ -96,7 +96,19 @@
   fill ID with conflicts rejected.
 - [x] Point-in-time valuation records price time and completeness; missing and
   future prices are handled explicitly without zero substitution.
-- [ ] P4-05: backtest results and performance metrics.
+- [x] P4-05: immutable backtest result envelope contains run identity,
+  strategy identity, event/daily curves, metrics, trade/cost statistics,
+  optional benchmark, diagnostics, limitations, and a result digest.
+- [x] P4-05 daily performance uses explicit trading-day samples, Decimal
+  formulas, explicit undefined/insufficient/incomplete statuses, drawdown
+  peak/trough records, and no missing-value fill.
+- [x] P4-05 trade and cost statistics derive from accepted ledger entries;
+  commission and recorded slippage are not deducted twice.
+- [x] P4-05 benchmark alignment rejects missing or future values and records
+  benchmark assumptions and data version.
+- [x] P4-05 extends run identity with sampling, annualization, risk-free,
+  metric-rule, Decimal, and benchmark dimensions; result digest excludes the
+  independent result ID.
 - [ ] P4-06: end-to-end validation and reproducibility.
 - [ ] Backtest runs record strategy, parameters, data versions, costs,
   execution policies, and engine version.

@@ -9,6 +9,8 @@ from decimal import Decimal
 from uuid import uuid4
 
 from quant_core.backtesting.ambiguity import IntrabarAmbiguityPolicy
+from quant_core.backtesting.analytics import PerformanceConfig
+from quant_core.backtesting.benchmark import BenchmarkConfig
 from quant_core.backtesting.contracts import ExecutionPolicy
 from quant_core.backtesting.costs import CostModelIdentity
 from quant_core.backtesting.ledger import LedgerPolicy
@@ -37,6 +39,8 @@ class BacktestConfig:
     )
     engine_version: str = "0.1.0"
     ledger_policy: LedgerPolicy = field(default_factory=LedgerPolicy)
+    performance_config: PerformanceConfig = field(default_factory=PerformanceConfig)
+    benchmark_config: BenchmarkConfig | None = None
 
     def __post_init__(self) -> None:
         """Validate and canonicalize all configuration identity dimensions."""
@@ -102,11 +106,14 @@ class BacktestConfig:
                 "version": self.intrabar_ambiguity_policy.version,
             },
             "ledger_policy": self.ledger_policy.canonical_mapping,
+            "performance_config": self.performance_config.canonical_mapping,
             "slippage_model": self.slippage_model.canonical_mapping,
             "start": self.start.isoformat(),
             "strategy": json.loads(self.strategy.canonical_json),
             "timeframes": [item.value for item in self.timeframes],
         }
+        if self.benchmark_config is not None:
+            payload["benchmark_config"] = self.benchmark_config.canonical_mapping
         return json.dumps(
             payload,
             ensure_ascii=True,

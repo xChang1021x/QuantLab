@@ -55,8 +55,8 @@ trading remains disabled by default and requires explicit human approval.
 | P4-02 | Event-driven backtest clock and event loop | Complete |
 | P4-03 | Order fills, commissions, and slippage | Complete |
 | P4-04 | Account, positions, and portfolio ledger | Complete |
-| P4-05 | Backtest results and performance metrics | Planning gate |
-| P4-06 | End-to-end validation and reproducibility | Planned |
+| P4-05 | Backtest results and performance metrics | Complete |
+| P4-06 | End-to-end validation and reproducibility | Planning gate |
 
 ## Dependency order
 
@@ -68,8 +68,10 @@ trading modules must not bypass the database/session boundary.
 P4-01 freezes and expresses the approved event-clock, cost, intrabar
 uncertainty, and result-identity contracts. The approved decisions are recorded
 in `docs/backtesting_contracts.md` as TD-017 through TD-020. P4-01 does not
-build the complete backtest engine. P4-02 through P4-06 implement and validate
-the engine in dependency order.
+build the complete backtest engine. P4-02 through P4-05 implement the
+framework-independent simulation and result contracts in dependency order.
+P4-06 remains a planning gate until its end-to-end engine scope, reproducibility
+evidence, and acceptance fixtures are explicitly approved.
 
 ## MVP sequence after P1
 
