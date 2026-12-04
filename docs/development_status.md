@@ -3,7 +3,7 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-02 — implement the event-driven backtest clock and event loop.
+- Current task: P4-03 — implement order fills, commissions, and slippage.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
 - P4-01 implementation and validation: complete; see the record below.
@@ -56,11 +56,26 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-02 completed
+
+- Added `AvailabilityEventClock`, ordered by bar availability with deterministic
+  timestamp/exchange/symbol/timeframe tie-breakers.
+- Added half-open UTC event filtering and duplicate availability-event checks.
+- Added `BacktestEventLoop` and immutable `StrategyEvaluation` records; each
+  strategy evaluation receives a point-in-time context at the event time.
+- The loop emits strategy intent only; it does not submit orders, fill trades,
+  apply costs, maintain a ledger, or calculate metrics.
+- Added `docs/event_driven_clock.md` and future-data visibility tests.
+- Validation: 61 Pytest tests passed, Ruff passed, Mypy passed for 37 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-02: implement the event-driven clock and event loop only. Preserve the
-P4-01 contracts and do not add portfolio accounting, performance metrics,
-database persistence, broker integration, API, frontend, or live-order paths.
+P4-03: implement order fills, commissions, and slippage only. Preserve the
+P4-01 and P4-02 contracts; do not add portfolio accounting, performance
+metrics, database persistence, broker integration, API, frontend, or
+live-order paths.
 
 ## Recovery instructions
 

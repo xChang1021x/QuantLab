@@ -52,8 +52,8 @@ trading remains disabled by default and requires explicit human approval.
 | ID | Work package | Status |
 | --- | --- | --- |
 | P4-01 | Backtest simulation contracts and configuration | Complete |
-| P4-02 | Event-driven backtest clock and event loop | Next |
-| P4-03 | Order fills, commissions, and slippage | Planned |
+| P4-02 | Event-driven backtest clock and event loop | Complete |
+| P4-03 | Order fills, commissions, and slippage | Next |
 | P4-04 | Account, positions, and portfolio ledger | Planned |
 | P4-05 | Backtest results and performance metrics | Planned |
 | P4-06 | End-to-end validation and reproducibility | Planned |

@@ -77,7 +77,11 @@
 - [x] TD-020 approved: complete run fingerprint inputs and distinct result ID
   semantics are specified.
 - [x] P4-01 implementation: immutable contracts/configuration and focused tests.
-- [ ] P4-02: event-driven backtest clock and event loop.
+- [x] P4-02: event-driven backtest clock and event loop.
+- [x] Availability events are ordered by UTC availability time with
+  deterministic equal-time tie-breakers.
+- [x] Strategy evaluations consume only bars available at the event time and
+  return intent without creating orders or fills.
 - [ ] P4-03: order fills, commissions, and slippage.
 - [ ] P4-04: account, positions, and portfolio ledger.
 - [ ] P4-05: backtest results and performance metrics.

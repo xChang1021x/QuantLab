@@ -5,6 +5,10 @@ from quant_core.backtesting.ambiguity import (
     IntrabarAmbiguityDiagnostic,
     IntrabarAmbiguityPolicy,
 )
+from quant_core.backtesting.clock import (
+    AvailabilityEventClock,
+    MarketDataAvailable,
+)
 from quant_core.backtesting.contracts import (
     BacktestSignal,
     ExecutionPolicy,
@@ -23,21 +27,26 @@ from quant_core.backtesting.identity import (
     BacktestResultId,
     BacktestRunIdentity,
 )
+from quant_core.backtesting.loop import BacktestEventLoop, StrategyEvaluation
 
 __all__ = [
     "BacktestConfig",
+    "BacktestEventLoop",
     "BacktestResultId",
     "BacktestRunIdentity",
     "BacktestSignal",
     "BasisPointSlippage",
     "CommissionModel",
     "CostModelIdentity",
+    "AvailabilityEventClock",
     "ExecutionPolicy",
     "ExecutionReference",
     "IntrabarAmbiguityAction",
     "IntrabarAmbiguityDiagnostic",
     "IntrabarAmbiguityPolicy",
+    "MarketDataAvailable",
     "OrderSide",
     "PerShareCommission",
     "SlippageModel",
+    "StrategyEvaluation",
 ]
