@@ -86,8 +86,10 @@ erDiagram
 
 ## Transaction boundaries
 
-The recommended first implementation uses one account-writer service and one
-database transaction per account command/event:
+TD-P5-030 approves one Single Account Writer and PostgreSQL row-lock/version
+protection. TD-P5-032 approves the append-only durable ledger as the financial
+source of truth. The implementation uses one database transaction per account
+command/event:
 
 1. lock or serialize the account aggregate;
 2. load account projection, active reservations and version;
@@ -99,15 +101,15 @@ database transaction per account command/event:
 7. commit and publish an outbox/event notification only after commit.
 
 The preferred concurrency control is a single writer per account in the
-modular monolith, backed by a PostgreSQL row lock/version check as a safety
-net. Pure optimistic reads followed by separate writes are forbidden because
-they can over-reserve shared cash. Row-level locking is a fallback for
-recovery/manual commands; the service must not hold a database transaction
+modular monolith, backed by a PostgreSQL row lock/version check. Pure
+optimistic reads followed by separate writes are forbidden because they can
+over-reserve shared cash. The service must not hold a database transaction
 while waiting for a provider message.
 
 If commit outcome is unknown, the service reports reconciliation-required and
-does not blindly retry the order. A later recovery pass compares durable order,
-fill and ledger identities.
+does not blindly retry the order. A later state-only recovery pass compares
+durable order, fill and ledger identities. Account snapshots and projections
+never replace the append-only ledger history.
 
 ## P5-05 migration gate
 

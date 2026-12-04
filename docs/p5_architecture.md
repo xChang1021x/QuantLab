@@ -154,8 +154,9 @@ future phase.
 
 ## Design review gates
 
-P5-01-02 must freeze at least: event precedence, quote freshness, market-order
-semantics, partial-fill behavior, strategy position attribution, target
-conflict handling, reservation transaction boundary, recovery policy, and kill
-switch behavior. P5-01-03 may create only engineering scaffolding after those
-decisions are approved.
+P5-01-02 froze Unlimited Simulated Liquidity, the first-version market-order
+scope, Single Account Writer plus database concurrency protection, State-only
+Replay and the Append-only Durable Ledger source of truth. P5-01-03 may create
+only engineering scaffolding after the remaining quote freshness, event
+precedence, delay, reservation, attribution, session, kill-switch and
+checkpoint details are confirmed.

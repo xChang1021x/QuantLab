@@ -2,10 +2,14 @@
 
 ## Recovery invariant
 
+TD-P5-031 is `APPROVED`: recovery uses State-only Replay. TD-P5-032 is
+`APPROVED`: the append-only durable ledger is the financial source of truth and
+all projections must be verified against it.
+
 When state cannot be verified, the system remains paused. Recovery may rebuild
 state, but it must not replay old market events as new execution opportunities.
 Event replay is for state reconstruction and audit; it is not a second trading
-path.
+path. Historical orders, fills, fees and ledger effects are never re-triggered.
 
 ## Recovery sequence
 

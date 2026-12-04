@@ -17,7 +17,7 @@ evaluation. No package may enable live trading.
 | Package | Depends on | Scope | Completion gate |
 | --- | --- | --- | --- |
 | P5-01-01 | P4 closure | Architecture review and complete design | This document set committed; decision statuses explicit. |
-| P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Human approval of event, execution, attribution, reservation, recovery and kill-switch rules. |
+| P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Approved liquidity, order scope, transaction, recovery and persistence decisions; remaining parameters stay open. |
 | P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Imports/type checks pass; no business side effects. |
 | P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Deterministic quote/event tests and no future/retroactive data. |
 | P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Ask/Bid, freshness, idempotency, reservation and ledger tests pass. |
@@ -53,12 +53,14 @@ P5-05.
 
 ## Human approval gates
 
-Required before implementation: exact quote freshness, market/limit/partial
-fill semantics, event precedence, order priority, cash/position reservation,
-strategy attribution/conflict policy, settlement model, session policy, kill
-switch, database transaction boundary, persistence source of truth and
-checkpoint/recovery semantics. Real provider selection and any credentials
-are later gates.
+P5-01-02 has frozen Unlimited Simulated Liquidity, the v1 market-order/full-
+fill-or-reject scope, Single Account Writer plus database concurrency
+protection, State-only Replay and the Append-only Durable Ledger source of
+truth. Remaining gates are exact quote freshness, market-order delay, same-time
+event precedence, FIFO details, reservation amounts/buffer, strategy
+attribution/conflict policy, settlement wording, session policy, kill-switch
+behavior, unknown commit-result reconciliation, commission/slippage defaults
+and checkpoint fields. Real provider selection and credentials are later gates.
 
 ## Recovery position
 

@@ -13,8 +13,15 @@ are intentionally unchecked until their work package runs.
 - [x] `LIVE_TRADING_ENABLED` remains false by default.
 - [x] `quant_core` remains independent of FastAPI, SQLAlchemy, React and SDKs.
 - [x] P4 modules are reused only through explicit compatibility boundaries.
-- [ ] P5-01-02 has approved all proposed execution, attribution, reservation,
-  transaction and recovery details.
+- [x] TD-P5-019 approves Unlimited Simulated Liquidity without bypassing quote,
+  account or risk checks.
+- [x] TD-P5-030 approves Single Account Writer plus PostgreSQL row-lock/version
+  protection for account concurrency.
+- [x] TD-P5-031 approves State-only Replay with no historical side effects.
+- [x] TD-P5-032 approves Append-only Durable Ledger plus Verified Projections.
+- [ ] Remaining P5-01-02 parameters are approved: freshness, same-time event
+  precedence, delay, commission/slippage defaults, FIFO details, reservations,
+  attribution, session policy, kill switch and checkpoint fields.
 
 ## Market data and clock
 
@@ -31,7 +38,13 @@ are intentionally unchecked until their work package runs.
 ## Orders and execution
 
 - [ ] Paper-specific order lifecycle is approved and implemented.
+- [x] First-version order scope is frozen to BUY/SELL Market, Full Fill or
+  Reject, Pending Cancellation, Commission and Slippage.
+- [x] Limit, Partial Fill, Stop, Stop Limit, complex Time in Force and depth
+  simulation are deferred; `PARTIALLY_FILLED` is not reachable in v1.
 - [ ] BUY uses valid Ask and SELL uses valid Bid.
+- [ ] Unlimited Simulated Liquidity is implemented and tested without consuming
+  displayed Bid/Ask size or preventing repeated Quote ID references.
 - [ ] Last Trade is never substituted for missing Bid/Ask.
 - [ ] Quote freshness, availability and causal ordering are enforced.
 - [ ] Commission and slippage are applied exactly once and audited.

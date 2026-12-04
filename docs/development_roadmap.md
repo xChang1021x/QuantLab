@@ -108,8 +108,8 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | ID | Work package | Status |
 | --- | --- | --- |
 | P5-01-01 | Paper trading architecture review and technical design | Complete |
-| P5-01-02 | Technical decision review and approval gate | Next |
-| P5-01-03 | Module infrastructure and engineering skeleton | Blocked by P5-01-02 |
+| P5-01-02 | Technical decision review and approval gate | Complete |
+| P5-01-03 | Module infrastructure and engineering skeleton | Next |
 | P5-02 | Real-time market-data infrastructure | Planned |
 | P5-03 | Quote-driven Paper Trading Engine | Planned |
 | P5-04 | Shared paper account and risk controls | Planned |
@@ -136,5 +136,8 @@ P5-01-01 completed the read-only architecture review and design baseline in
 `docs/p5_database_design.md`, `docs/p5_recovery_design.md`,
 `docs/p5_api_frontend_design.md`, `docs/p5_development_plan.md`,
 `docs/p5_technical_decisions.md`, and `docs/p5_acceptance_criteria.md`.
-P5-01-02 is an approval gate; no P5 business implementation may start before
-the remaining execution and shared-account decisions are frozen.
+P5-01-02 froze Unlimited Simulated Liquidity, the first-version order scope,
+Single Account Writer plus database concurrency protection, State-only Replay,
+and the Append-only Durable Ledger source of truth. P5-01-03 remains the next
+task; the remaining numeric and operational parameters are still explicit
+human decision items.

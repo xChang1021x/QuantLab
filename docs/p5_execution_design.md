@@ -4,8 +4,9 @@
 
 TD-P5-007 is `APPROVED`: buy simulation uses Ask, sell simulation uses Bid,
 Last Trade is not an execution substitute, and a missing or stale Bid/Ask
-cannot produce a fill. The details in this document are proposals awaiting
-P5-01-02 approval.
+cannot produce a fill. TD-P5-019 is also `APPROVED`: the first simulator uses
+Unlimited Simulated Liquidity. The exact freshness, delay, commission and
+slippage parameters remain pending decisions.
 
 ## Separation from P4
 
@@ -17,35 +18,37 @@ it must not call `BacktestRunner` as a real-time loop.
 
 ## Proposed first capability set
 
-The minimum safe implementation is:
+The first-version capability scope is frozen as:
 
 - BUY and SELL market orders;
 - full-fill-or-reject only;
 - cancel for pending orders;
-- explicit commission and slippage models;
+- commission and slippage models with still-pending default parameters;
 - quote validity and session checks;
 - independent pre-trade risk checks;
 - idempotent order and fill identities.
 
-Limit orders, partial fills, stops and additional time-in-force values are
-`DEFERRED` until the base lifecycle and audit behavior are accepted.
+Limit orders, partial fills, stops, stop limits, complex time-in-force values
+and depth simulation are `DEFERRED`. The first execution path is full-fill or
+reject only.
 
 ## Candidate lifecycle
 
 ```text
 CREATED → RISK_CHECK → ACCEPTED → PENDING
-                                      ├→ PARTIALLY_FILLED → FILLED
                                       ├→ FILLED
                                       ├→ CANCELLED
                                       ├→ REJECTED
                                       └→ EXPIRED
+
+Future extension only: PENDING → PARTIALLY_FILLED → FILLED
 ```
 
-The existing P4 statuses are retained where possible. Introducing
-`RISK_CHECK`, `ACCEPTED`, `PARTIALLY_FILLED` and `EXPIRED` requires a new
-P5-specific lifecycle contract rather than silently extending the P4 enum.
-Every transition is append-only, timestamped, attributed to a reason and
-idempotent by command/event identity.
+The existing P4 statuses are retained where compatible. `PARTIALLY_FILLED` is
+not an actual first-version state: the P5 executor must never emit it. If the
+name is retained in a future-compatible enum, it must be unreachable until
+TD-P5-017 is approved. Every actual transition is append-only, timestamped,
+attributed to a reason and idempotent by command/event identity.
 
 ## Market order proposal
 
@@ -56,11 +59,15 @@ idempotent by command/event identity.
 4. Use Ask for BUY and Bid for SELL.
 5. Apply only the approved paper slippage rule; never make a BUY price lower
    than Ask or a SELL price higher than Bid through slippage.
-6. Check/reserve cash or available position before creating a candidate fill.
-7. Commit ledger, fill, reservation release and order transition atomically.
+6. Ignore displayed Bid/Ask size under TD-P5-019. Do not consume quote
+   quantity, simulate depth, queue position or market impact.
+7. Check/reserve cash or available position before creating a candidate fill.
+8. Commit ledger, fill, reservation release and order transition atomically.
 
 The quote identity, quote event time, availability, processing time, reference
-side/price, applied model identities and diagnostic are part of the audit.
+side/price, displayed sizes, the `unlimited_simulated_liquidity` policy, applied
+model identities and diagnostic are part of the audit. Multiple independent
+orders may reference the same valid Quote ID; the quote is not depleted.
 
 ## Limit order proposal
 
@@ -82,7 +89,8 @@ Partial order execution is distinct from partial-sell accounting:
 - Commission policy must state per-fill versus per-order minimums.
 - Cancelling the remainder releases only the remaining reservation.
 
-No P5 partial-fill behavior is approved by P5-01-01.
+No P5 partial-fill behavior is approved. P4 partial-sell ledger support does
+not authorize P5 multi-fill orders.
 
 ## Atomicity invariant
 
@@ -108,6 +116,8 @@ resent.
 ## Required execution tests
 
 - BUY uses Ask and SELL uses Bid.
+- Ask/Bid size does not reject a full simulated fill and is not decremented.
+- Two valid orders may reference one Quote ID independently.
 - Last-only data does not fill.
 - stale/missing/crossed quote does not fill.
 - quote availability and order acceptance causality are enforced.

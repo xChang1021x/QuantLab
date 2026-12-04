@@ -3,7 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-01-02 — Technical Decision Review & Approval Gate.
+- Current task: P5-01-02 — Decision Freeze Review Completed; P5-01-03 awaits
+  human confirmation.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -34,6 +35,34 @@
   `PROPOSED` or `DEFERRED` pending P5-01-02.
 - No P4 business code, database table, Alembic migration, provider SDK,
   business API, frontend page, credential or live-trading path was added.
+
+## P5-01-02 completed
+
+- Preserved the approved TD-P5-002 Provider Adapter, TD-P5-007 Bid/Ask-driven
+  Execution and TD-P5-008 Single USD Paper Account decisions.
+- Approved TD-P5-019 Unlimited Simulated Liquidity: quote sizes are not
+  consumed, one valid Quote ID may be reused by multiple independent fills,
+  and the assumption does not bypass quote, account or risk checks.
+- Frozen the first-version order scope to BUY/SELL Market, Full Fill or
+  Reject, Pending Cancellation, Commission and Slippage. Limit, Partial Fill,
+  Stop, Stop Limit, complex Time in Force and depth simulation remain deferred;
+  `PARTIALLY_FILLED` is not reachable in the first executor.
+- Approved TD-P5-030 Single Account Writer plus PostgreSQL row-lock/version
+  protection, TD-P5-031 State-only Replay, and TD-P5-032 Append-only Durable
+  Ledger plus Verified Projections.
+- Added unlimited-liquidity acceptance scenarios for small quote sizes,
+  repeated Quote IDs, insufficient cash, stale quotes, missing Bid/Ask and P4
+  regression. Remaining parameter decisions stay explicitly proposed.
+- No Python code, P4 logic, database schema, Alembic migration, provider SDK,
+  real broker, API, frontend or live-trading path was added.
+
+## P5-01-02 validation record
+
+- `git status --short`, branch, recent log and `git diff --check` were run
+  before changes; the worktree was clean on `a155a9c`.
+- Document consistency review confirmed unique TD-P5 identifiers, unchanged
+  TD-001 through TD-064, and consistent Approved/Proposed/Deferred states.
+- No Pytest, Ruff or Mypy run: this package changed documentation only.
 
 ## P5-01-01 validation record
 
@@ -343,9 +372,10 @@ The full normative specification and Codex work instructions are in
 
 ## Next task
 
-Human acceptance of the P4 closure, followed by a separately scoped P5 Paper
-Trading design and risk-control review. Do not infer broker or live-trading
-authorization from the P4 closure.
+`P5-01-03 — Module Infrastructure and Engineering Skeleton`, after human
+confirmation of the remaining proposed parameters. Do not implement a provider,
+paper execution engine, business persistence or API before the package scope
+is reviewed.
 
 ## Recovery instructions
 
@@ -353,7 +383,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p4-01-backtest-contracts
+git switch codex/p5-01-paper-trading-architecture
 docker compose ps
 git log -5 --oneline
 ```
@@ -381,6 +411,6 @@ is in `docs/backtest_valuation.md`.
 
 ## P5 recovery position
 
-Resume at `P5-01-02 — Technical Decision Review & Approval Gate` on
+Resume at `P5-01-03 — Module Infrastructure and Engineering Skeleton` on
 `codex/p5-01-paper-trading-architecture`. Read `docs/p5_technical_decisions.md`
-and freeze the listed human decisions before starting P5-01-03 or P5-02.
+and confirm the remaining proposed parameters before implementation.

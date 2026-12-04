@@ -160,7 +160,7 @@
   strategy context, and quantity-aware partial-sell Runner signals remain
   deferred and are not part of the P4 closure claim.
 
-## P5 planning baseline — P5-01-01 complete, implementation pending approval
+## P5 planning baseline — P5-01-02 decision freeze complete, implementation pending
 
 - [x] P5 remains a simulated-only phase with no real broker, credentials,
   real-money path or implicit Live Trading fallback.
@@ -171,9 +171,17 @@
   acceptance designs are documented.
 - [x] P5 independent decision registry uses TD-P5 identifiers and distinguishes
   `APPROVED`, `PROPOSED` and `DEFERRED`.
-- [ ] P5-01-02 human approval gate has frozen event precedence, quote freshness,
-  order types, partial fills, reservations, strategy attribution, transaction
-  boundaries, recovery and kill-switch semantics.
+- [x] TD-P5-019 freezes Unlimited Simulated Liquidity without consuming quote
+  size, simulating depth or bypassing account/risk checks.
+- [x] The first order scope is BUY/SELL Market, Full Fill or Reject, Pending
+  Cancellation, Commission and Slippage; Limit, Partial Fill, Stop, Stop
+  Limit, complex Time in Force and depth simulation are deferred.
+- [x] TD-P5-030 freezes Single Account Writer plus PostgreSQL row-lock/version
+  protection; TD-P5-031 freezes State-only Replay; TD-P5-032 freezes the
+  Append-only Durable Ledger plus Verified Projections.
+- [ ] Remaining parameters are approved: event precedence, quote freshness,
+  delay, commission/slippage defaults, FIFO details, reservations, strategy
+  attribution, session policy, kill switch and checkpoint semantics.
 - [ ] P5-01-03 engineering skeleton exists and passes its own validation.
 - [ ] P5-02 Fake Provider and normalized real-time market-event contracts exist.
 - [ ] P5-03 quote-driven simulated orders and fills are implemented and tested.
