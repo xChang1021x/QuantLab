@@ -64,8 +64,24 @@
 - [x] Look-ahead tests prove that bars remain invisible before their
   availability time.
 - [x] Market bars carry explicit availability timestamps.
-- [ ] Multi-timeframe alignment is based on availability time.
-- [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
-- [x] Strategy logic is independent from FastAPI and broker execution.
-- [ ] Backtest runs record strategy, parameters, and data versions.
+- [x] Multi-timeframe alignment is based on availability time.
+
+## P4 design baseline — approved, implementation pending
+
+- [x] TD-017 approved: event-driven clock and next-eligible-bar-open market
+  execution semantics are specified.
+- [x] TD-018 approved: pluggable commission and basis-point slippage semantics
+  are specified.
+- [x] TD-019 approved: OHLC intrabar uncertainty is never resolved by guessing;
+  conservative/reject behavior is specified.
+- [x] TD-020 approved: complete run fingerprint inputs and distinct result ID
+  semantics are specified.
+- [ ] P4-01 implementation: immutable contracts/configuration and focused tests.
+- [ ] P4-02: event-driven backtest clock and event loop.
+- [ ] P4-03: order fills, commissions, and slippage.
+- [ ] P4-04: account, positions, and portfolio ledger.
+- [ ] P4-05: backtest results and performance metrics.
+- [ ] P4-06: end-to-end validation and reproducibility.
+- [ ] Backtest runs record strategy, parameters, data versions, costs,
+  execution policies, and engine version.
 - [ ] Paper trading and live trading remain isolated.
