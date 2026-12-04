@@ -2,11 +2,11 @@
 
 ## Current position
 
-- Current phase: P4 planning gate.
-- Current task: Define the first P4 backtest work package before implementation.
-- Branch: `codex/p3-02-indicator-contracts`.
-- Recovery point before this task: commit `617b58c` on the prior feature branch.
-- Working tree at task start: one pre-existing `AGENTS.md` modification.
+- Current phase: P4 — reproducible backtesting.
+- Current task: P4-02 — implement the event-driven backtest clock and event loop.
+- Working branch: `codex/p4-01-backtest-contracts`.
+- P4 design baseline: `docs/backtesting_contracts.md`, TD-017 through TD-020.
+- P4-01 implementation and validation: complete; see the record below.
 
 ## Completed work
 
@@ -168,12 +168,28 @@
 - Validation: 48 Pytest tests passed, Ruff passed, and Mypy passed for 31
   source files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P4-01 completed
+
+- Added immutable event/decision/execution contracts with UTC validation and
+  next-eligible-bar-open enforcement that rejects same-bar fills.
+- Added pluggable `CommissionModel` and `SlippageModel` protocols plus
+  explicit per-share commission and basis-point slippage reference models.
+- Added named/versioned intrabar ambiguity policy and diagnostic types without
+  inventing an OHLC price path.
+- Added complete `BacktestConfig` and `BacktestRunIdentity` canonical JSON and
+  SHA-256 fingerprint coverage for all TD-020 inputs.
+- Added independent UUID-backed `BacktestResultId` values for repeated runs.
+- Added focused unit tests; no engine, ledger, metrics, persistence, broker,
+  API, frontend, or live-order path was added.
+- Validation: 58 Pytest tests passed, Ruff passed, Mypy passed for 35 source
+  files, and `git diff --check` passed. Pytest emitted one existing
+  FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4 planning gate: the roadmap names reproducible backtesting as the next phase
-but does not yet define an approved first work package. Confirm the intended
-scope for event-clock semantics, commissions, slippage, intrabar uncertainty,
-and result identity before implementation begins.
+P4-02: implement the event-driven clock and event loop only. Preserve the
+P4-01 contracts and do not add portfolio accounting, performance metrics,
+database persistence, broker integration, API, frontend, or live-order paths.
 
 ## Recovery instructions
 
@@ -181,7 +197,7 @@ From the repository root:
 
 ```powershell
 git status
-git switch codex/p3-02-indicator-contracts
+git switch codex/p4-01-backtest-contracts
 docker compose ps
 ```
 
