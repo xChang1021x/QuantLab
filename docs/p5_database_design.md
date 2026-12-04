@@ -1,0 +1,117 @@
+# P5 PostgreSQL and Transaction Design
+
+## Scope
+
+This is a logical design only. P5-01-01 does not create SQLAlchemy business
+models, tables or Alembic migrations. Any future schema change must use
+Alembic, and applying a migration remains a separate approval-gated action.
+
+## Persistence principles
+
+- PostgreSQL is the durable audit store; in-memory runtime state is a cache or
+  working projection.
+- Ledger entries, fills, order status history, risk decisions and system
+  events are append-only.
+- Amounts, prices, quantities and fees use PostgreSQL `NUMERIC` with explicit
+  scale/precision chosen per domain; no binary floating point is stored.
+- Event timestamps use `TIMESTAMPTZ` and are normalized from aware UTC values.
+- IDs are stable application IDs with database uniqueness constraints.
+- JSONB is reserved for versioned provider payloads/diagnostic extensions, not
+  used as a substitute for queryable order, fill or ledger columns.
+- Retention must never delete the audit source without an approved archival
+  policy.
+
+## Candidate logical entities
+
+| Entity | Responsibility and key constraints |
+| --- | --- |
+| `instruments` | Canonical symbol/exchange identity; unique symbol/exchange. |
+| `market_data_events` | Normalized Quote/Trade/Bar envelope; unique source/event ID and source/sequence index. |
+| `market_data_subscriptions` | Desired subscription state, provider-independent instrument/timeframe set and lifecycle timestamps. |
+| `strategies` | Stable strategy name/version/parameter identity; unique strategy identity. |
+| `strategy_runs` | One strategy instance, account attribution, state, config fingerprint and lifecycle times. |
+| `strategy_runtime_checkpoints` | Last processed event cursor, context watermark and checkpoint version. |
+| `paper_accounts` | One USD account state, status, policy version and current projection version. |
+| `paper_orders` | Client order identity, strategy run, account, instrument, side, quantity, type, time-in-force and current status. |
+| `paper_order_status_history` | Append-only transition history with reason and command/event identity. |
+| `paper_cash_reservations` | Order-linked cash reservation, amount, remaining amount, status and release event. |
+| `paper_position_reservations` | Order-linked sell reservation, quantity, remaining quantity and release event. |
+| `paper_fills` | Immutable fill identity, order, quote reference, quantity, price, commission, slippage and event times. |
+| `paper_ledger_entries` | Immutable account transition with unique entry ID/fill ID and before/after audit references. |
+| `paper_account_snapshots` | Reconstructable account projection at a versioned event cursor. |
+| `risk_decisions` | Rule-level pre-trade decision, inputs, result, reason and audit timestamp. |
+| `risk_events` | Kill-switch, halt, stale-data and exceptional risk events. |
+| `trading_sessions` | Exchange session, timezone, session state and regular/extended-hours policy. |
+| `system_events` | Connection, recovery, gap and operator-control events. |
+| `recovery_checkpoints` | Durable recovery phase, cursor, verification status and diagnostics. |
+
+No table is mandatory merely because it appears in this list. P5-05 must
+collapse or split entities only through a reviewed migration design.
+
+## Core constraints and indexes
+
+`paper_orders.client_order_id`, `paper_fills.fill_id`,
+`paper_ledger_entries.ledger_entry_id`, and source/event identity pairs require
+unique constraints. Foreign keys connect orders to accounts, strategy runs and
+instruments; fills to orders and quote events; ledger entries to fills when
+applicable; reservations to orders; checkpoints to strategy runs/accounts.
+
+Check constraints enforce positive quantities, non-negative remaining
+reservations, allowed status transitions at the service layer, UTC-normalized
+timestamps, and supported account currency. Indexes target account/status,
+strategy-run/time, instrument/event time, order lifecycle time and ledger
+sequence. Creation and update timestamps are explicit; append-only entities
+do not expose mutable business content.
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    PAPER_ACCOUNTS ||--o{ STRATEGY_RUNS : hosts
+    PAPER_ACCOUNTS ||--o{ PAPER_ORDERS : owns
+    STRATEGY_RUNS ||--o{ PAPER_ORDERS : attributes
+    INSTRUMENTS ||--o{ PAPER_ORDERS : targets
+    PAPER_ORDERS ||--o{ PAPER_ORDER_STATUS_HISTORY : records
+    PAPER_ORDERS ||--o{ PAPER_FILLS : produces
+    PAPER_ORDERS ||--o{ PAPER_CASH_RESERVATIONS : reserves_cash
+    PAPER_ORDERS ||--o{ PAPER_POSITION_RESERVATIONS : reserves_position
+    PAPER_FILLS ||--o| PAPER_LEDGER_ENTRIES : books
+    PAPER_ACCOUNTS ||--o{ PAPER_LEDGER_ENTRIES : contains
+    PAPER_ACCOUNTS ||--o{ PAPER_ACCOUNT_SNAPSHOTS : snapshots
+    MARKET_DATA_EVENTS ||--o{ PAPER_FILLS : referenced_by
+    STRATEGY_RUNS ||--o{ STRATEGY_RUNTIME_CHECKPOINTS : checkpoints
+    PAPER_ACCOUNTS ||--o{ RISK_DECISIONS : evaluated
+    PAPER_ORDERS ||--o{ RISK_DECISIONS : checked
+```
+
+## Transaction boundaries
+
+The recommended first implementation uses one account-writer service and one
+database transaction per account command/event:
+
+1. lock or serialize the account aggregate;
+2. load account projection, active reservations and version;
+3. validate order/risk state;
+4. insert order/status and reservation atomically;
+5. for a fill, insert immutable fill, apply ledger entry, release consumed
+   reservation and append status in the same transaction;
+6. insert a snapshot/checkpoint when required;
+7. commit and publish an outbox/event notification only after commit.
+
+The preferred concurrency control is a single writer per account in the
+modular monolith, backed by a PostgreSQL row lock/version check as a safety
+net. Pure optimistic reads followed by separate writes are forbidden because
+they can over-reserve shared cash. Row-level locking is a fallback for
+recovery/manual commands; the service must not hold a database transaction
+while waiting for a provider message.
+
+If commit outcome is unknown, the service reports reconciliation-required and
+does not blindly retry the order. A later recovery pass compares durable order,
+fill and ledger identities.
+
+## P5-05 migration gate
+
+Before migration implementation, approve naming, precision/scale, retention,
+account attribution, source-of-truth rules, and transaction boundaries. Then
+create SQLAlchemy models, Alembic migrations, rollback tests and PostgreSQL
+integration tests. No database write is part of P5-01-01.

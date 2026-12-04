@@ -2,9 +2,9 @@
 
 ## Current position
 
-- Current phase: P4 — reproducible backtesting.
-- Current task: P4 closed; awaiting human acceptance before P5 planning.
-- Working branch: `codex/p4-01-backtest-contracts`.
+- Current phase: P5 — Paper Trading architecture.
+- Current task: P5-01-02 — Technical Decision Review & Approval Gate.
+- Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
 - P4-01 through P4-05 implementation and validation: complete; see the
@@ -18,6 +18,32 @@
 - P3-01: Research dataset and strategy interface foundation complete.
 - P3-02: Indicator contracts and look-ahead tests complete.
 - P3-03: Strategy versioning and parameter records complete.
+
+## P5-01-01 completed
+
+- Reviewed the real repository structure and confirmed that `quant_core/risk`
+  has no implementation, `frontend/src` is a placeholder, and backend/database
+  code contains no paper-trading business models or migrations.
+- Completed the P5 modular-monolith architecture, dependency directions,
+  provider-neutral market-data design, real-time clock design, quote-driven
+  execution boundary, shared-account/reservation design, minimum risk model,
+  PostgreSQL logical schema and transaction plan, recovery plan, API/frontend
+  plan, independent acceptance scenarios, and staged development plan.
+- Added the independent P5 technical-decision registry. TD-P5-002,
+  TD-P5-007 and TD-P5-008 are recorded as `APPROVED`; remaining details are
+  `PROPOSED` or `DEFERRED` pending P5-01-02.
+- No P4 business code, database table, Alembic migration, provider SDK,
+  business API, frontend page, credential or live-trading path was added.
+
+## P5-01-01 validation record
+
+- Initial protection checks: clean P4 worktree, HEAD `939bbf9`, correct P4
+  branch and no local changes before creating the P5 architecture branch.
+- Document-only validation: acceptance matrix and document references reviewed;
+  Mermaid architecture/ER/sequence diagrams are included.
+- `git diff --check`, final status and diff review are required after document
+  updates. Pytest, Ruff and Mypy were not rerun because this package changes
+  documentation only and no Python code.
 
 ## P3-03 validation record
 
@@ -352,3 +378,9 @@ is in `docs/backtest_valuation.md`.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.
 - Pytest emits one existing FastAPI/httpx deprecation warning.
+
+## P5 recovery position
+
+Resume at `P5-01-02 — Technical Decision Review & Approval Gate` on
+`codex/p5-01-paper-trading-architecture`. Read `docs/p5_technical_decisions.md`
+and freeze the listed human decisions before starting P5-01-03 or P5-02.

@@ -517,3 +517,12 @@ two child-process identities, per-field comparison statuses, configuration
 variation observations, environment metadata, and failure diagnostics. The
 report returns a non-zero process code on any mismatch or child failure.
 Environment metadata is explanatory and is excluded from simulation identity.
+
+## P5 technical decisions
+
+P5 uses the independent decision registry in
+`docs/p5_technical_decisions.md`. It does not renumber or replace TD-001
+through TD-064. As of P5-01-01, only TD-P5-002 (Provider Adapter), TD-P5-007
+(Bid/Ask-driven execution), and TD-P5-008 (single shared USD paper account)
+are `APPROVED`. Remaining P5 details are explicitly `PROPOSED` or `DEFERRED`
+and require the P5-01-02 human approval gate.

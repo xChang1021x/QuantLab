@@ -1,0 +1,67 @@
+# P5 Development Plan
+
+## Workflow
+
+Each work package follows:
+
+```text
+Inspect → Plan → Implement → Test → Review → Repair → Verify → Document → Commit
+```
+
+P5 starts only after P5-01-02 freezes the remaining transaction and execution
+semantics. A deterministic Fake Provider is preferred before any vendor
+evaluation. No package may enable live trading.
+
+## Work packages
+
+| Package | Depends on | Scope | Completion gate |
+| --- | --- | --- | --- |
+| P5-01-01 | P4 closure | Architecture review and complete design | This document set committed; decision statuses explicit. |
+| P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Human approval of event, execution, attribution, reservation, recovery and kill-switch rules. |
+| P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Imports/type checks pass; no business side effects. |
+| P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Deterministic quote/event tests and no future/retroactive data. |
+| P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Ask/Bid, freshness, idempotency, reservation and ledger tests pass. |
+| P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
+| P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
+| P5-06 | P5-02/P5-04/P5-05 | Strategy runtime, multi-run isolation, checkpoints and recovery | Restart, exception isolation and P4 regression suites pass. |
+| P5-07 | P5-05/P5-06 | REST, WebSocket and React paper workbench | API/UI contract, reconnect and paper-mode labeling tests pass. |
+| P5-08 | All prior packages | Long-running, failure, recovery, audit, backup and P4 regression acceptance | Human acceptance; live trading remains disabled. |
+
+## P5-01-03 expected skeleton
+
+No files are created by P5-01-01. After approval, likely pure-core packages are
+`quant_core/paper/market_events.py`, `clock.py`, `orders.py`, `account.py`,
+`risk.py`, `execution.py`, and `recovery.py`; exact names must follow the
+approved dependency design. Backend repositories and migrations wait for
+P5-05.
+
+## Independent acceptance scenarios
+
+1. **Cash competition:** A and B each request 8,000 from 10,000; one full
+   reservation at most, deterministic priority, explicit rejection.
+2. **Stale quote:** no fill or ledger mutation; diagnostic recorded.
+3. **Missing Bid/Ask:** Last Trade is not substituted.
+4. **Duplicate fill:** no repeated cash, fee, quantity or P&L mutation; conflict
+   IDs fail closed.
+5. **Commit failure:** no false success; reconciliation-required state.
+6. **Restart:** filled orders, pending orders and reservations restore once.
+7. **Strategy conflict:** one strategy cannot liquidate another's attributed
+   shares without approved transfer.
+8. **Gap recovery:** context may recover, but missed fills are not backdated.
+9. **Cancel:** remaining reservation releases and history remains immutable.
+10. **P4 regression:** Golden, Runner and reproducibility tests remain green.
+
+## Human approval gates
+
+Required before implementation: exact quote freshness, market/limit/partial
+fill semantics, event precedence, order priority, cash/position reservation,
+strategy attribution/conflict policy, settlement model, session policy, kill
+switch, database transaction boundary, persistence source of truth and
+checkpoint/recovery semantics. Real provider selection and any credentials
+are later gates.
+
+## Recovery position
+
+After this package, resume at `P5-01-02 — Technical Decision Review & Approval
+Gate` on branch `codex/p5-01-paper-trading-architecture`, at the commit recorded
+in `docs/development_status.md`.

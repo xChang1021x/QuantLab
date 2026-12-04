@@ -159,3 +159,30 @@
 - [ ] Complete multi-instrument cash competition, composite multi-timeframe
   strategy context, and quantity-aware partial-sell Runner signals remain
   deferred and are not part of the P4 closure claim.
+
+## P5 planning baseline — P5-01-01 complete, implementation pending approval
+
+- [x] P5 remains a simulated-only phase with no real broker, credentials,
+  real-money path or implicit Live Trading fallback.
+- [x] Provider Adapter, Bid/Ask-driven execution and one shared USD paper
+  account are recorded as the three pre-approved P5 directions.
+- [x] P5 architecture, dependency boundaries, market-data, execution,
+  accounting/risk, persistence, recovery, API/frontend, development and
+  acceptance designs are documented.
+- [x] P5 independent decision registry uses TD-P5 identifiers and distinguishes
+  `APPROVED`, `PROPOSED` and `DEFERRED`.
+- [ ] P5-01-02 human approval gate has frozen event precedence, quote freshness,
+  order types, partial fills, reservations, strategy attribution, transaction
+  boundaries, recovery and kill-switch semantics.
+- [ ] P5-01-03 engineering skeleton exists and passes its own validation.
+- [ ] P5-02 Fake Provider and normalized real-time market-event contracts exist.
+- [ ] P5-03 quote-driven simulated orders and fills are implemented and tested.
+- [ ] P5-04 shared-account competition, attribution and minimum risk controls
+  are implemented and tested.
+- [ ] P5-05 business persistence, Alembic migrations and PostgreSQL integration
+  are implemented only after approval.
+- [ ] P5-06 strategy runtime and recovery are implemented and tested.
+- [ ] P5-07 REST, WebSocket and React paper workbench are implemented and
+  visibly paper-only.
+- [ ] P5-08 long-running, failure, restart, recovery, backup and P4 regression
+  acceptance is complete.

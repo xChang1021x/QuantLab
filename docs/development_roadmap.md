@@ -14,7 +14,7 @@ trading remains disabled by default and requires explicit human approval.
 | P2 | Market data providers, normalization, and validation | Complete |
 | P3 | Research datasets, indicators, and strategy interfaces | Complete |
 | P4 | Reproducible backtesting with costs and slippage | Complete |
-| P5 | Paper trading and broker simulation | Planned |
+| P5 | Paper trading and broker simulation | In progress |
 | P6 | Independent risk controls and reconciliation | Planned |
 | P7 | Live-trading readiness review, without enabling live orders | Planned |
 | P8 | Frontend integration, operations, backup, and MVP acceptance | Planned |
@@ -103,6 +103,21 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P4-06-07 | Reproducibility and digest evidence | Complete |
 | P4-06-08 | Final acceptance and phase closure | Complete |
 
+## P5 work packages
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P5-01-01 | Paper trading architecture review and technical design | Complete |
+| P5-01-02 | Technical decision review and approval gate | Next |
+| P5-01-03 | Module infrastructure and engineering skeleton | Blocked by P5-01-02 |
+| P5-02 | Real-time market-data infrastructure | Planned |
+| P5-03 | Quote-driven Paper Trading Engine | Planned |
+| P5-04 | Shared paper account and risk controls | Planned |
+| P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
+| P5-06 | Continuous strategy runtime and recovery | Planned |
+| P5-07 | API, WebSocket and paper workbench | Planned |
+| P5-08 | End-to-end Paper Trading acceptance | Planned |
+
 ## MVP sequence after P1
 
 1. Establish provider-neutral market data contracts.
@@ -114,3 +129,12 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 5. Add paper trading, risk checks, order identity, and reconciliation.
 6. Integrate the frontend and operational workflows.
 7. Complete backup/restore and acceptance tests before any live-trading review.
+
+P5-01-01 completed the read-only architecture review and design baseline in
+`docs/p5_architecture.md`, `docs/p5_market_data_design.md`,
+`docs/p5_execution_design.md`, `docs/p5_accounting_and_risk.md`,
+`docs/p5_database_design.md`, `docs/p5_recovery_design.md`,
+`docs/p5_api_frontend_design.md`, `docs/p5_development_plan.md`,
+`docs/p5_technical_decisions.md`, and `docs/p5_acceptance_criteria.md`.
+P5-01-02 is an approval gate; no P5 business implementation may start before
+the remaining execution and shared-account decisions are frozen.
