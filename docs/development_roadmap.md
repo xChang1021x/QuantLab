@@ -13,7 +13,7 @@ trading remains disabled by default and requires explicit human approval.
 | P1 | Engineering and database infrastructure | Complete |
 | P2 | Market data providers, normalization, and validation | Complete |
 | P3 | Research datasets, indicators, and strategy interfaces | Complete |
-| P4 | Reproducible backtesting with costs and slippage | Planned |
+| P4 | Reproducible backtesting with costs and slippage | In progress |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
 | P7 | Live-trading readiness review, without enabling live orders | Planned |
@@ -47,6 +47,17 @@ trading remains disabled by default and requires explicit human approval.
 | P3-02 | Indicator calculation contracts and look-ahead tests | Complete |
 | P3-03 | Strategy versioning and parameter records | Complete |
 
+## P4 work packages
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P4-01 | Backtest simulation semantics and execution contracts | Approved / next |
+| P4-02 | Event-driven backtest clock and event loop | Planned |
+| P4-03 | Order fills, commissions, and slippage | Planned |
+| P4-04 | Account, positions, and portfolio ledger | Planned |
+| P4-05 | Backtest results and performance metrics | Planned |
+| P4-06 | End-to-end validation and reproducibility | Planned |
+
 ## Dependency order
 
 P1-03-02 must provide the engine, declarative base, session factory, and
@@ -54,10 +65,11 @@ request-scoped session dependency before Alembic or business models are added.
 P1-03-03 must be completed before any database schema changes. Market data and
 trading modules must not bypass the database/session boundary.
 
-P4 is the next phase, but its first executable work package is not yet
-approved. Before implementation, define the P4 entry contract for event-clock
-semantics, commissions, slippage, intrabar uncertainty, and reproducible result
-records.
+P4-01 freezes and expresses the approved event-clock, cost, intrabar
+uncertainty, and result-identity contracts. The approved decisions are recorded
+in `docs/backtesting_contracts.md` as TD-017 through TD-020. P4-01 does not
+build the complete backtest engine. P4-02 through P4-06 implement and validate
+the engine in dependency order.
 
 ## MVP sequence after P1
 
