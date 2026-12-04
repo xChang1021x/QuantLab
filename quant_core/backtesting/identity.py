@@ -14,6 +14,7 @@ from quant_core.backtesting.benchmark import BenchmarkConfig
 from quant_core.backtesting.contracts import ExecutionPolicy
 from quant_core.backtesting.costs import CostModelIdentity
 from quant_core.backtesting.ledger import LedgerPolicy
+from quant_core.backtesting.position_sizing import FixedQuantitySizing
 from quant_core.data.contracts import Instrument, Timeframe
 from quant_core.strategies.metadata import StrategyDefinition
 
@@ -41,6 +42,7 @@ class BacktestConfig:
     ledger_policy: LedgerPolicy = field(default_factory=LedgerPolicy)
     performance_config: PerformanceConfig = field(default_factory=PerformanceConfig)
     benchmark_config: BenchmarkConfig | None = None
+    position_sizing: FixedQuantitySizing = field(default_factory=FixedQuantitySizing)
 
     def __post_init__(self) -> None:
         """Validate and canonicalize all configuration identity dimensions."""
@@ -107,6 +109,7 @@ class BacktestConfig:
             },
             "ledger_policy": self.ledger_policy.canonical_mapping,
             "performance_config": self.performance_config.canonical_mapping,
+            "position_sizing": self.position_sizing.canonical_mapping,
             "slippage_model": self.slippage_model.canonical_mapping,
             "start": self.start.isoformat(),
             "strategy": json.loads(self.strategy.canonical_json),

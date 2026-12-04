@@ -295,3 +295,61 @@ is SHA-256 over deterministic curves, accepted ledger records, metrics, costs,
 benchmark content, diagnostics, and limitations. It excludes the random
 result ID, execution time, and duration. Digest equality is output evidence,
 not a substitute for P4-06 engine-level reproducibility validation.
+
+## TD-037: Fixed-quantity sizing
+
+The first order-sizing policy uses one positive finite Decimal target quantity
+per instrument. It does not infer percentage-of-equity, volatility, or dynamic
+risk sizing. Missing instrument configuration is an explicit rejection, not a
+default quantity. Sizing configuration is part of the backtest run identity.
+
+## TD-038: Target-position resolver
+
+`TARGET_LONG` resolves to the configured fixed target, `TARGET_FLAT` resolves
+to zero, and `TARGET_SHORT` is rejected as unsupported. Required order
+quantity is target minus current position minus signed pending quantity, where
+pending buys are positive and pending sells are negative. Opposite or unknown
+pending state is rejected rather than guessed. A resolver creates no order when
+the required quantity is zero.
+
+## TD-039: Long-only order constraint
+
+Only BUY and SELL orders are representable. Short, sell-short, and any order
+that would create a negative position are unsupported. A short target produces
+an explicit `UNSUPPORTED_SHORT` diagnostic and no order. Sell quantity remains
+subject to the P4-04 ledger position check.
+
+## TD-040: Repeated signal handling
+
+Repeated target signals are resolved against current and pending quantity. A
+signal whose target is already covered by pending orders produces no duplicate
+order. Order IDs are deterministic for the resolution state, and conflicting
+reuse of an order ID with different immutable content is rejected.
+
+## TD-041: Independent bar and opening-event time semantics
+
+The existing `MarketBar.timestamp` remains the completed-bar timestamp and
+`MarketBar.available_at` remains the earliest time the complete OHLCV bar may
+be consumed. P4-06-02 adds an independent `OpeningEvent` with explicit
+`bar_start_at`, `bar_end_at`, `open_event_at`, and open-time `available_at`.
+Opening events expose only a validated raw open and source identity, never the
+future bar's High, Low, Close, or Volume. Existing fields are not renamed or
+deleted.
+
+## TD-042: Next eligible bar open
+
+Orders must execute only after signal availability at the next matching
+opening event. The signal bar cannot execute itself, its close cannot replace
+the next open, future High/Low/Close cannot determine the open fill, and a
+missing open cannot be replaced by the prior close. The pending-order scheduler
+will enforce these comparisons in P4-06-03; this task defines the event
+contract but does not implement that scheduler.
+
+## TD-043: Explicit US exchange calendar
+
+The core defines an `ExchangeCalendar` Protocol and validated
+`ExchangeSession` values for normal days, weekends/holidays represented by
+missing sessions, DST-aware `America/New_York` times, early closes, regular
+session boundaries, and next-open lookup. P4-06-02 includes no concrete
+calendar vendor or weekday approximation. Calendar data and scheduling remain
+later implementation work.

@@ -23,6 +23,7 @@ from quant_core.backtesting.benchmark import (
     FutureBenchmarkPriceError,
     calculate_benchmark,
 )
+from quant_core.backtesting.calendar import NEW_YORK, ExchangeCalendar, ExchangeSession
 from quant_core.backtesting.clock import (
     AvailabilityEventClock,
     MarketDataAvailable,
@@ -40,6 +41,7 @@ from quant_core.backtesting.costs import (
     PerShareCommission,
     SlippageModel,
 )
+from quant_core.backtesting.execution_events import OpeningEvent
 from quant_core.backtesting.fills import MarketOrder, MarketOrderFill, fill_market_order
 from quant_core.backtesting.identity import (
     BacktestConfig,
@@ -68,7 +70,26 @@ from quant_core.backtesting.ledger import (
     ValuationPrice,
 )
 from quant_core.backtesting.loop import BacktestEventLoop, StrategyEvaluation
+from quant_core.backtesting.order_models import (
+    OrderIdConflictError,
+    OrderStatus,
+    validate_unique_order_ids,
+)
+from quant_core.backtesting.position_sizing import (
+    FixedQuantitySizing,
+    OrderResolution,
+    OrderResolutionStatus,
+    TargetPositionResolver,
+)
 from quant_core.backtesting.results import BacktestResult
+from quant_core.backtesting.signals import (
+    SignalDiagnostic,
+    SignalMapping,
+    SignalMappingStatus,
+    SignalRejectionReason,
+    map_strategy_signal,
+    strategy_signal_id,
+)
 from quant_core.backtesting.trade_stats import (
     CostStatistics,
     TradeStatistics,
@@ -88,6 +109,8 @@ __all__ = [
     "BenchmarkPriceType",
     "BenchmarkResult",
     "BenchmarkSample",
+    "ExchangeCalendar",
+    "ExchangeSession",
     "CommissionModel",
     "CostModelIdentity",
     "CashAccountingPolicy",
@@ -98,6 +121,7 @@ __all__ = [
     "ExecutionReference",
     "EventOrderError",
     "EventEquityPoint",
+    "FixedQuantitySizing",
     "FillConflictError",
     "FutureValuationPriceError",
     "FutureBenchmarkPriceError",
@@ -118,6 +142,11 @@ __all__ = [
     "MetricStatus",
     "MetricValue",
     "OrderSide",
+    "OrderResolution",
+    "OrderResolutionStatus",
+    "OrderStatus",
+    "OrderIdConflictError",
+    "OpeningEvent",
     "PerShareCommission",
     "PortfolioLedger",
     "PortfolioSnapshot",
@@ -128,6 +157,11 @@ __all__ = [
     "PositionValuation",
     "SlippageModel",
     "StrategyEvaluation",
+    "SignalDiagnostic",
+    "SignalMapping",
+    "SignalMappingStatus",
+    "SignalRejectionReason",
+    "TargetPositionResolver",
     "TradeStatistics",
     "ValuationCompleteness",
     "ValuationPolicy",
@@ -137,4 +171,8 @@ __all__ = [
     "calculate_cost_statistics",
     "calculate_performance",
     "calculate_trade_statistics",
+    "map_strategy_signal",
+    "strategy_signal_id",
+    "validate_unique_order_ids",
+    "NEW_YORK",
 ]

@@ -112,8 +112,12 @@
 - [x] P4-06-01: integration audit, gap register, implementation sequence,
   Golden Test design, end-to-end fixture design, and final P4 acceptance
   standard are documented.
-- [ ] P4-06-02: approved strategy-intent/order sizing bridge and explicit
-  next-bar-open execution-opportunity semantics.
+- [x] P4-06-02: fixed-quantity signal mapping, long-only target resolver,
+  deterministic order lifecycle fields, independent opening-event contract,
+  and exchange-calendar Protocol are defined and tested.
+- [x] P4-06-02 rejects unsupported short targets, missing/invalid quantities,
+  conflicting pending directions, duplicate order IDs, invalid opening prices,
+  adjusted opening prices, and open-time-unavailable events.
 - [ ] P4-06-03: deterministic pending-order execution bridge.
 - [ ] P4-06-04: ledger valuation and equity-curve recording integration.
 - [ ] P4-06-05: pure-Python end-to-end backtest engine result assembly.

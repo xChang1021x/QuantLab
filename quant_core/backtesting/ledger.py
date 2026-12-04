@@ -169,6 +169,9 @@ class LedgerEntry:
         """Return deterministic fill and transition data for result hashing."""
 
         fill = self.fill
+        created_at = fill.order.created_at
+        if created_at is None:
+            raise AssertionError("validated orders must have created_at")
         return {
             "cash_after": format(self.cash_after, "f"),
             "cash_before": format(self.cash_before, "f"),
@@ -187,7 +190,7 @@ class LedgerEntry:
                 "quantity": format(fill.order.quantity, "f"),
                 "reference_price": format(fill.execution.reference_price, "f"),
                 "side": fill.order.side.value,
-                "signal_time": fill.order.signal.decision_time.isoformat(),
+                "signal_time": created_at.isoformat(),
                 "slippage_model": fill.slippage_model.canonical_mapping,
                 "slippage_notional": format(fill.slippage_notional, "f"),
                 "timeframe": fill.order.timeframe.value,

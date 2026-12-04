@@ -3,11 +3,10 @@
 ## Current position
 
 - Current phase: P4 — reproducible backtesting.
-- Current task: P4-06-01 complete — integration audit and implementation plan;
-  P4-06-02 pending human confirmation of execution and sizing policies.
+- Current task: P4-06-03 planned — pending-order execution bridge.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
-  TD-036 in `docs/technical_decisions.md`.
+  TD-043 in `docs/technical_decisions.md`.
 - P4-01 through P4-05 implementation and validation: complete; see the
   records below.
 
@@ -126,12 +125,38 @@ The full normative specification and Codex work instructions are in
   files, and `git diff --check` passed. Pytest emitted one existing
   FastAPI/httpx deprecation warning.
 
+## P4-06-02 completed
+
+- Added fixed per-instrument Decimal sizing and deterministic target-position
+  resolution with signed pending quantities.
+- Added unified signal mapping statuses and rejection diagnostics; short
+  targets are rejected without producing orders.
+- Extended the existing P4-03 `MarketOrder` with compatible order ID,
+  source-signal, lifecycle-time, and status fields while retaining the legacy
+  bar-bound fill path.
+- Added `OpeningEvent` to separate open-time raw price availability from the
+  completed OHLCV `MarketBar`.
+- Added the `ExchangeCalendar` Protocol and validated
+  `America/New_York`-aware session type; no real calendar provider was added.
+- Included fixed sizing in `BacktestConfig` run fingerprint.
+- Added 9 focused tests; full validation is recorded below.
+- No queue, scheduler, full runner, database, API, broker, paper-trading, or
+  live-trading path was added.
+
+## P4-06-02 validation record
+
+- Focused tests: 9 passed.
+- Full Pytest: 90 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 48 source files.
+- Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P4-06-02: implement the approved strategy-intent/order bridge and explicit
-next-bar-open execution-opportunity scheduler. This is blocked pending human
-confirmation of G-01 (sizing/short-target behavior) and G-02 (open-event
-availability semantics) in `docs/p4_end_to_end_validation_plan.md`.
+P4-06-03: implement the pending-order execution bridge using the approved
+`OpeningEvent` contract. It must not become a complete runner or use a
+weekday-only calendar approximation.
 
 ## Recovery instructions
 
@@ -149,6 +174,8 @@ or alter database state. Read `AGENTS.md`, `docs/backtesting_contracts.md`,
 and `docs/backtest_performance.md` before implementation.
 The P4-06-01 audit and recovery plan is in
 `docs/p4_end_to_end_validation_plan.md`.
+The P4-06-02 contract specification is in
+`docs/backtest_execution_contracts.md`.
 
 ## Known limitations
 

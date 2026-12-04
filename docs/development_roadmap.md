@@ -75,10 +75,26 @@ evidence, and acceptance fixtures are explicitly approved.
 
 P4-06-01 completed the read-only integration audit and recorded the proposed
 implementation sequence, gaps, risks, and Golden Test in
-`docs/p4_end_to_end_validation_plan.md`. P4-06-02 must not begin until the
-next-bar-open availability boundary and strategy-intent sizing policy are
-confirmed; these decisions cannot be inferred from the existing component
-contracts.
+`docs/p4_end_to_end_validation_plan.md`. The execution-opportunity and sizing
+policies were approved for P4-06-02 and are now represented by contracts;
+P4-06-03 must still enforce them without introducing a weekday-only calendar.
+
+P4-06-02 defines fixed-quantity signal mapping, long-only target resolution,
+compatible order lifecycle fields, independent opening events, and the
+America/New_York exchange-calendar Protocol. P4-06-03 through P4-06-07 remain
+planned and are not implemented by this task.
+
+## P4-06 subtask status
+
+| ID | Work package | Status |
+| --- | --- | --- |
+| P4-06-01 | End-to-end integration audit and gap plan | Complete |
+| P4-06-02 | Signal, order, opening-event, and calendar contracts | Complete |
+| P4-06-03 | Pending-order execution bridge | Planned |
+| P4-06-04 | Ledger valuation and equity-curve recording | Planned |
+| P4-06-05 | Pure-Python end-to-end runner | Planned |
+| P4-06-06 | Golden and end-to-end integration tests | Planned |
+| P4-06-07 | Reproducibility and digest evidence | Planned |
 
 ## MVP sequence after P1
 
