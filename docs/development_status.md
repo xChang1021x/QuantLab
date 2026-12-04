@@ -2,8 +2,8 @@
 
 ## Current position
 
-- Current phase: P3 — research system.
-- Current task: P3-03 — strategy versioning and parameter records.
+- Current phase: P4 planning gate.
+- Current task: Define the first P4 backtest work package before implementation.
 - Branch: `codex/p3-02-indicator-contracts`.
 - Recovery point before this task: commit `617b58c` on the prior feature branch.
 - Working tree at task start: one pre-existing `AGENTS.md` modification.
@@ -157,11 +157,23 @@
 - Validation: 45 Pytest tests passed, Ruff passed, and Mypy passed for 30 source
   files. Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P3-03 completed
+
+- Added immutable `StrategyParameters` records with deterministic JSON
+  serialization and validation of names, duplicates, and non-JSON values.
+- Added `StrategyDefinition` for stable strategy name/version/parameters.
+- Added `StrategyRunIdentity` with dataset/data-version identity and a
+  deterministic SHA-256 fingerprint for future backtest records.
+- Added `docs/strategy_versioning.md` and unit tests for reproducibility.
+- Validation: 48 Pytest tests passed, Ruff passed, and Mypy passed for 31
+  source files. Pytest emitted one existing FastAPI/httpx deprecation warning.
+
 ## Next task
 
-P3-03: add strategy versioning and parameter records. Preserve the existing
-strategy/indicator boundaries and make run identity reproducible before any
-backtest engine is introduced.
+P4 planning gate: the roadmap names reproducible backtesting as the next phase
+but does not yet define an approved first work package. Confirm the intended
+scope for event-clock semantics, commissions, slippage, intrabar uncertainty,
+and result identity before implementation begins.
 
 ## Recovery instructions
 

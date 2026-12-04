@@ -111,3 +111,11 @@ results containing implementation version, serialized parameters, input end
 time, dataset ID, and data version. An indicator never reads a provider or
 broker directly and never emits an order. Look-ahead tests must prove that a
 bar remains invisible until its `available_at` time.
+
+## TD-016: Strategy run identity
+
+Strategy parameters are stored as sorted, JSON-serialized name/value pairs.
+The strategy name, implementation version, parameters, dataset ID, and data
+version form an immutable run identity with a deterministic SHA-256
+fingerprint. This record stays in `quant_core`; persistence and backtest
+result tables remain later concerns.

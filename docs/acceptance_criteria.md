@@ -53,6 +53,10 @@
   version metadata.
 - [x] Strategy interfaces consume point-in-time context and emit intent rather
   than broker orders or execution instructions.
+- [x] Strategy definitions record stable names, implementation versions, and
+  deterministic parameter values.
+- [x] Strategy run identities include strategy, dataset, and data-version
+  metadata with a deterministic fingerprint.
 - [x] Indicator contexts expose only point-in-time bars and preserve
   dataset/data-version identity.
 - [x] Indicator results record indicator name, implementation version,
@@ -62,6 +66,6 @@
 - [x] Market bars carry explicit availability timestamps.
 - [ ] Multi-timeframe alignment is based on availability time.
 - [ ] Backtests model commissions, slippage, and unknown intrabar sequence.
-- [ ] Strategy logic is independent from FastAPI and broker execution.
+- [x] Strategy logic is independent from FastAPI and broker execution.
 - [ ] Backtest runs record strategy, parameters, and data versions.
 - [ ] Paper trading and live trading remain isolated.

@@ -6,5 +6,18 @@ from quant_core.strategies.interfaces import (
     StrategyContext,
     StrategySignal,
 )
+from quant_core.strategies.metadata import (
+    StrategyDefinition,
+    StrategyParameters,
+    StrategyRunIdentity,
+)
 
-__all__ = ["SignalAction", "Strategy", "StrategyContext", "StrategySignal"]
+__all__ = [
+    "SignalAction",
+    "Strategy",
+    "StrategyContext",
+    "StrategyDefinition",
+    "StrategyParameters",
+    "StrategyRunIdentity",
+    "StrategySignal",
+]

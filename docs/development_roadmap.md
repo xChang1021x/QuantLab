@@ -12,7 +12,7 @@ trading remains disabled by default and requires explicit human approval.
 | --- | --- | --- |
 | P1 | Engineering and database infrastructure | Complete |
 | P2 | Market data providers, normalization, and validation | Complete |
-| P3 | Research datasets, indicators, and strategy interfaces | In progress |
+| P3 | Research datasets, indicators, and strategy interfaces | Complete |
 | P4 | Reproducible backtesting with costs and slippage | Planned |
 | P5 | Paper trading and broker simulation | Planned |
 | P6 | Independent risk controls and reconciliation | Planned |
@@ -45,7 +45,7 @@ trading remains disabled by default and requires explicit human approval.
 | --- | --- | --- |
 | P3-01 | Research dataset and strategy interface foundation | Complete |
 | P3-02 | Indicator calculation contracts and look-ahead tests | Complete |
-| P3-03 | Strategy versioning and parameter records | Next |
+| P3-03 | Strategy versioning and parameter records | Complete |
 
 ## Dependency order
 
@@ -53,6 +53,11 @@ P1-03-02 must provide the engine, declarative base, session factory, and
 request-scoped session dependency before Alembic or business models are added.
 P1-03-03 must be completed before any database schema changes. Market data and
 trading modules must not bypass the database/session boundary.
+
+P4 is the next phase, but its first executable work package is not yet
+approved. Before implementation, define the P4 entry contract for event-clock
+semantics, commissions, slippage, intrabar uncertainty, and reproducible result
+records.
 
 ## MVP sequence after P1
 
