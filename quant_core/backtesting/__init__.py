@@ -41,8 +41,18 @@ from quant_core.backtesting.costs import (
     PerShareCommission,
     SlippageModel,
 )
+from quant_core.backtesting.execution_bridge import (
+    ExecutionOutcome,
+    ExecutionRun,
+    OpeningEventExecutionBridge,
+)
 from quant_core.backtesting.execution_events import OpeningEvent
-from quant_core.backtesting.fills import MarketOrder, MarketOrderFill, fill_market_order
+from quant_core.backtesting.fills import (
+    MarketOrder,
+    MarketOrderFill,
+    fill_market_order,
+    fill_order_at_opening_event,
+)
 from quant_core.backtesting.identity import (
     BacktestConfig,
     BacktestResultId,
@@ -75,6 +85,15 @@ from quant_core.backtesting.order_models import (
     OrderStatus,
     validate_unique_order_ids,
 )
+from quant_core.backtesting.order_queue import (
+    InvalidOrderTransitionError,
+    OrderLifecycleEvent,
+    OrderLifecycleReason,
+    OrderQueueError,
+    PendingOrderQueue,
+    QueuedOrder,
+    UnknownOrderError,
+)
 from quant_core.backtesting.position_sizing import (
     FixedQuantitySizing,
     OrderResolution,
@@ -82,6 +101,13 @@ from quant_core.backtesting.position_sizing import (
     TargetPositionResolver,
 )
 from quant_core.backtesting.results import BacktestResult
+from quant_core.backtesting.scheduler import (
+    EventScheduleError,
+    ExecutionDiagnostic,
+    ExecutionDiagnosticReason,
+    OpeningEventScheduler,
+    SchedulerStep,
+)
 from quant_core.backtesting.signals import (
     SignalDiagnostic,
     SignalMapping,
@@ -120,7 +146,12 @@ __all__ = [
     "ExecutionPolicy",
     "ExecutionReference",
     "EventOrderError",
+    "EventScheduleError",
     "EventEquityPoint",
+    "ExecutionDiagnostic",
+    "ExecutionDiagnosticReason",
+    "ExecutionOutcome",
+    "ExecutionRun",
     "FixedQuantitySizing",
     "FillConflictError",
     "FutureValuationPriceError",
@@ -146,7 +177,12 @@ __all__ = [
     "OrderResolutionStatus",
     "OrderStatus",
     "OrderIdConflictError",
+    "OrderLifecycleEvent",
+    "OrderLifecycleReason",
+    "OrderQueueError",
     "OpeningEvent",
+    "OpeningEventExecutionBridge",
+    "OpeningEventScheduler",
     "PerShareCommission",
     "PortfolioLedger",
     "PortfolioSnapshot",
@@ -155,6 +191,9 @@ __all__ = [
     "PerformanceMetrics",
     "Position",
     "PositionValuation",
+    "PendingOrderQueue",
+    "QueuedOrder",
+    "SchedulerStep",
     "SlippageModel",
     "StrategyEvaluation",
     "SignalDiagnostic",
@@ -167,6 +206,7 @@ __all__ = [
     "ValuationPolicy",
     "ValuationPrice",
     "fill_market_order",
+    "fill_order_at_opening_event",
     "calculate_benchmark",
     "calculate_cost_statistics",
     "calculate_performance",
@@ -174,5 +214,7 @@ __all__ = [
     "map_strategy_signal",
     "strategy_signal_id",
     "validate_unique_order_ids",
+    "InvalidOrderTransitionError",
+    "UnknownOrderError",
     "NEW_YORK",
 ]

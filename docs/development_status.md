@@ -6,7 +6,7 @@
 - Current task: P4-06-03 planned — pending-order execution bridge.
 - Working branch: `codex/p4-01-backtest-contracts`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
-  TD-043 in `docs/technical_decisions.md`.
+  TD-051 in `docs/technical_decisions.md`.
 - P4-01 through P4-05 implementation and validation: complete; see the
   records below.
 
@@ -152,11 +152,43 @@ The full normative specification and Codex work instructions are in
 - Mypy passed for 48 source files.
 - Pytest emitted one existing FastAPI/httpx deprecation warning.
 
+## P4-06-03 completed
+
+- Added the immutable-state `PendingOrderQueue` with explicit CREATED,
+  PENDING, FILLED, REJECTED, and CANCELLED lifecycle history, duplicate
+  idempotency, ID conflict detection, FIFO ordering, conflict cancellation,
+  and exclusive end-of-backtest cancellation.
+- Added `OpeningEventScheduler` with deterministic event identity/order,
+  explicit calendar/session validation, strict availability and creation-time
+  causality, timeframe/instrument matching, source-bar identity protection,
+  and diagnostic reasons for skipped or invalid execution opportunities.
+- Added `OpeningEventExecutionBridge` that creates deterministic opening-event
+  fills, applies existing slippage and commission models once, applies the
+  fill to `PortfolioLedger`, and marks the order filled only after ledger
+  success. Fill and ledger failures reject without partial state changes.
+- Added `docs/backtest_order_scheduler.md`, TD-044 through TD-051, and focused
+  unit coverage for lifecycle, FIFO, causality, sessions, costs, ledger
+  rejection, duplicate replay, and end cancellation.
+- No complete runner, database change, broker, API, frontend, paper-trading,
+  or live-trading path was added.
+
+## P4-06-03 validation record
+
+- Focused queue/scheduler tests: 10 passed.
+- Full Pytest: 100 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable.
+- Ruff passed.
+- Mypy passed for 51 source files.
+- `git diff --check` passed.
+- Pytest retains the existing FastAPI/httpx deprecation warning; this is not a
+  QuantLab test failure.
+
 ## Next task
 
-P4-06-03: implement the pending-order execution bridge using the approved
-`OpeningEvent` contract. It must not become a complete runner or use a
-weekday-only calendar approximation.
+P4-06-04: connect accepted ledger fills and snapshots to point-in-time
+valuation and equity-curve recording. Preserve the explicit event ordering,
+missing-price status, and no-future-price rules; do not build the full runner
+or result assembly yet.
 
 ## Recovery instructions
 
@@ -180,6 +212,7 @@ The P4-06-02 contract specification is in
 ## Known limitations
 
 - No complete backtest engine exists yet.
+- P4-06-04 has not yet connected ledger snapshots to an equity curve.
 - No business schema has been added; future schema changes must use Alembic.
 - The frontend is still a placeholder.
 - Live trading is not implemented and must remain disabled.

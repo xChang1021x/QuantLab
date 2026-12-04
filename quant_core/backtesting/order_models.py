@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 class OrderStatus(StrEnum):
     """Immutable status values supported before a pending-order queue exists."""
 
+    CREATED = "created"
     PENDING = "pending"
     FILLED = "filled"
     REJECTED = "rejected"

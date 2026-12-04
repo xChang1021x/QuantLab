@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -35,9 +36,7 @@ class FixedQuantitySizing:
         for instrument, _ in raw_targets:
             if not isinstance(instrument, Instrument):
                 raise TypeError("fixed quantity targets must use Instrument")
-        normalized = tuple(
-            sorted(raw_targets, key=lambda item: (item[0].exchange, item[0].symbol))
-        )
+        normalized = tuple(sorted(raw_targets, key=lambda item: (item[0].exchange, item[0].symbol)))
         if len({instrument for instrument, _ in normalized}) != len(normalized):
             raise ValueError("fixed quantity targets must use unique instruments")
         for instrument, quantity in normalized:
@@ -112,6 +111,8 @@ class TargetPositionResolver:
         timeframe: Timeframe,
         current_quantity: Decimal,
         pending_orders: Sequence[MarketOrder] = (),
+        source_bar_id: str | None = None,
+        source_bar_end_at: datetime | None = None,
     ) -> OrderResolution:
         """Resolve one target using current quantity and signed pending quantity."""
 
@@ -147,9 +148,7 @@ class TargetPositionResolver:
             )
         signed_pending = sum(
             (
-                order.quantity
-                if order.side.value == "buy"
-                else -order.quantity
+                order.quantity if order.side.value == "buy" else -order.quantity
                 for order in pending_orders
                 if order.status.value == "pending"
             ),
@@ -167,6 +166,8 @@ class TargetPositionResolver:
             timeframe=timeframe,
             side=side,
             quantity=quantity,
+            source_bar_id=source_bar_id,
+            source_bar_end_at=source_bar_end_at,
         )
         return OrderResolution(OrderResolutionStatus.ORDER_REQUIRED, mapping, required, order=order)
 

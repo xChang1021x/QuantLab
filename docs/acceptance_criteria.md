@@ -118,7 +118,13 @@
 - [x] P4-06-02 rejects unsupported short targets, missing/invalid quantities,
   conflicting pending directions, duplicate order IDs, invalid opening prices,
   adjusted opening prices, and open-time-unavailable events.
-- [ ] P4-06-03: deterministic pending-order execution bridge.
+- [x] P4-06-03: deterministic pending-order queue, explicit opening-event
+  scheduler, full-fill-or-reject execution bridge, lifecycle diagnostics,
+  conflict cancellation, and exclusive end-of-backtest cancellation.
+- [x] P4-06-03 verifies FIFO order identity, strict `eligible_after` and
+  creation-time causality, source-bar/same-bar protection, session/DST/early
+  close fixture behavior, single application of commission and slippage, and
+  ledger-then-queue atomicity.
 - [ ] P4-06-04: ledger valuation and equity-curve recording integration.
 - [ ] P4-06-05: pure-Python end-to-end backtest engine result assembly.
 - [ ] P4-06-06: Golden Test and end-to-end integration suite.

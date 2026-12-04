@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from quant_core.data.contracts import DataSourceMetadata, Instrument, PriceAdjustment
+from quant_core.data.contracts import (
+    DataSourceMetadata,
+    Instrument,
+    PriceAdjustment,
+    Timeframe,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +27,7 @@ class OpeningEvent:
     session_id: str
     source_bar_id: str
     source: DataSourceMetadata
+    timeframe: Timeframe | None = None
 
     def __post_init__(self) -> None:
         """Validate timing, raw-price state, and source identity."""

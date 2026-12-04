@@ -15,6 +15,7 @@ from quant_core.backtesting.contracts import (
     OrderSide,
 )
 from quant_core.backtesting.costs import CommissionModel, CostModelIdentity, SlippageModel
+from quant_core.backtesting.execution_events import OpeningEvent
 from quant_core.backtesting.order_models import OrderStatus
 from quant_core.backtesting.signals import strategy_signal_id
 from quant_core.data.contracts import Instrument, MarketBar, Timeframe
@@ -34,6 +35,8 @@ class MarketOrder:
     source_signal_id: str = ""
     created_at: datetime | None = None
     eligible_after: datetime | None = None
+    source_bar_id: str | None = None
+    source_bar_end_at: datetime | None = None
     status: OrderStatus = OrderStatus.PENDING
 
     def __post_init__(self) -> None:
@@ -43,6 +46,8 @@ class MarketOrder:
         if not client_order_id:
             raise ValueError("client_order_id must not be empty")
         source_signal_id = self.source_signal_id.strip()
+        source_bar_id: str | None
+        source_bar_end_at: datetime | None
         if self.signal is not None:
             if self.instrument != self.signal.source_bar.instrument:
                 raise ValueError("order instrument must match signal source bar")
@@ -51,6 +56,8 @@ class MarketOrder:
             created_at = self.created_at or self.signal.decision_time
             eligible_after = self.eligible_after or self.signal.signal_available_at
             source_signal_id = source_signal_id or _backtest_signal_id(self.signal)
+            source_bar_id = self.source_bar_id or _backtest_signal_id(self.signal)
+            source_bar_end_at = self.source_bar_end_at or self.signal.source_bar.timestamp
         else:
             if not source_signal_id:
                 raise ValueError("source_signal_id is required without a BacktestSignal")
@@ -58,8 +65,14 @@ class MarketOrder:
                 raise ValueError("created_at and eligible_after are required without a signal")
             created_at = self.created_at
             eligible_after = self.eligible_after
+            source_bar_id = self.source_bar_id
+            source_bar_end_at = self.source_bar_end_at
         _validate_utc(created_at, "created_at")
         _validate_utc(eligible_after, "eligible_after")
+        if source_bar_end_at is not None:
+            _validate_utc(source_bar_end_at, "source_bar_end_at")
+            if source_bar_end_at > created_at:
+                raise ValueError("source_bar_end_at must not be after order creation")
         if created_at < eligible_after:
             raise ValueError("order cannot be created before signal availability")
         try:
@@ -72,6 +85,8 @@ class MarketOrder:
         object.__setattr__(self, "source_signal_id", source_signal_id)
         object.__setattr__(self, "created_at", created_at)
         object.__setattr__(self, "eligible_after", eligible_after)
+        object.__setattr__(self, "source_bar_id", source_bar_id)
+        object.__setattr__(self, "source_bar_end_at", source_bar_end_at)
         object.__setattr__(self, "status", OrderStatus(self.status))
 
     @property
@@ -88,6 +103,8 @@ class MarketOrder:
         signal: BacktestSignal,
         side: OrderSide,
         quantity: Decimal,
+        source_bar_id: str | None = None,
+        source_bar_end_at: datetime | None = None,
     ) -> MarketOrder:
         """Create a market order without introducing broker behavior."""
 
@@ -99,6 +116,8 @@ class MarketOrder:
             quantity=quantity,
             signal=signal,
             source_signal_id=_backtest_signal_id(signal),
+            source_bar_id=source_bar_id,
+            source_bar_end_at=source_bar_end_at,
         )
 
     @classmethod
@@ -110,6 +129,8 @@ class MarketOrder:
         timeframe: Timeframe,
         side: OrderSide,
         quantity: Decimal,
+        source_bar_id: str | None = None,
+        source_bar_end_at: datetime | None = None,
     ) -> MarketOrder:
         """Create a pending order from a strategy intent without filling it."""
 
@@ -122,6 +143,8 @@ class MarketOrder:
             source_signal_id=strategy_signal_id(signal),
             created_at=signal.as_of,
             eligible_after=signal.as_of,
+            source_bar_id=source_bar_id,
+            source_bar_end_at=source_bar_end_at,
         )
 
 
@@ -198,6 +221,59 @@ def fill_market_order(
         order.signal,
         execution_bar,
         execution_time=execution_time,
+    )
+    identity = commission_model.identity
+    if identity.currency is None:
+        raise ValueError("commission model must define an output currency")
+    execution_price = slippage_model.apply(
+        side=order.side,
+        reference_price=reference.reference_price,
+    )
+    commission = commission_model.calculate(
+        side=order.side,
+        quantity=order.quantity,
+        execution_price=execution_price,
+    )
+    slippage_notional = abs(execution_price - reference.reference_price) * order.quantity
+    return MarketOrderFill(
+        order=order,
+        execution=reference,
+        execution_price=execution_price,
+        gross_notional=execution_price * order.quantity,
+        commission=commission,
+        commission_currency=identity.currency,
+        slippage_notional=slippage_notional,
+        commission_model=identity,
+        slippage_model=slippage_model.identity,
+        fill_id=fill_id or order.client_order_id,
+    )
+
+
+def fill_order_at_opening_event(
+    order: MarketOrder,
+    *,
+    execution_policy: ExecutionPolicy,
+    opening_event: OpeningEvent,
+    commission_model: CommissionModel,
+    slippage_model: SlippageModel,
+    fill_id: str | None = None,
+) -> MarketOrderFill:
+    """Create one fill from a validated opening event, without a future bar."""
+
+    if order.status is not OrderStatus.PENDING:
+        raise ValueError("only pending orders may be filled")
+    created_at = order.created_at
+    eligible_after = order.eligible_after
+    if created_at is None or eligible_after is None:
+        raise ValueError("validated orders must have lifecycle timestamps")
+    reference = execution_policy.validate_opening_event(
+        instrument=order.instrument,
+        timeframe=order.timeframe,
+        created_at=created_at,
+        eligible_after=eligible_after,
+        source_bar_id=order.source_bar_id,
+        source_bar_end_at=order.source_bar_end_at,
+        opening_event=opening_event,
     )
     identity = commission_model.identity
     if identity.currency is None:

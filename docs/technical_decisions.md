@@ -353,3 +353,63 @@ missing sessions, DST-aware `America/New_York` times, early closes, regular
 session boundaries, and next-open lookup. P4-06-02 includes no concrete
 calendar vendor or weekday approximation. Calendar data and scheduling remain
 later implementation work.
+
+## TD-044: Pending-order lifecycle
+
+Pending orders use `CREATED -> PENDING -> FILLED`, `REJECTED`, or `CANCELLED`.
+Terminal orders cannot be requeued. Every transition records UTC time, order
+ID, reason, optional message, and fill identity. Re-submitting the same
+immutable pending order is idempotent; reusing an order ID with different
+content is a conflict.
+
+## TD-045: GTC queue and explicit session boundaries
+
+Orders remain pending across overnight, weekend, and holiday gaps. They are
+eligible only against explicitly supplied opening events whose sessions come
+from an `ExchangeCalendar`. The backtest end is exclusive; leftovers are
+cancelled at the end and are not force-liquidated.
+
+## TD-046: Causal opening-event execution
+
+An opening event must be strictly after `eligible_after`, not precede order
+creation, match instrument and timeframe, have an available raw open, and
+belong to a later bar with a different source-bar identity. An event at the
+same timestamp as order creation cannot execute that order. The scheduler does
+not expose or use future OHLCV values.
+
+## TD-047: Deterministic FIFO scheduling
+
+Opening events are processed in deterministic UTC/stable-identity order.
+Pending orders are processed by `(created_at, order_id)`. Each order is
+revalidated against the current ledger immediately before application. No
+unordered collection, random choice, or future profit information affects
+execution.
+
+## TD-048: Full-fill-or-reject execution
+
+An order produces either one complete fill or an explicit rejection. Ledger
+cash, position, and long-only constraints are checked before a fill is
+accepted. Partial fills, negative balances, and silent quantity reduction are
+not supported. Commission and slippage are applied once through the existing
+fill and ledger contracts.
+
+## TD-049: Conflicting target replacement
+
+When target resolution produces a conflicting direction, existing opposite
+pending orders are explicitly cancelled with a conflict reason before the new
+target is submitted. A retained same-direction order remains pending. An
+unsupported short target is rejected without changing queue or ledger state.
+
+## TD-050: Exclusive backtest end
+
+No event at or after the configured end can fill an order. Pending orders are
+cancelled with `END_OF_BACKTEST`; the bridge does not force liquidation or
+invent a closing price.
+
+## TD-051: Atomic execution bridge
+
+The bridge creates a deterministic fill candidate, applies it to the ledger,
+and only then transitions the queue order to `FILLED`. Fill-construction or
+ledger failures produce a rejected order and no ledger mutation. Fill IDs are
+idempotent and conflicting reuse remains an error. The bridge returns explicit
+outcomes and diagnostics for auditability.
