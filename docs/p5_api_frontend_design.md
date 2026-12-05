@@ -2,6 +2,9 @@
 
 ## Boundary
 
+TD-P5-013 remains `PROPOSED`. The REST and WebSocket resource list below is
+planning material only and is not an approved public API contract.
+
 This document plans APIs and UI only. P5-01-01 does not add routes, WebSocket
 handlers, SQLAlchemy repositories or React pages. All state-changing commands
 must call application services that enforce idempotency, authorization,

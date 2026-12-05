@@ -8,17 +8,17 @@ Each work package follows:
 Inspect → Plan → Implement → Test → Review → Repair → Verify → Document → Commit
 ```
 
-P5 starts only after P5-01-02 freezes the remaining transaction and execution
-semantics. A deterministic Fake Provider is preferred before any vendor
-evaluation. No package may enable live trading.
+P5 implementation starts after the completed P5-01-02 freeze. A deterministic
+Fake Provider is preferred before any vendor evaluation. No package may enable
+live trading.
 
 ## Work packages
 
 | Package | Depends on | Scope | Completion gate |
 | --- | --- | --- | --- |
 | P5-01-01 | P4 closure | Architecture review and complete design | This document set committed; decision statuses explicit. |
-| P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Approved liquidity, order scope, transaction, recovery and persistence decisions; remaining parameters stay open. |
-| P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Imports/type checks pass; no business side effects. |
+| P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Complete; all transaction, execution, account, recovery and checkpoint rules frozen except API contract. |
+| P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Next after human confirmation; imports/type checks pass with no business side effects. |
 | P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Deterministic quote/event tests and no future/retroactive data. |
 | P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Ask/Bid, freshness, idempotency, reservation and ledger tests pass. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
@@ -54,16 +54,16 @@ P5-05.
 ## Human approval gates
 
 P5-01-02 has frozen Unlimited Simulated Liquidity, the v1 market-order/full-
-fill-or-reject scope, Single Account Writer plus database concurrency
-protection, State-only Replay and the Append-only Durable Ledger source of
-truth. Remaining gates are exact quote freshness, market-order delay, same-time
-event precedence, FIFO details, reservation amounts/buffer, strategy
-attribution/conflict policy, settlement wording, session policy, kill-switch
-behavior, unknown commit-result reconciliation, commission/slippage defaults
-and checkpoint fields. Real provider selection and credentials are later gates.
+fill-or-reject scope, 0 ms processing delay, 3-second quote freshness, 10 bps
+adverse slippage, zero-USD commission, accepted-sequence FIFO, acceptance-time
+cash/position reservations, strategy virtual attribution, immediate internal
+accounting, regular-session execution, Kill Switch behavior, reconciliation
+handling, State-only Replay, the Append-only Durable Ledger source of truth and
+the Runtime Checkpoint fields. TD-P5-013 remains proposed; real provider
+selection and credentials are later gates.
 
 ## Recovery position
 
-After this package, resume at `P5-01-02 — Technical Decision Review & Approval
-Gate` on branch `codex/p5-01-paper-trading-architecture`, at the commit recorded
-in `docs/development_status.md`.
+After this package, resume at `P5-01-03 — Module Infrastructure and Engineering
+Skeleton` on branch `codex/p5-01-paper-trading-architecture`, at the commit
+recorded in `docs/development_status.md`.

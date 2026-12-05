@@ -88,13 +88,14 @@ erDiagram
 
 TD-P5-030 approves one Single Account Writer and PostgreSQL row-lock/version
 protection. TD-P5-032 approves the append-only durable ledger as the financial
-source of truth. The implementation uses one database transaction per account
-command/event:
+source of truth. TD-P5-033 approves runtime checkpoints. The implementation
+uses one database transaction per account command/event:
 
 1. lock or serialize the account aggregate;
-2. load account projection, active reservations and version;
-3. validate order/risk state;
-4. insert order/status and reservation atomically;
+2. load account projection, active reservations and account version;
+3. validate order, quote, session and risk state;
+4. assign the next account `accepted_sequence` and insert order/status and
+   reservation atomically;
 5. for a fill, insert immutable fill, apply ledger entry, release consumed
    reservation and append status in the same transaction;
 6. insert a snapshot/checkpoint when required;
@@ -106,10 +107,13 @@ optimistic reads followed by separate writes are forbidden because they can
 over-reserve shared cash. The service must not hold a database transaction
 while waiting for a provider message.
 
-If commit outcome is unknown, the service reports reconciliation-required and
-does not blindly retry the order. A later state-only recovery pass compares
-durable order, fill and ledger identities. Account snapshots and projections
-never replace the append-only ledger history.
+If commit outcome is unknown, the service enters
+`RECONCILIATION_REQUIRED`, queries the original command/order/fill identities,
+and retries only with the same idempotency identity after a definitive
+not-committed result. It never creates a new Fill ID to bypass ambiguity. A
+later state-only recovery pass compares durable order, fill and ledger
+identities. Account snapshots and projections never replace the append-only
+ledger history.
 
 ## P5-05 migration gate
 

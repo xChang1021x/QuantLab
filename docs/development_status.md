@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-01-02 — Decision Freeze Review Completed; P5-01-03 awaits
-  human confirmation.
+- Current task: P5-01-02 — Final Technical Decision Freeze Completed;
+  P5-01-03 awaits human confirmation to proceed with the frozen baseline.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -31,8 +31,8 @@
   PostgreSQL logical schema and transaction plan, recovery plan, API/frontend
   plan, independent acceptance scenarios, and staged development plan.
 - Added the independent P5 technical-decision registry. TD-P5-002,
-  TD-P5-007 and TD-P5-008 are recorded as `APPROVED`; remaining details are
-  `PROPOSED` or `DEFERRED` pending P5-01-02.
+  TD-P5-007 and TD-P5-008 are recorded as `APPROVED`; remaining details were
+  resolved or explicitly retained as `PROPOSED`/`DEFERRED` by P5-01-02.
 - No P4 business code, database table, Alembic migration, provider SDK,
   business API, frontend page, credential or live-trading path was added.
 
@@ -52,7 +52,8 @@
   Ledger plus Verified Projections.
 - Added unlimited-liquidity acceptance scenarios for small quote sizes,
   repeated Quote IDs, insufficient cash, stale quotes, missing Bid/Ask and P4
-  regression. Remaining parameter decisions stay explicitly proposed.
+  regression. The final parameter set is recorded in the final-freeze section
+  below; only the API contract remains proposed.
 - No Python code, P4 logic, database schema, Alembic migration, provider SDK,
   real broker, API, frontend or live-trading path was added.
 
@@ -62,6 +63,31 @@
   before changes; the worktree was clean on `a155a9c`.
 - Document consistency review confirmed unique TD-P5 identifiers, unchanged
   TD-001 through TD-064, and consistent Approved/Proposed/Deferred states.
+- No Pytest, Ruff or Mypy run: this package changed documentation only.
+
+## P5-01-02 final freeze completed
+
+- Approved TD-P5-001 through TD-P5-012, TD-P5-014 through TD-P5-015, and
+  TD-P5-018 through TD-P5-033. TD-P5-013 remains `PROPOSED`; TD-P5-016 and
+  TD-P5-017 remain `DEFERRED`.
+- Frozen 3-second quote freshness, 0 ms simulated delay, 10 bps adverse
+  slippage, zero-USD commission, accepted-sequence FIFO, acceptance-time cash
+  and position reservations, strategy virtual attribution, immediate internal
+  accounting, regular-session execution, Kill Switch behavior,
+  `RECONCILIATION_REQUIRED`, State-only Replay and Runtime Checkpoint fields.
+- Added acceptance coverage for quote freshness, market execution, costs, FIFO,
+  reservations, attribution, regular sessions, Kill Switch, recovery,
+  checkpoints and P4 regression protection.
+- No Python code, database schema, Alembic migration, provider SDK, API,
+  frontend or live-trading path was added.
+
+## P5-01-02 final freeze validation record
+
+- Initial Git protection checks passed: branch
+  `codex/p5-01-paper-trading-architecture`, clean worktree, HEAD `0a87fec`.
+- `git diff --check` passed; changed paths were documentation only.
+- TD-001 through TD-064 remain present; TD-P5-001 through TD-P5-033 are unique.
+- Final decision counts: 30 `APPROVED`, 1 `PROPOSED`, 2 `DEFERRED`.
 - No Pytest, Ruff or Mypy run: this package changed documentation only.
 
 ## P5-01-01 validation record
@@ -373,9 +399,8 @@ The full normative specification and Codex work instructions are in
 ## Next task
 
 `P5-01-03 — Module Infrastructure and Engineering Skeleton`, after human
-confirmation of the remaining proposed parameters. Do not implement a provider,
-paper execution engine, business persistence or API before the package scope
-is reviewed.
+confirmation to proceed with the frozen baseline. Do not implement the REST or
+WebSocket API until TD-P5-013 is separately approved.
 
 ## Recovery instructions
 
@@ -413,4 +438,4 @@ is in `docs/backtest_valuation.md`.
 
 Resume at `P5-01-03 — Module Infrastructure and Engineering Skeleton` on
 `codex/p5-01-paper-trading-architecture`. Read `docs/p5_technical_decisions.md`
-and confirm the remaining proposed parameters before implementation.
+and preserve the frozen P5 rules; keep API work blocked by TD-P5-013.

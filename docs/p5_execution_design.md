@@ -4,9 +4,9 @@
 
 TD-P5-007 is `APPROVED`: buy simulation uses Ask, sell simulation uses Bid,
 Last Trade is not an execution substitute, and a missing or stale Bid/Ask
-cannot produce a fill. TD-P5-019 is also `APPROVED`: the first simulator uses
-Unlimited Simulated Liquidity. The exact freshness, delay, commission and
-slippage parameters remain pending decisions.
+cannot produce a fill. TD-P5-015, TD-P5-018, TD-P5-019, TD-P5-020 and
+TD-P5-021 are also approved: newest valid quote, 3-second freshness, unlimited
+simulated liquidity, 10 bps adverse slippage and zero-USD commission.
 
 ## Separation from P4
 
@@ -16,14 +16,14 @@ concepts are reusable, but P4's next-eligible-bar-open `ExecutionPolicy`,
 `BACKTEST_ONLY`. Paper execution needs a new quote-driven simulator boundary;
 it must not call `BacktestRunner` as a real-time loop.
 
-## Proposed first capability set
+## Frozen first capability set
 
 The first-version capability scope is frozen as:
 
 - BUY and SELL market orders;
 - full-fill-or-reject only;
 - cancel for pending orders;
-- commission and slippage models with still-pending default parameters;
+- commission and slippage models using the approved 0 USD and 10 bps defaults;
 - quote validity and session checks;
 - independent pre-trade risk checks;
 - idempotent order and fill identities.
@@ -32,7 +32,7 @@ Limit orders, partial fills, stops, stop limits, complex time-in-force values
 and depth simulation are `DEFERRED`. The first execution path is full-fill or
 reject only.
 
-## Candidate lifecycle
+## Frozen lifecycle
 
 ```text
 CREATED → RISK_CHECK → ACCEPTED → PENDING
@@ -46,28 +46,41 @@ Future extension only: PENDING → PARTIALLY_FILLED → FILLED
 
 The existing P4 statuses are retained where compatible. `PARTIALLY_FILLED` is
 not an actual first-version state: the P5 executor must never emit it. If the
-name is retained in a future-compatible enum, it must be unreachable until
+name is retained in a future-compatible enum, it remains unreachable until
 TD-P5-017 is approved. Every actual transition is append-only, timestamped,
 attributed to a reason and idempotent by command/event identity.
 
-## Market order proposal
+## Approved market order rule
 
 1. Validate order identity, instrument, side and positive Decimal quantity.
 2. Check strategy run, account, session, connection and quote quality.
 3. Select the newest eligible quote whose `available_at` is not after the
-   processing time and whose freshness satisfies the approved policy.
+   processing time and whose age is at most 3 seconds.
 4. Use Ask for BUY and Bid for SELL.
-5. Apply only the approved paper slippage rule; never make a BUY price lower
-   than Ask or a SELL price higher than Bid through slippage.
+5. Apply exactly 10 bps adverse Decimal slippage: BUY `Ask * 1.001`, SELL
+   `Bid * 0.999`. Never make a BUY price lower than Ask or a SELL price higher
+   than Bid through slippage.
 6. Ignore displayed Bid/Ask size under TD-P5-019. Do not consume quote
    quantity, simulate depth, queue position or market impact.
-7. Check/reserve cash or available position before creating a candidate fill.
-8. Commit ledger, fill, reservation release and order transition atomically.
+7. Calculate commission once using the approved `ZeroCommissionModel` default
+   of 0 USD.
+8. Check/reserve cash or available position before creating a candidate fill.
+9. Commit ledger, fill, reservation release and order transition atomically.
+
+The simulated execution delay is approved as 0 milliseconds. This means the
+engine uses the already-available, already-validated quote at order acceptance;
+it is not a claim of real-market zero latency. No valid quote means immediate
+order rejection rather than waiting for a future quote.
 
 The quote identity, quote event time, availability, processing time, reference
 side/price, displayed sizes, the `unlimited_simulated_liquidity` policy, applied
 model identities and diagnostic are part of the audit. Multiple independent
 orders may reference the same valid Quote ID; the quote is not depleted.
+
+Quote validity requires `0 <= processing_time - available_at <= 3 seconds`,
+positive Bid and Ask, `Bid <= Ask`, synchronized source state and no identity
+conflict. A future, stale, incomplete, crossed or unsynchronized quote is
+rejected.
 
 ## Limit order proposal
 
@@ -118,6 +131,10 @@ resent.
 - BUY uses Ask and SELL uses Bid.
 - Ask/Bid size does not reject a full simulated fill and is not decremented.
 - Two valid orders may reference one Quote ID independently.
+- Quote age of 3 seconds is accepted; age over 3 seconds or future availability
+  is rejected.
+- BUY and SELL apply exactly 10 bps adverse Decimal slippage.
+- Default commission is 0 USD and is calculated once per Fill.
 - Last-only data does not fill.
 - stale/missing/crossed quote does not fill.
 - quote availability and order acceptance causality are enforced.

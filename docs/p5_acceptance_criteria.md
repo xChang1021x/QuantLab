@@ -2,9 +2,10 @@
 
 ## Status
 
-This is the P5 planning baseline. Checked items are design constraints, not
-evidence that the corresponding implementation exists. Implementation criteria
-are intentionally unchecked until their work package runs.
+This is the P5 frozen design baseline. Checked items are approved design
+constraints, not evidence that the corresponding implementation exists.
+Implementation criteria are intentionally unchecked until their work package
+runs.
 
 ## Safety and boundary
 
@@ -13,15 +14,18 @@ are intentionally unchecked until their work package runs.
 - [x] `LIVE_TRADING_ENABLED` remains false by default.
 - [x] `quant_core` remains independent of FastAPI, SQLAlchemy, React and SDKs.
 - [x] P4 modules are reused only through explicit compatibility boundaries.
-- [x] TD-P5-019 approves Unlimited Simulated Liquidity without bypassing quote,
-  account or risk checks.
-- [x] TD-P5-030 approves Single Account Writer plus PostgreSQL row-lock/version
-  protection for account concurrency.
-- [x] TD-P5-031 approves State-only Replay with no historical side effects.
-- [x] TD-P5-032 approves Append-only Durable Ledger plus Verified Projections.
-- [ ] Remaining P5-01-02 parameters are approved: freshness, same-time event
-  precedence, delay, commission/slippage defaults, FIFO details, reservations,
-  attribution, session policy, kill switch and checkpoint fields.
+- [x] TD-P5-001 through TD-P5-012, TD-P5-014 through TD-P5-015, and TD-P5-018
+  through TD-P5-033 are approved and frozen in `docs/p5_technical_decisions.md`.
+- [x] TD-P5-019 approves Unlimited Simulated Liquidity without consuming quote
+  size, simulating depth or bypassing quote, account or risk checks.
+- [x] TD-P5-030 freezes Single Account Writer plus PostgreSQL row-lock/version
+  protection; TD-P5-031 freezes State-only Replay; TD-P5-032 freezes the
+  Append-only Durable Ledger plus Verified Projections.
+- [x] Quote freshness is 3 seconds, execution delay is 0 ms, slippage is 10
+  bps adverse, commission defaults to 0 USD, FIFO uses accepted sequence then
+  order ID, reservations occur at acceptance, and regular session execution is
+  09:30–16:00 `America/New_York`.
+- [ ] TD-P5-013 REST and WebSocket API Contract remains proposed.
 
 ## Market data and clock
 
@@ -45,6 +49,10 @@ are intentionally unchecked until their work package runs.
 - [ ] BUY uses valid Ask and SELL uses valid Bid.
 - [ ] Unlimited Simulated Liquidity is implemented and tested without consuming
   displayed Bid/Ask size or preventing repeated Quote ID references.
+- [ ] Quote age at or below 3 seconds is accepted; older, future, missing,
+  crossed or unsynchronized quotes are rejected.
+- [ ] BUY/SELL use exactly 10 bps adverse Decimal slippage and the default
+  commission is 0 USD, each applied once.
 - [ ] Last Trade is never substituted for missing Bid/Ask.
 - [ ] Quote freshness, availability and causal ordering are enforced.
 - [ ] Commission and slippage are applied exactly once and audited.
@@ -58,6 +66,9 @@ are intentionally unchecked until their work package runs.
 - [ ] One shared USD account serializes cash and position reservations.
 - [ ] Active reservations never exceed available cash or position quantity.
 - [ ] Strategy attribution prevents unauthorized cross-strategy liquidation.
+- [ ] FIFO uses account-assigned `accepted_sequence`, then `order_id`.
+- [ ] Cash and position reservations occur at acceptance and release on fill or
+  cancellation.
 - [ ] Minimum pre-trade risk checks are independent and auditable.
 - [ ] Kill switch fails closed and does not force liquidation implicitly.
 - [ ] Account, reservation, fill and ledger updates are atomic.
@@ -71,6 +82,8 @@ are intentionally unchecked until their work package runs.
 - [ ] Restart restores orders, reservations, ledger and checkpoints once.
 - [ ] Gap recovery never creates retroactive fills.
 - [ ] Inconsistent state remains paused pending reconciliation.
+- [ ] Unknown database commit outcomes enter `RECONCILIATION_REQUIRED` and never
+  create a new Fill ID to bypass uncertainty.
 
 ## API and frontend
 

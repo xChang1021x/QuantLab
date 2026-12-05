@@ -160,7 +160,7 @@
   strategy context, and quantity-aware partial-sell Runner signals remain
   deferred and are not part of the P4 closure claim.
 
-## P5 planning baseline — P5-01-02 decision freeze complete, implementation pending
+## P5 planning baseline — P5-01-02 final technical decision freeze complete
 
 - [x] P5 remains a simulated-only phase with no real broker, credentials,
   real-money path or implicit Live Trading fallback.
@@ -171,6 +171,8 @@
   acceptance designs are documented.
 - [x] P5 independent decision registry uses TD-P5 identifiers and distinguishes
   `APPROVED`, `PROPOSED` and `DEFERRED`.
+- [x] TD-P5-001 through TD-P5-012, TD-P5-014 through TD-P5-015, and TD-P5-018
+  through TD-P5-033 are approved and frozen; TD-P5-013 remains `PROPOSED`.
 - [x] TD-P5-019 freezes Unlimited Simulated Liquidity without consuming quote
   size, simulating depth or bypassing account/risk checks.
 - [x] The first order scope is BUY/SELL Market, Full Fill or Reject, Pending
@@ -179,9 +181,12 @@
 - [x] TD-P5-030 freezes Single Account Writer plus PostgreSQL row-lock/version
   protection; TD-P5-031 freezes State-only Replay; TD-P5-032 freezes the
   Append-only Durable Ledger plus Verified Projections.
-- [ ] Remaining parameters are approved: event precedence, quote freshness,
-  delay, commission/slippage defaults, FIFO details, reservations, strategy
-  attribution, session policy, kill switch and checkpoint semantics.
+- [x] Quote freshness is 3 seconds, execution delay is 0 ms, slippage is 10
+  bps adverse, commission defaults to 0 USD, FIFO uses accepted sequence then
+  order ID, reservations occur at acceptance, and regular session execution is
+  09:30–16:00 `America/New_York`.
+- [ ] REST and WebSocket API Contract remains proposed and blocks API
+  implementation until separately approved.
 - [ ] P5-01-03 engineering skeleton exists and passes its own validation.
 - [ ] P5-02 Fake Provider and normalized real-time market-event contracts exist.
 - [ ] P5-03 quote-driven simulated orders and fills are implemented and tested.

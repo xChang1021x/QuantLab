@@ -4,9 +4,10 @@
 
 This document is the P5-01-01 architecture baseline. It is a design artifact;
 it does not implement paper trading, add business tables, connect a provider,
-or expose a new API. The only P5 decisions already approved before this
-document are TD-P5-002, TD-P5-007, and TD-P5-008. Other choices below are
-`PROPOSED` or `DEFERRED` until P5-01-02.
+or expose a new API. The P5 decision registry is now frozen by P5-01-02:
+TD-P5-001 through TD-P5-012, TD-P5-014 through TD-P5-015, and TD-P5-018
+through TD-P5-033 are `APPROVED`; TD-P5-013 remains `PROPOSED`, while
+TD-P5-016 and TD-P5-017 are `DEFERRED`.
 
 Paper Trading must remain a simulated execution environment. It must never
 connect to a real broker, use real credentials, or submit an order to a live
@@ -154,9 +155,7 @@ future phase.
 
 ## Design review gates
 
-P5-01-02 froze Unlimited Simulated Liquidity, the first-version market-order
-scope, Single Account Writer plus database concurrency protection, State-only
-Replay and the Append-only Durable Ledger source of truth. P5-01-03 may create
-only engineering scaffolding after the remaining quote freshness, event
-precedence, delay, reservation, attribution, session, kill-switch and
-checkpoint details are confirmed.
+P5-01-02 froze the complete v1 transaction, execution, account, recovery,
+reservation, session, kill-switch and checkpoint rules. P5-01-03 may create
+only engineering scaffolding. API implementation remains blocked by the
+proposed TD-P5-013 contract; limit orders and partial fills remain deferred.

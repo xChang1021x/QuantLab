@@ -522,6 +522,8 @@ Environment metadata is explanatory and is excluded from simulation identity.
 
 P5 uses the independent decision registry in
 `docs/p5_technical_decisions.md`. It does not renumber or replace TD-001
-through TD-064. After P5-01-02, the approved P5 decisions are TD-P5-002,
-TD-P5-007, TD-P5-008, TD-P5-019, TD-P5-030, TD-P5-031 and TD-P5-032.
-Remaining P5 details are explicitly `PROPOSED` or `DEFERRED`.
+through TD-064. After P5-01-02, the approved P5 decisions are TD-P5-001
+through TD-P5-012, TD-P5-014 through TD-P5-015, and TD-P5-018 through
+TD-P5-033.
+Only TD-P5-013 remains `PROPOSED`; TD-P5-016 and TD-P5-017 remain
+`DEFERRED`.

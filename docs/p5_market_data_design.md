@@ -2,13 +2,13 @@
 
 ## Status
 
-TD-P5-002 (provider adapter) is `APPROVED`. The event clock, quality policy,
-freshness threshold, aggregation behavior and vendor choice remain
-`PROPOSED` or `DEFERRED` as recorded in `docs/p5_technical_decisions.md`.
+TD-P5-002, TD-P5-003, TD-P5-004, TD-P5-005 and TD-P5-028 are `APPROVED`.
+The provider vendor choice and aggregation breadth remain deferred to P5-02.
 
 ## Provider-neutral protocol
 
-The provider boundary must expose normalized objects only:
+The provider boundary must expose normalized objects only. Provider identity,
+source event identity and source sequence must survive normalization:
 
 ```python
 class MarketDataProvider(Protocol):
@@ -70,8 +70,11 @@ halted instruments, connection gaps, and delayed feeds. It must never silently
 sort, deduplicate, repair or replace a missing Ask/Bid with Last Trade.
 
 Recommended states are `VALID`, `DELAYED`, `STALE`, `INVALID`, `HALTED`, and
-`DISCONNECTED`. Only `VALID` events satisfying the approved freshness policy
-may support a simulated fill.
+`DISCONNECTED`. Only `VALID` events satisfying the approved three-second
+freshness policy may support a simulated fill. A duplicate identity with the
+same payload is an idempotent no-op; the same identity with different content
+is a conflict. A source sequence gap is an explicit diagnostic and is never
+silently filled.
 
 ## Real-time event clock
 
@@ -87,11 +90,13 @@ exchange event time
     → fill time
 ```
 
-The default proposal is a single writer event loop that processes events in
-deterministic order by `(available_at, source priority, source, sequence,
-event_id)`, while preserving the original event time for audit. A quote received
-after an order's accepted time cannot be used to pretend the order had an
-earlier fill. Exact same-time precedence must be approved in P5-01-02.
+The approved clock uses a single account writer. It records an increasing
+account event sequence and processes quote events before strategy decisions
+that depend on those quotes. A quote must be available before strategy or
+order use; an order never uses a future quote. Within an account, commands are
+ordered by the writer's actual acceptance sequence, not unstable thread
+scheduling. If causal order is uncertain, the system fails closed. A quote
+received after an order's acceptance cannot be used to claim an earlier fill.
 
 Historical gap-recovery data may rebuild strategy context or state, but it must
 not create a new fill opportunity for a quote whose processing opportunity has
@@ -99,10 +104,11 @@ already passed. Recovery mode and live event mode are distinct.
 
 ## Sessions and aggregation
 
-The first simulator should support regular US session execution only as a
-`PROPOSED` policy. Pre-market, after-hours, holidays, early closes, DST,
-halts and clock skew must be represented in session metadata rather than
-inferred from UTC dates. `America/New_York` remains the session timezone.
+The first simulator supports regular US session execution only. The approved
+session window is 09:30–16:00 in `America/New_York`; pre-market, after-hours,
+holidays, early closes, DST, halts and clock skew must be represented in
+explicit session metadata rather than inferred from UTC dates. Non-trading
+session orders are rejected rather than automatically queued.
 
 Aggregation targets are 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w, but P5-02 need
 not implement all of them. Aggregators must retain source event identity,
@@ -115,6 +121,8 @@ alignment semantics.
 - Fake Provider connect/disconnect and subscription idempotency.
 - Duplicate and out-of-order event handling.
 - Crossed/missing/stale quote rejection.
+- Quote age at 3 seconds versus over 3 seconds, future availability and
+  source-synchronization rejection.
 - Sequence gap detection and recovery watermark.
 - UTC/New York session and DST boundaries.
 - In-progress bar exclusion and availability alignment.

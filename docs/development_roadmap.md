@@ -136,8 +136,7 @@ P5-01-01 completed the read-only architecture review and design baseline in
 `docs/p5_database_design.md`, `docs/p5_recovery_design.md`,
 `docs/p5_api_frontend_design.md`, `docs/p5_development_plan.md`,
 `docs/p5_technical_decisions.md`, and `docs/p5_acceptance_criteria.md`.
-P5-01-02 froze Unlimited Simulated Liquidity, the first-version order scope,
-Single Account Writer plus database concurrency protection, State-only Replay,
-and the Append-only Durable Ledger source of truth. P5-01-03 remains the next
-task; the remaining numeric and operational parameters are still explicit
-human decision items.
+P5-01-02 final freeze completed the full v1 transaction, execution, account,
+recovery, reservation, session, Kill Switch and checkpoint rule set. P5-01-03
+remains the next task; TD-P5-013 API contract review is still required before
+API implementation, while TD-P5-016/017 remain deferred.

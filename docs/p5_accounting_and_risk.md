@@ -6,9 +6,14 @@ TD-P5-008 approves one shared USD paper account for multiple strategy runs.
 TD-P5-030 approves a Single Account Writer with PostgreSQL row-lock/version
 protection, and TD-P5-032 approves the append-only durable ledger as the
 persistence source of truth.
-The safe proposed inheritance from P4 is long-only cash, no leverage, no
-margin, no financing and no short selling. This inheritance must be confirmed
-as part of P5-01-02 before implementation.
+TD-P5-023 and TD-P5-024 approve acceptance-time cash and position reservations;
+TD-P5-025 and TD-P5-026 approve strategy-level virtual attribution and
+cross-strategy conflict rejection. TD-P5-027 approves Immediate Internal
+Accounting, and TD-P5-028 limits v1 execution to 09:30–16:00
+`America/New_York` regular sessions.
+The P5 account inherits the P4 long-only cash baseline: no leverage, no margin,
+no financing and no short selling. This is an account safety constraint, not a
+real broker buying-power model.
 
 The account distinguishes:
 
@@ -33,7 +38,7 @@ The account-level ledger is authoritative. Every Strategy Run, Order, Fill and
 Risk Decision carries attribution metadata. Strategy-level virtual positions
 are projections, not independent cash accounts.
 
-Recommended initial conflict policy (`PROPOSED`):
+Frozen conflict and attribution policy:
 
 1. A strategy may sell only the quantity it owns through its own accepted
    attribution, unless an explicit account-level manual allocation exists.
@@ -48,16 +53,35 @@ This conservative rule avoids allowing one strategy to liquidate another
 strategy's position by accident. It also means a shared account requires a
 deterministic priority/allocation policy for competing buys.
 
-## Cash competition scenario
+## Cash competition and reservation
 
 Initial cash is USD 10,000. Strategy A and B each request USD 8,000 at the
-same event time. The reservation transaction serializes a deterministic order
-priority. The first accepted reservation is 8,000; the second sees only 2,000
-available and is rejected or reduced only if a future approved policy permits
-it. The first version must not auto-scale quantity or invent a partial order.
+same event time. FIFO uses the account-assigned `accepted_sequence`; the first
+accepted reservation is 8,000 and the second sees only 2,000 available and is
+rejected in full. The first version never auto-scales quantity or invents a
+partial order.
+
+For a BUY, the approved reservation is:
+
+```text
+reserved_cash = quantity × Ask × (1 + 10 bps) + maximum_commission
+maximum_commission = 0 USD in v1
+available_cash = cash_balance - reserved_cash
+```
 
 Invariant: the sum of active cash reservations never exceeds available cash;
-reservation and order acceptance occur in one atomic account decision.
+reservation and order acceptance occur in one atomic account decision. An
+unlimited-liquidity quote never bypasses this constraint.
+
+For a SELL, the approved reservation is:
+
+```text
+available_position = position_quantity - reserved_position
+requested_sell_quantity <= available_position
+```
+
+The same shares cannot be reserved by two strategies. Fill or cancellation
+releases the consumed or remaining reservation in the same account transaction.
 
 ## Minimum P5 risk checks
 
@@ -88,12 +112,22 @@ depletion. This simplification does not bypass quote validity/freshness,
 account cash, position, attribution or risk checks, and makes no claim about
 real market execution.
 
-## Kill switch proposal
+## Trading session policy
 
-Recommended default is stop accepting new orders and pause strategy runtimes.
-Existing pending orders are not force-liquidated. Whether the switch cancels
-pending orders, and what human action re-enables it, requires approval. The
-switch is append-only, auditable and fail-closed when its state is unknown.
+TD-P5-028 is `APPROVED`: v1 accepts simulated execution only during regular US
+equity sessions, 09:30 through 16:00 in `America/New_York`, using an explicit
+calendar. DST, holidays and early closes are calendar inputs. Pre-market,
+after-hours, weekends and non-trading days reject a Market Order immediately;
+the order is not automatically queued to the next session.
+
+## Kill switch
+
+The approved behavior is to stop accepting new orders, pause all strategies,
+cancel pending orders, release remaining cash/position reservations, preserve
+completed history, and never force-liquidate or create reverse orders. Release
+requires the same account transaction as cancellation. Recovery requires manual
+confirmation of account, quote, reservation and ledger/projection state; the
+system never auto-resumes after restart. Unknown Kill Switch state is stopped.
 
 ## Acceptance scenarios
 
@@ -111,7 +145,7 @@ switch is append-only, auditable and fail-closed when its state is unknown.
 
 | Scenario | Expected result |
 | --- | --- |
-| Ask 100.10, Ask Size 1, BUY 100 | Ask size does not reject the full-fill candidate; final price still depends on pending delay/slippage rules. Quote identity and unlimited-liquidity policy are retained. |
+| Ask 100.10, Ask Size 1, BUY 100 | Ask size does not reject the full-fill candidate; with approved 10 bps slippage the reference calculation is `100.10 × 1.001 = 100.2001` before any future accounting rounding policy. Quote identity and unlimited-liquidity policy are retained. |
 | Two independent orders use one valid Quote ID | Both may pass independent funds/position/risk checks; displayed size is not decremented; both fills reference the same Quote ID. |
 | Insufficient cash | BUY is rejected despite unlimited simulated liquidity; ledger and reservations remain unchanged. |
 | Stale quote | No fill; stale diagnostic is recorded. |

@@ -2,9 +2,11 @@
 
 ## Recovery invariant
 
-TD-P5-031 is `APPROVED`: recovery uses State-only Replay. TD-P5-032 is
-`APPROVED`: the append-only durable ledger is the financial source of truth and
-all projections must be verified against it.
+TD-P5-005, TD-P5-012 and TD-P5-031 are `APPROVED`: recovery uses State-only
+Replay. TD-P5-032 is `APPROVED`: the append-only durable ledger is the
+financial source of truth and all projections must be verified against it.
+TD-P5-033 is `APPROVED`: checkpoints carry account and strategy versions,
+event/sequence watermarks, session identity, context hash and schema version.
 
 When state cannot be verified, the system remains paused. Recovery may rebuild
 state, but it must not replay old market events as new execution opportunities.
@@ -45,6 +47,12 @@ Detailed order:
 9. Rebuild strategy contexts without backdated order creation.
 10. Re-run risk-state checks and require a valid resume gate.
 11. Resume only after all checks pass; otherwise remain paused.
+
+An unknown database commit enters `RECONCILIATION_REQUIRED`. Recovery queries
+the original command ID, order ID, fill ID and ledger identity. If committed,
+it restores the original result; if definitively not committed, it may retry
+with the same idempotency identity. If unresolved, it remains paused and never
+creates a new Fill ID.
 
 ## Failure behavior
 
