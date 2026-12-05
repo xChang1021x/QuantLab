@@ -69,6 +69,8 @@ class MarketEvent:
         validate_utc_datetime(self.available_at, "available_at")
         if self.available_at < self.event_time:
             raise ContractViolation("available_at must not precede event_time")
+        if self.available_at < self.received_at:
+            raise ContractViolation("available_at must not precede received_at")
         if not isinstance(self.source_sequence, int):
             raise ContractViolation("source_sequence must be an integer")
         if isinstance(self.source_sequence, bool) or self.source_sequence < 0:

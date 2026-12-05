@@ -120,6 +120,31 @@
 - `git diff --check`: passed. PostgreSQL integration is `NOT_VERIFIED`, not
   reported as a passing database result.
 
+## P5-01-03 final review fixes
+
+- Hardened `AuditLogRecord` construction and `log_audit_record` emission with
+  recursive defensive redaction for passwords, authorization, API keys,
+  `DATABASE_URL`, nested mappings and list values.
+- Normalized and stored all five `PaperOrderIntent` identity fields in the
+  frozen dataclass: order, client-order, command, account and strategy-run
+  identities now trim whitespace and reject empty or non-string values.
+- Added `MarketEvent.available_at >= received_at` while retaining the existing
+  `available_at >= event_time` rule; no provider event-time/receipt-time order
+  was assumed.
+- Added focused tests for direct-record logging bypasses, identity
+  normalization/rejection and all timestamp causality cases. No P4 code or
+  trading behavior was changed.
+
+## P5-01-03 final review validation
+
+- Focused skeleton tests: 27 passed.
+- Full Pytest: 153 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable; PostgreSQL remains `NOT_VERIFIED`.
+- Full Ruff: passed (`All checks passed!`).
+- Mypy: passed with no issues in 51 source files.
+- `git diff --check`: passed. The existing FastAPI/httpx deprecation warning
+  remains non-fatal.
+
 ## P5-01-01 validation record
 
 - Initial protection checks: clean P4 worktree, HEAD `939bbf9`, correct P4

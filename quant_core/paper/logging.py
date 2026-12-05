@@ -38,6 +38,8 @@ class AuditLogRecord:
 
         object.__setattr__(self, "event_name", validate_identifier(self.event_name, "event_name"))
         validate_utc_datetime(self.occurred_at, "occurred_at")
+        safe_fields = redact_fields(dict(self.fields))
+        object.__setattr__(self, "fields", tuple(sorted(safe_fields.items())))
 
 
 def get_logger(name: str) -> std_logging.Logger:
@@ -70,7 +72,8 @@ def build_audit_record(
 def log_audit_record(logger: std_logging.Logger, record: AuditLogRecord) -> None:
     """Emit a redacted operational record using the caller's logger policy."""
 
-    logger.info("paper_event=%s fields=%r", record.event_name, dict(record.fields))
+    safe_fields = redact_fields(dict(record.fields))
+    logger.info("paper_event=%s fields=%r", record.event_name, safe_fields)
 
 
 def _redact_value(value: object, key: str | None = None) -> object:

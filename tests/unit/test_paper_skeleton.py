@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -208,6 +209,36 @@ def test_utc_and_decimal_boundaries_reject_unsafe_values() -> None:
         )
 
 
+def test_order_identity_fields_are_normalized_and_stable() -> None:
+    normalized = replace(
+        _intent(),
+        order_id=OrderId(" order-1 "),
+        client_order_id=ClientOrderId(" client-order-1 "),
+        command_id=" command-1 ",
+        account_id=AccountId(" paper-usd "),
+        strategy_run_id=StrategyRunId(" strategy-run-1 "),
+    )
+    assert normalized == _intent()
+    assert normalized.order_id == "order-1"
+    assert normalized.client_order_id == "client-order-1"
+    assert normalized.command_id == "command-1"
+    assert normalized.account_id == "paper-usd"
+    assert normalized.strategy_run_id == "strategy-run-1"
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    ("order_id", "client_order_id", "command_id", "account_id", "strategy_run_id"),
+)
+@pytest.mark.parametrize("invalid_value", ("", "   ", 123))
+def test_order_identity_fields_reject_empty_or_non_string_values(
+    field_name: str,
+    invalid_value: object,
+) -> None:
+    with pytest.raises(ValidationError, match=field_name):
+        replace(_intent(), **{field_name: invalid_value})
+
+
 def test_event_and_checkpoint_keep_causal_utc_boundaries() -> None:
     event = _event()
     quote = PaperQuote(
@@ -239,6 +270,31 @@ def test_event_and_checkpoint_keep_causal_utc_boundaries() -> None:
     assert checkpoint.account_version == 1
 
 
+def test_market_event_available_at_must_not_precede_received_at() -> None:
+    event = _event()
+    assert replace(event, available_at=event.received_at) == event
+    assert (
+        replace(event, available_at=event.received_at + timedelta(seconds=1)).available_at
+        > event.received_at
+    )
+
+    with pytest.raises(ContractViolation, match="received_at"):
+        replace(event, available_at=NOW + timedelta(milliseconds=5))
+
+    with pytest.raises(ContractViolation, match="event_time"):
+        replace(
+            event,
+            event_time=NOW + timedelta(milliseconds=20),
+            available_at=NOW + timedelta(milliseconds=15),
+        )
+
+
+@pytest.mark.parametrize("field_name", ("event_time", "received_at", "available_at"))
+def test_market_event_timestamps_must_be_utc_aware(field_name: str) -> None:
+    with pytest.raises(ValidationError, match="aware UTC"):
+        replace(_event(), **{field_name: datetime(2026, 1, 2, 15, 0)})
+
+
 def test_error_taxonomy_is_explicit() -> None:
     errors = (
         DuplicateIdentityError,
@@ -267,9 +323,30 @@ def test_logging_redacts_sensitive_fields_and_adds_no_handler(
 
     logger = get_logger("quantlab.paper.test.logging")
     assert logger.handlers == []
-    record = build_audit_record("test_event", NOW, safe)
+    record = AuditLogRecord(
+        event_name="direct_record",
+        occurred_at=NOW,
+        fields=(
+            ("password", "direct-password"),
+            ("nested", {"authorization": "direct-authorization"}),
+            ("items", [{"DATABASE_URL": "postgresql://user:secret@host/db"}]),
+            ("api_key", "direct-api-key"),
+        ),
+    )
+    record_fields = dict(record.fields)
+    assert record_fields["password"] == "[REDACTED]"
+    assert record_fields["nested"] == {"authorization": "[REDACTED]"}
+    assert record_fields["items"] == [{"DATABASE_URL": "[REDACTED]"}]
+    assert record_fields["api_key"] == "[REDACTED]"
+
+    built_record = build_audit_record("test_event", NOW, safe)
     with caplog.at_level(logging.INFO, logger=logger.name):
         log_audit_record(logger, record)
+        log_audit_record(logger, built_record)
+    assert "direct-password" not in caplog.text
+    assert "direct-authorization" not in caplog.text
+    assert "postgresql://user:secret@host/db" not in caplog.text
+    assert "direct-api-key" not in caplog.text
     assert "secret-api-key" not in caplog.text
     assert "secret-password" not in caplog.text
     assert "[REDACTED]" in caplog.text

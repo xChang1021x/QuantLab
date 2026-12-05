@@ -48,13 +48,26 @@ class PaperOrderIntent:
     def __post_init__(self) -> None:
         """Validate identity, quantity, and timestamp fields only."""
 
-        for field_name, value in (
-            ("order_id", self.order_id),
-            ("client_order_id", self.client_order_id),
-            ("command_id", self.command_id),
-            ("account_id", self.account_id),
-            ("strategy_run_id", self.strategy_run_id),
-        ):
-            validate_identifier(value, field_name)
+        object.__setattr__(
+            self,
+            "order_id",
+            OrderId(validate_identifier(self.order_id, "order_id")),
+        )
+        object.__setattr__(
+            self,
+            "client_order_id",
+            ClientOrderId(validate_identifier(self.client_order_id, "client_order_id")),
+        )
+        object.__setattr__(self, "command_id", validate_identifier(self.command_id, "command_id"))
+        object.__setattr__(
+            self,
+            "account_id",
+            AccountId(validate_identifier(self.account_id, "account_id")),
+        )
+        object.__setattr__(
+            self,
+            "strategy_run_id",
+            StrategyRunId(validate_identifier(self.strategy_run_id, "strategy_run_id")),
+        )
         validate_decimal(self.quantity, "quantity")
         validate_utc_datetime(self.created_at, "created_at")

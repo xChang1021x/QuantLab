@@ -72,7 +72,14 @@ identity and causality metadata without applying execution semantics.
 
 Operational logs use Python `logging` without package-level handlers. Known
 credential, token, password, authorization and database-URL fields are
-redacted recursively. Logs do not replace append-only financial ledger facts.
+redacted recursively both when an `AuditLogRecord` is constructed and again at
+emission. Logs do not replace append-only financial ledger facts.
+
+`PaperOrderIntent` writes trimmed, validated values back into all five identity
+fields (`order_id`, `client_order_id`, `command_id`, `account_id` and
+`strategy_run_id`). `MarketEvent` requires `available_at` to be no earlier than
+both `event_time` and `received_at`. It intentionally does not require
+`event_time` to precede `received_at`; provider clock quality belongs to P5-02.
 
 ## Verification coverage
 
@@ -82,8 +89,12 @@ redacted recursively. Logs do not replace append-only financial ledger facts.
   Pydantic import side effects;
 - static dependency-boundary imports and structural Protocol compatibility;
 - UTC-aware timestamp and finite Decimal rejection;
+- identity normalization and rejection of empty/non-string order identities;
+- `available_at` causality against event and receipt times without imposing a
+  provider clock-order assumption;
 - event/checkpoint causal boundaries and error taxonomy;
-- recursive log redaction and absence of package-installed handlers.
+- constructor-time and emission-time recursive log redaction, including nested
+  and list values, plus absence of package-installed handlers.
 
 The existing P4 tests remain unchanged and are run with the full project suite.
 
