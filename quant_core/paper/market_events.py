@@ -102,3 +102,20 @@ class PaperQuote:
         validate_decimal(self.ask_price, "ask_price", allow_zero=True)
         validate_decimal(self.bid_size, "bid_size", allow_zero=True)
         validate_decimal(self.ask_size, "ask_size", allow_zero=True)
+
+
+@dataclass(frozen=True, slots=True)
+class PaperTrade:
+    """Immutable trade payload for context and analytics, never execution."""
+
+    event: MarketEvent
+    trade_price: Decimal
+    trade_size: Decimal
+
+    def __post_init__(self) -> None:
+        """Validate trade payload types and positive values."""
+
+        if self.event.event_type is not MarketEventType.TRADE:
+            raise ContractViolation("PaperTrade event must have type TRADE")
+        validate_decimal(self.trade_price, "trade_price")
+        validate_decimal(self.trade_size, "trade_size")

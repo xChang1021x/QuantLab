@@ -5,7 +5,7 @@ It does not connect to a provider, broker, database, or web framework.
 """
 
 from quant_core.paper.account import AccountCommandResult, AccountCommandStatus
-from quant_core.paper.clock import ClockObservation, PaperClock
+from quant_core.paper.clock import ClockObservation, DeterministicPaperClock, PaperClock
 from quant_core.paper.errors import (
     ContractViolation,
     DuplicateIdentityError,
@@ -17,6 +17,7 @@ from quant_core.paper.errors import (
     ValidationError,
 )
 from quant_core.paper.execution import ExecutionDecision, ExecutionDecisionStatus
+from quant_core.paper.fake_provider import FakeMarketDataProvider
 from quant_core.paper.logging import (
     AuditLogRecord,
     build_audit_record,
@@ -24,7 +25,7 @@ from quant_core.paper.logging import (
     log_audit_record,
     redact_fields,
 )
-from quant_core.paper.market_events import MarketEvent, MarketEventType, PaperQuote
+from quant_core.paper.market_events import MarketEvent, MarketEventType, PaperQuote, PaperTrade
 from quant_core.paper.orders import PaperOrderIntent, PaperOrderSide, PaperOrderType
 from quant_core.paper.protocols import (
     AccountWriter,
@@ -34,12 +35,25 @@ from quant_core.paper.protocols import (
     RiskCheck,
     StateRecovery,
 )
+from quant_core.paper.quality import (
+    GapRecoveryWatermark,
+    MarketDataQualityGate,
+    MarketEventAssessment,
+    MarketQualityCode,
+    MarketQualityStatus,
+)
 from quant_core.paper.recovery import (
     RecoveryResult,
     RecoveryStatus,
     RuntimeCheckpoint,
 )
 from quant_core.paper.risk import RiskDecision, RiskDecisionStatus, RiskEvaluationContext
+from quant_core.paper.session import (
+    ExplicitExchangeCalendar,
+    SessionEventAssessment,
+    SessionEventStatus,
+    assess_session,
+)
 from quant_core.paper.types import (
     AccountId,
     ClientOrderId,
@@ -68,15 +82,23 @@ __all__ = [
     "ContractViolation",
     "Diagnostic",
     "DiagnosticSeverity",
+    "DeterministicPaperClock",
     "DuplicateIdentityError",
     "EventId",
     "ExecutionDecision",
     "ExecutionDecisionStatus",
+    "ExplicitExchangeCalendar",
+    "FakeMarketDataProvider",
+    "GapRecoveryWatermark",
     "IdentityConflictError",
     "InvalidStateError",
     "MarketDataProvider",
     "MarketEvent",
     "MarketEventType",
+    "MarketDataQualityGate",
+    "MarketEventAssessment",
+    "MarketQualityCode",
+    "MarketQualityStatus",
     "OrderId",
     "PaperClock",
     "PaperError",
@@ -85,6 +107,7 @@ __all__ = [
     "PaperOrderSide",
     "PaperOrderType",
     "PaperQuote",
+    "PaperTrade",
     "QuoteId",
     "ReconciliationRequiredError",
     "RecoveryResult",
@@ -95,9 +118,12 @@ __all__ = [
     "RiskEvaluationContext",
     "StaleDataError",
     "StateRecovery",
+    "SessionEventAssessment",
+    "SessionEventStatus",
     "StrategyRunId",
     "ValidationError",
     "build_audit_record",
+    "assess_session",
     "get_logger",
     "log_audit_record",
     "redact_fields",

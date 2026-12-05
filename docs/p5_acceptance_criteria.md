@@ -45,12 +45,12 @@ runs.
 
 - [x] P5-01-03 defines the provider-neutral Market Data Provider port; concrete
   Fake Provider behavior remains a P5-02 requirement.
-- [ ] Quote, Trade and Market Event contracts implemented with event,
+- [x] Quote, Trade and Market Event contracts implemented with event,
   received, available and processing time semantics.
-- [ ] Duplicate, ordering, gap, quality, crossed-book and stale-quote handling
+- [x] Duplicate, ordering, gap, quality, crossed-book and stale-quote handling
   tested.
-- [ ] Fake Provider supports deterministic subscription and recovery tests.
-- [ ] Regular-session policy, DST, early close and halt behavior tested.
+- [x] Fake Provider supports deterministic subscription and recovery tests.
+- [x] Regular-session policy, DST, early close and halt behavior tested.
 - [ ] Completed bars and in-progress bars are never confused.
 - [ ] Multi-timeframe contexts align by availability without look-ahead.
 

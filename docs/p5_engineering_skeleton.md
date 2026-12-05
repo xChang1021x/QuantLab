@@ -106,9 +106,16 @@ position reservation, strategy attribution, Kill Switch workflow, PostgreSQL
 model, Alembic migration, REST route, WebSocket, frontend page, broker
 connection or Live Trading path.
 
+## P5-02 additions
+
+P5-02 extends the skeleton with `PaperTrade`, `DeterministicPaperClock`,
+`FakeMarketDataProvider`, `MarketDataQualityGate`, `ExplicitExchangeCalendar`
+and their deterministic tests. The quality gate records identity, sequence,
+freshness, session and connection diagnostics while separating context and
+future execution qualification. It does not create an Order or Fill.
+
 ## Next entry point
 
-After human review of this skeleton, P5-02 may add deterministic market-event
-contracts, a Fake Provider, subscriptions, quality/ordering diagnostics,
-sequence-gap handling and explicit session-clock tests. P5-02 must preserve
-the dependency boundary and keep TD-P5-013 API work blocked.
+After human review of P5-02, P5-03 may add the approved quote-driven market
+order lifecycle. P5-03 must preserve the dependency boundary and keep
+TD-P5-013 API work blocked.

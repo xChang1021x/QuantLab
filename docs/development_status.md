@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-01-03 — Module Infrastructure and Engineering Skeleton
-  Completed; P5-02 awaits human review before implementation.
+- Current task: P5-02 — Market Data Events and Fake Provider Completed; P5-03
+  awaits human review before implementation.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -144,6 +144,39 @@
 - Mypy: passed with no issues in 51 source files.
 - `git diff --check`: passed. The existing FastAPI/httpx deprecation warning
   remains non-fatal.
+
+## P5-02 completed
+
+- Reused the existing `MarketEvent` and `PaperQuote` contracts and added the
+  immutable `PaperTrade` payload.
+- Added `FakeMarketDataProvider` with deterministic fixed-input ordering,
+  manual advancement, multi-instrument subscriptions, idempotent subscribe /
+  unsubscribe, disconnect and reconnect behavior, and no network or sleep.
+- Added `DeterministicPaperClock` and `MarketDataQualityGate` for explicit
+  processing-time causality, freshness, identity idempotency/conflicts,
+  sequence gaps, out-of-order rejection, crossed/missing quote diagnostics,
+  provider disconnect blocking and recovery watermarks.
+- Added `ExplicitExchangeCalendar` by implementing the existing P4 calendar
+  Protocol; session qualification uses explicit sessions for holidays, DST,
+  early closes and halts without weekday inference.
+- Quality results distinguish event validity, strategy-context visibility and
+  future execution qualification. No Order, Fill, reservation, account or API
+  behavior was added.
+- Added `tests/unit/test_paper_market_data.py` and updated the P5 market-data
+  design, skeleton, acceptance, roadmap and development-plan records.
+
+## P5-02 validation record
+
+- Focused P5-02, P5-01-03 skeleton, P4 Golden, Runner, cross-process and
+  canonical serialization tests: 57 passed, 1 warning.
+- Full project Pytest: 166 passed, 2 skipped, 1 warning. The two skipped tests
+  are the existing PostgreSQL integration tests because PostgreSQL was
+  unavailable locally; no database test pass is claimed by this package.
+- Ruff: passed (`All checks passed!`).
+- Mypy: passed (`quant_core`, 54 source files).
+- `git diff --check`: passed with only Git line-ending normalization warnings.
+- Cross-process reproducibility script: passed; no failures, matching run
+  fingerprints and result digests, and distinct result IDs.
 
 ## P5-01-01 validation record
 
@@ -453,9 +486,9 @@ The full normative specification and Codex work instructions are in
 
 ## Next task
 
-`P5-02 — Market Data Events and Fake Provider`, after human review of the
-P5-01-03 skeleton. Do not implement the REST or WebSocket API until TD-P5-013
-is separately approved.
+`P5-03 — Quote-driven Paper Trading Engine`, after human review of the P5-02
+market-data infrastructure. Do not implement the REST or WebSocket API until
+TD-P5-013 is separately approved.
 
 ## Recovery instructions
 
@@ -491,7 +524,7 @@ is in `docs/backtest_valuation.md`.
 
 ## P5 recovery position
 
-Resume at `P5-02 — Market Data Events and Fake Provider` on
+Resume at `P5-03 — Quote-driven Paper Trading Engine` on
 `codex/p5-01-paper-trading-architecture`. Read
-`docs/p5_engineering_skeleton.md` and `docs/p5_technical_decisions.md`; preserve
+`docs/p5_market_data_design.md` and `docs/p5_technical_decisions.md`; preserve
 the frozen P5 rules and keep API work blocked by TD-P5-013.

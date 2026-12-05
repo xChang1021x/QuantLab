@@ -19,8 +19,8 @@ live trading.
 | P5-01-01 | P4 closure | Architecture review and complete design | This document set committed; decision statuses explicit. |
 | P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Complete; all transaction, execution, account, recovery and checkpoint rules frozen except API contract. |
 | P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Complete; imports/type checks pass with no business side effects. |
-| P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Next after human review; deterministic quote/event tests and no future/retroactive data. |
-| P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Ask/Bid, freshness, idempotency, reservation and ledger tests pass. |
+| P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Complete; deterministic quote/event tests and no future/retroactive data. |
+| P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next after human review; Ask/Bid, freshness, idempotency, reservation and ledger tests. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
 | P5-06 | P5-02/P5-04/P5-05 | Strategy runtime, multi-run isolation, checkpoints and recovery | Restart, exception isolation and P4 regression suites pass. |
@@ -52,6 +52,14 @@ P5-05.
 9. **Cancel:** remaining reservation releases and history remains immutable.
 10. **P4 regression:** Golden, Runner and reproducibility tests remain green.
 
+## P5-02 completed infrastructure
+
+The P5-02 implementation is documented in `docs/p5_market_data_design.md` and
+adds only normalized Quote/Trade records, a deterministic Fake Provider,
+manual UTC clock, quality/identity/sequence gate, explicit gap watermark and
+an implementation of the existing P4 exchange-calendar Protocol. It does not
+implement orders, fills, reservations, accounts, persistence or APIs.
+
 ## Human approval gates
 
 P5-01-02 has frozen Unlimited Simulated Liquidity, the v1 market-order/full-
@@ -65,7 +73,7 @@ selection and credentials are later gates.
 
 ## Recovery position
 
-After this package, pause for human review and then resume at `P5-02 — Market
-Data Events and Fake Provider` on branch
+After this package, pause for human review and then resume at `P5-03 —
+Quote-driven Paper Trading Engine` on branch
 `codex/p5-01-paper-trading-architecture`, at the commit recorded in
 `docs/development_status.md`.

@@ -3,7 +3,9 @@
 ## Status
 
 TD-P5-002, TD-P5-003, TD-P5-004, TD-P5-005 and TD-P5-028 are `APPROVED`.
-The provider vendor choice and aggregation breadth remain deferred to P5-02.
+P5-02 implements the deterministic provider-neutral event boundary and Fake
+Provider. Vendor selection, external connectivity and aggregation breadth
+remain outside this package.
 
 ## Provider-neutral protocol
 
@@ -21,9 +23,11 @@ class MarketDataProvider(Protocol):
     def event_stream(self) -> AsyncIterator[MarketEvent]: ...
 ```
 
-The exact protocol belongs to P5-02 and must remain provider-neutral. A Fake
-Provider is the first implementation target. No Alpaca, IBKR or other vendor
-SDK is selected by P5-01-01.
+`quant_core.paper.protocols.MarketDataProvider` is the provider-neutral port and
+`quant_core.paper.fake_provider.FakeMarketDataProvider` is its deterministic
+in-memory implementation. It preserves fixed input order and requires manual
+`advance()` calls or an async stream over the same input. No Alpaca, IBKR or
+other vendor SDK is selected or imported.
 
 ## Normalized event contracts
 
@@ -34,7 +38,7 @@ engine and is not market availability.
 
 ### Quote
 
-Required fields: `event_id`, `instrument`, `bid_price`, `ask_price`,
+`PaperQuote` standardizes the required fields: `event_id`, `instrument`, `bid_price`, `ask_price`,
 `bid_size`, `ask_size`, `event_time`, `received_at`, `available_at`, `source`,
 `sequence_number`, `schema_version`, `data_quality_status`, and
 `trading_status`. Bid/ask prices and sizes are finite non-negative Decimal
@@ -43,7 +47,7 @@ without both sides is not a valid execution quote.
 
 ### Trade
 
-Required fields: `event_id`, `instrument`, `trade_price`, `trade_size`,
+`PaperTrade` standardizes the required fields: `event_id`, `instrument`, `trade_price`, `trade_size`,
 `event_time`, `received_at`, `available_at`, `source`, sequence and quality
 metadata. Trade events may inform analytics but never substitute for Bid/Ask
 execution under TD-P5-007.
@@ -64,17 +68,19 @@ source/sequence pair is used for deduplication and gap detection.
 
 ## Quality and ordering
 
-The normalizer must explicitly handle duplicates, out-of-order events, invalid
-prices, crossed books, stale quotes, missing sides, source identity conflicts,
-halted instruments, connection gaps, and delayed feeds. It must never silently
-sort, deduplicate, repair or replace a missing Ask/Bid with Last Trade.
+`MarketDataQualityGate` explicitly handles duplicates, out-of-order events,
+invalid prices, crossed books, stale quotes, missing sides, source identity
+conflicts, halted instruments, connection gaps, delayed feeds, and provider
+disconnect state. It never silently sorts, repairs, overwrites a newer quote,
+or replaces a missing Ask/Bid with Last Trade.
 
-Recommended states are `VALID`, `DELAYED`, `STALE`, `INVALID`, `HALTED`, and
-`DISCONNECTED`. Only `VALID` events satisfying the approved three-second
-freshness policy may support a simulated fill. A duplicate identity with the
-same payload is an idempotent no-op; the same identity with different content
-is a conflict. A source sequence gap is an explicit diagnostic and is never
-silently filled.
+The gate separates event validity, strategy-context eligibility and future
+execution qualification in `MarketEventAssessment`. Only `VALID` events
+satisfying the approved three-second freshness policy can be execution-
+qualified, and that flag is data qualification only, not a Fill permission. A
+duplicate identity with the same payload is an idempotent no-op; the same
+identity with different content is a conflict. A source sequence gap is an
+explicit diagnostic and keeps affected qualification closed.
 
 ## Real-time event clock
 
@@ -90,7 +96,9 @@ exchange event time
     → fill time
 ```
 
-The approved clock uses a single account writer. It records an increasing
+`DeterministicPaperClock` advances only when the test calls `set()` or
+`advance()` and releases events only when `available_at <= now`. It never uses
+sleep or wall-clock timing. The approved clock uses a single account writer. It records an increasing
 account event sequence and processes quote events before strategy decisions
 that depend on those quotes. A quote must be available before strategy or
 order use; an order never uses a future quote. Within an account, commands are
@@ -98,13 +106,17 @@ ordered by the writer's actual acceptance sequence, not unstable thread
 scheduling. If causal order is uncertain, the system fails closed. A quote
 received after an order's acceptance cannot be used to claim an earlier fill.
 
-Historical gap-recovery data may rebuild strategy context or state, but it must
+`MarketDataQualityGate.recover_gap()` installs an explicit source sequence and
+availability watermark. It does not replay or fabricate missing events;
+qualification resumes only for later verified input. Historical gap-recovery data may rebuild strategy context or state, but it must
 not create a new fill opportunity for a quote whose processing opportunity has
 already passed. Recovery mode and live event mode are distinct.
 
 ## Sessions and aggregation
 
-The first simulator supports regular US session execution only. The approved
+`ExplicitExchangeCalendar` implements the existing P4 `ExchangeCalendar`
+Protocol with explicitly supplied `ExchangeSession` records. Missing dates are
+non-trading dates; no weekday or holiday inference is used. The first simulator supports regular US session execution only. The approved
 session window is 09:30–16:00 in `America/New_York`; pre-market, after-hours,
 holidays, early closes, DST, halts and clock skew must be represented in
 explicit session metadata rather than inferred from UTC dates. Non-trading
@@ -118,7 +130,8 @@ alignment semantics.
 
 ## P5-02 test design
 
-- Fake Provider connect/disconnect and subscription idempotency.
+- Fake Provider connect/disconnect, deterministic manual advance and
+  subscription idempotency.
 - Duplicate and out-of-order event handling.
 - Crossed/missing/stale quote rejection.
 - Quote age at 3 seconds versus over 3 seconds, future availability and
