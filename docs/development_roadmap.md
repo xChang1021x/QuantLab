@@ -109,8 +109,8 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | --- | --- | --- |
 | P5-01-01 | Paper trading architecture review and technical design | Complete |
 | P5-01-02 | Technical decision review and approval gate | Complete |
-| P5-01-03 | Module infrastructure and engineering skeleton | Next |
-| P5-02 | Real-time market-data infrastructure | Planned |
+| P5-01-03 | Module infrastructure and engineering skeleton | Complete |
+| P5-02 | Real-time market-data infrastructure | Next |
 | P5-03 | Quote-driven Paper Trading Engine | Planned |
 | P5-04 | Shared paper account and risk controls | Planned |
 | P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
@@ -138,5 +138,7 @@ P5-01-01 completed the read-only architecture review and design baseline in
 `docs/p5_technical_decisions.md`, and `docs/p5_acceptance_criteria.md`.
 P5-01-02 final freeze completed the full v1 transaction, execution, account,
 recovery, reservation, session, Kill Switch and checkpoint rule set. P5-01-03
-remains the next task; TD-P5-013 API contract review is still required before
+completed the pure-Python contracts, Protocol ports, validation, error and
+logging skeleton documented in `docs/p5_engineering_skeleton.md`. P5-02 is
+next after human review; TD-P5-013 API contract review is still required before
 API implementation, while TD-P5-016/017 remain deferred.

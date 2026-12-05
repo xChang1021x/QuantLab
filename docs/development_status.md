@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-01-02 — Final Technical Decision Freeze Completed;
-  P5-01-03 awaits human confirmation to proceed with the frozen baseline.
+- Current task: P5-01-03 — Module Infrastructure and Engineering Skeleton
+  Completed; P5-02 awaits human review before implementation.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -89,6 +89,36 @@
 - TD-001 through TD-064 remain present; TD-P5-001 through TD-P5-033 are unique.
 - Final decision counts: 30 `APPROVED`, 1 `PROPOSED`, 2 `DEFERRED`.
 - No Pytest, Ruff or Mypy run: this package changed documentation only.
+
+## P5-01-03 completed
+
+- Added the pure-Python `quant_core.paper` package with immutable IDs,
+  diagnostics, market-event/quote, order-intent, checkpoint and decision
+  envelopes.
+- Added structural Protocol ports for MarketDataProvider, PaperClock,
+  AccountWriter, PaperExecutionPolicy, RiskCheck, StateRecovery and
+  AuditLogger. No port performs provider, database, broker or web work.
+- Added explicit paper error categories, UTC-aware timestamp validation,
+  finite Decimal validation and recursive operational-log redaction.
+- Added `tests/unit/test_paper_skeleton.py` for clean imports, dependency
+  boundaries, protocol fakes, validation, error taxonomy and logging safety.
+- Added `docs/p5_engineering_skeleton.md` and updated the P5 roadmap and
+  acceptance records. P5-02 is the next package after human review.
+- No Fake Provider, event stream, order queue, execution, reservation,
+  account ledger, database model, migration, API, frontend or live path was
+  added.
+
+## P5-01-03 validation record
+
+- Focused skeleton tests: 7 passed; the existing FastAPI/httpx deprecation
+  warning remains non-fatal.
+- Full Pytest: 133 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable; the existing FastAPI/httpx deprecation warning
+  remains non-fatal and unrelated.
+- Full Ruff: passed (`All checks passed!`).
+- Mypy: passed with no issues in 51 source files.
+- `git diff --check`: passed. PostgreSQL integration is `NOT_VERIFIED`, not
+  reported as a passing database result.
 
 ## P5-01-01 validation record
 
@@ -398,9 +428,9 @@ The full normative specification and Codex work instructions are in
 
 ## Next task
 
-`P5-01-03 — Module Infrastructure and Engineering Skeleton`, after human
-confirmation to proceed with the frozen baseline. Do not implement the REST or
-WebSocket API until TD-P5-013 is separately approved.
+`P5-02 — Market Data Events and Fake Provider`, after human review of the
+P5-01-03 skeleton. Do not implement the REST or WebSocket API until TD-P5-013
+is separately approved.
 
 ## Recovery instructions
 
@@ -436,6 +466,7 @@ is in `docs/backtest_valuation.md`.
 
 ## P5 recovery position
 
-Resume at `P5-01-03 — Module Infrastructure and Engineering Skeleton` on
-`codex/p5-01-paper-trading-architecture`. Read `docs/p5_technical_decisions.md`
-and preserve the frozen P5 rules; keep API work blocked by TD-P5-013.
+Resume at `P5-02 — Market Data Events and Fake Provider` on
+`codex/p5-01-paper-trading-architecture`. Read
+`docs/p5_engineering_skeleton.md` and `docs/p5_technical_decisions.md`; preserve
+the frozen P5 rules and keep API work blocked by TD-P5-013.

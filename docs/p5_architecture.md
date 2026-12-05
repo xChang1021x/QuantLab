@@ -157,5 +157,6 @@ future phase.
 
 P5-01-02 froze the complete v1 transaction, execution, account, recovery,
 reservation, session, kill-switch and checkpoint rules. P5-01-03 may create
-only engineering scaffolding. API implementation remains blocked by the
+only engineering scaffolding; that skeleton is recorded in
+`docs/p5_engineering_skeleton.md`. API implementation remains blocked by the
 proposed TD-P5-013 contract; limit orders and partial fills remain deferred.

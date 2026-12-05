@@ -27,9 +27,24 @@ runs.
   09:30–16:00 `America/New_York`.
 - [ ] TD-P5-013 REST and WebSocket API Contract remains proposed.
 
+## P5-01-03 engineering skeleton
+
+- [x] `quant_core.paper` contains only pure-Python contracts, ports, validation
+  helpers, error categories and logging boundaries.
+- [x] Paper imports do not load FastAPI, SQLAlchemy, Pydantic Web/API models,
+  provider SDKs or broker SDKs.
+- [x] Paper imports do not start threads, open databases, access networks,
+  install logging handlers or create global account state.
+- [x] UTC-aware timestamps and finite Decimal values are enforced at the
+  skeleton boundary.
+- [x] Structural Protocol tests cover the provider, clock, writer, execution,
+  risk, recovery and operational audit ports.
+- [x] P4 behavior remains covered by the existing unchanged test suite.
+
 ## Market data and clock
 
-- [ ] Provider-neutral Market Data Provider Protocol implemented.
+- [x] P5-01-03 defines the provider-neutral Market Data Provider port; concrete
+  Fake Provider behavior remains a P5-02 requirement.
 - [ ] Quote, Trade and Market Event contracts implemented with event,
   received, available and processing time semantics.
 - [ ] Duplicate, ordering, gap, quality, crossed-book and stale-quote handling

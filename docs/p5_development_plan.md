@@ -18,8 +18,8 @@ live trading.
 | --- | --- | --- | --- |
 | P5-01-01 | P4 closure | Architecture review and complete design | This document set committed; decision statuses explicit. |
 | P5-01-02 | P5-01-01 | Review and approve/freeze proposed TDs | Complete; all transaction, execution, account, recovery and checkpoint rules frozen except API contract. |
-| P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Next after human confirmation; imports/type checks pass with no business side effects. |
-| P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Deterministic quote/event tests and no future/retroactive data. |
+| P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Complete; imports/type checks pass with no business side effects. |
+| P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Next after human review; deterministic quote/event tests and no future/retroactive data. |
 | P5-03 | P5-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Ask/Bid, freshness, idempotency, reservation and ledger tests pass. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
@@ -27,12 +27,13 @@ live trading.
 | P5-07 | P5-05/P5-06 | REST, WebSocket and React paper workbench | API/UI contract, reconnect and paper-mode labeling tests pass. |
 | P5-08 | All prior packages | Long-running, failure, recovery, audit, backup and P4 regression acceptance | Human acceptance; live trading remains disabled. |
 
-## P5-01-03 expected skeleton
+## P5-01-03 completed skeleton
 
-No files are created by P5-01-01. After approval, likely pure-core packages are
-`quant_core/paper/market_events.py`, `clock.py`, `orders.py`, `account.py`,
-`risk.py`, `execution.py`, and `recovery.py`; exact names must follow the
-approved dependency design. Backend repositories and migrations wait for
+The implemented pure-core package is documented in
+`docs/p5_engineering_skeleton.md`. It contains only immutable contracts,
+Protocol ports, validation helpers, error categories and a logging boundary.
+There is no Fake Provider, event loop, execution state, reservation, ledger,
+repository, migration or API. Backend repositories and migrations wait for
 P5-05.
 
 ## Independent acceptance scenarios
@@ -64,6 +65,7 @@ selection and credentials are later gates.
 
 ## Recovery position
 
-After this package, resume at `P5-01-03 — Module Infrastructure and Engineering
-Skeleton` on branch `codex/p5-01-paper-trading-architecture`, at the commit
-recorded in `docs/development_status.md`.
+After this package, pause for human review and then resume at `P5-02 — Market
+Data Events and Fake Provider` on branch
+`codex/p5-01-paper-trading-architecture`, at the commit recorded in
+`docs/development_status.md`.
