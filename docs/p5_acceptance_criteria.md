@@ -43,14 +43,16 @@ runs.
 
 ## Market data and clock
 
-- [x] P5-01-03 defines the provider-neutral Market Data Provider port; concrete
-  Fake Provider behavior remains a P5-02 requirement.
+- [x] P5-01-03 defines the provider-neutral Market Data Provider port; P5-02
+  implements deterministic Fake Provider behavior.
 - [x] Quote, Trade and Market Event contracts implemented with event,
   received, available and processing time semantics.
 - [x] Duplicate, ordering, gap, quality, crossed-book and stale-quote handling
-  tested.
+  tested, including preservation of the first duplicate result.
 - [x] Fake Provider supports deterministic subscription and recovery tests.
 - [x] Regular-session policy, DST, early close and halt behavior tested.
+- [x] Disconnect/reconnect requires a stream-local recovery watermark; sequence
+  baselines do not assume the first source sequence is 1.
 - [ ] Completed bars and in-progress bars are never confused.
 - [ ] Multi-timeframe contexts align by availability without look-ahead.
 

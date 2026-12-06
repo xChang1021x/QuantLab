@@ -178,6 +178,37 @@
 - Cross-process reproducibility script: passed; no failures, matching run
   fingerprints and result digests, and distinct result IDs.
 
+## P5-02 final review fixes
+
+- Duplicate event identities now retain the first `event_valid`,
+  `context_eligible` and `execution_eligible` result. Repeated invalid, crossed,
+  missing-side, quality-invalid and gap events cannot be promoted or clear a
+  gap, and duplicate processing cannot update the latest quote.
+- Provider state is stream-local: `DISCONNECTED` transitions through
+  `RECOVERY_REQUIRED` and `RECOVERING`; only an explicitly validated recovery
+  watermark can establish `ACTIVE`. A disconnect during recovery requires a
+  new recovery cycle, and one source/instrument cannot release another.
+- The first valid event establishes its actual source-sequence baseline. An
+  explicit initial watermark is supported; high starting sequence values are
+  accepted, sequence rollback is rejected, and invalid recovery operations are
+  atomic.
+- Added focused tests for duplicate quality preservation, stream-local
+  recovery, repeated recovery commands, recovery interruption, high sequence
+  baselines and gap invariants.
+
+### P5-02 final review validation
+
+- Full project Pytest: 178 passed, 2 skipped, 1 warning. The skipped tests are
+  the existing PostgreSQL integration tests because PostgreSQL was unavailable
+  locally.
+- Focused P5/P4 regression set (skeleton, market data, Golden, Runner,
+  cross-process reproducibility and canonical serialization): 69 passed, 1
+  warning.
+- Ruff: passed. Mypy: passed for 54 `quant_core` source files.
+- `git diff --check`: passed; Git emitted only expected LF/CRLF normalization
+  warnings.
+- No P4 files or P4 behavior were modified.
+
 ## P5-01-01 validation record
 
 - Initial protection checks: clean P4 worktree, HEAD `939bbf9`, correct P4

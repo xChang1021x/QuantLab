@@ -16,6 +16,7 @@ from quant_core.paper import (
     DeterministicPaperClock,
     ExplicitExchangeCalendar,
     FakeMarketDataProvider,
+    MarketDataConnectionState,
     MarketDataProvider,
     MarketDataQualityGate,
     MarketEvent,
@@ -209,6 +210,55 @@ def test_event_id_duplicate_is_idempotent_and_payload_conflict_is_rejected() -> 
     assert gate.latest_context_quote(AAPL) == original
 
 
+@pytest.mark.parametrize(
+    ("quote_kwargs", "expected_code"),
+    [
+        ({}, None),
+        ({"bid": "101", "ask": "100"}, MarketQualityCode.CROSSED_MARKET.value),
+        ({"bid": "0"}, MarketQualityCode.MISSING_BID.value),
+        ({"data_quality_status": "STALE"}, MarketQualityCode.INVALID_QUALITY.value),
+    ],
+)
+def test_duplicate_preserves_first_quality_result(
+    quote_kwargs: dict[str, str],
+    expected_code: str | None,
+) -> None:
+    gate = MarketDataQualityGate()
+    original = _quote(event_id=f"duplicate-{expected_code}", **quote_kwargs)
+    first = gate.process(original, processing_time=UTC_NOW + timedelta(seconds=1))
+    repeated = gate.process(original, processing_time=UTC_NOW + timedelta(seconds=2))
+
+    assert repeated.status is MarketQualityStatus.DUPLICATE
+    assert repeated.event_valid is first.event_valid
+    assert repeated.context_eligible is first.context_eligible
+    assert repeated.execution_eligible is first.execution_eligible
+    if expected_code is not None:
+        assert expected_code in _codes(repeated)
+    assert gate.latest_context_quote(AAPL) == (
+        original if first.context_eligible else None
+    )
+
+
+def test_duplicate_gap_event_does_not_clear_gap_or_change_quote() -> None:
+    gate = MarketDataQualityGate()
+    gate.process(
+        _quote(event_id="baseline", sequence=100),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    gap = _quote(event_id="gap", sequence=102, bid="102", ask="102.10")
+    first = gate.process(gap, processing_time=UTC_NOW + timedelta(seconds=1))
+    repeated = gate.process(gap, processing_time=UTC_NOW + timedelta(seconds=2))
+
+    assert first.context_eligible is False
+    assert repeated.status is MarketQualityStatus.DUPLICATE
+    assert repeated.context_eligible is False
+    assert repeated.execution_eligible is False
+    assert gate.gap_is_active("fake-provider", AAPL)
+    assert gate.latest_context_quote(AAPL) == _quote(
+        event_id="baseline", sequence=100
+    )
+
+
 def test_sequence_gap_blocks_qualification_until_explicit_recovery() -> None:
     gate = MarketDataQualityGate()
     first = gate.process(
@@ -296,6 +346,7 @@ def test_missing_crossed_and_nonfinite_or_invalid_values_fail_closed() -> None:
 
 def test_provider_disconnect_and_quality_gate_pause_are_fail_closed() -> None:
     gate = MarketDataQualityGate()
+    assert gate.connection_state is MarketDataConnectionState.ACTIVE
     gate.set_connection_state(ConnectionState.DISCONNECTED)
     blocked = gate.process(
         _quote(event_id="blocked"),
@@ -304,11 +355,166 @@ def test_provider_disconnect_and_quality_gate_pause_are_fail_closed() -> None:
     assert blocked.status is MarketQualityStatus.BLOCKED
     assert MarketQualityCode.PROVIDER_DISCONNECTED.value in _codes(blocked)
     gate.set_connection_state(ConnectionState.CONNECTED)
-    recovered = gate.process(
-        _quote(event_id="recovered"),
+    assert gate.connection_state is MarketDataConnectionState.RECOVERY_REQUIRED
+    not_recovered = gate.process(
+        _quote(event_id="not-recovered"),
         processing_time=UTC_NOW + timedelta(seconds=1),
     )
-    assert recovered.context_eligible is True
+    assert not_recovered.execution_eligible is False
+    gate.begin_recovery("fake-provider", AAPL)
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.RECOVERING
+    )
+    gate.recover_gap("fake-provider", AAPL, 1, UTC_NOW + timedelta(seconds=1))
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.ACTIVE
+    )
+    recovered = gate.process(
+        _quote(event_id="recovered", sequence=2),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert recovered.execution_eligible is True
+
+
+def test_reconnect_requires_recovery_and_recovery_is_stream_local() -> None:
+    gate = MarketDataQualityGate()
+    gate.set_connection_state(
+        ConnectionState.DISCONNECTED,
+        source="fake-provider",
+        instrument=AAPL,
+    )
+    gate.set_connection_state(
+        ConnectionState.DISCONNECTED,
+        source="other-provider",
+        instrument=MSFT,
+    )
+    gate.set_connection_state(
+        ConnectionState.CONNECTED,
+        source="fake-provider",
+        instrument=AAPL,
+    )
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.RECOVERY_REQUIRED
+    )
+    assert gate.connection_state_for("other-provider", MSFT) is (
+        MarketDataConnectionState.DISCONNECTED
+    )
+    gate.begin_recovery("fake-provider", AAPL)
+    gate.recover_gap("fake-provider", AAPL, 10, UTC_NOW + timedelta(seconds=1))
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.ACTIVE
+    )
+    assert gate.connection_state_for("other-provider", MSFT) is (
+        MarketDataConnectionState.DISCONNECTED
+    )
+
+
+def test_recovery_state_rejects_invalid_or_repeated_commands_atomically() -> None:
+    gate = MarketDataQualityGate()
+    gate.set_connection_state(ConnectionState.DISCONNECTED, source="fake-provider", instrument=AAPL)
+    gate.set_connection_state(ConnectionState.CONNECTED, source="fake-provider", instrument=AAPL)
+    gate.set_connection_state(ConnectionState.CONNECTED, source="fake-provider", instrument=AAPL)
+    with pytest.raises(InvalidStateError):
+        gate.recover_gap("fake-provider", AAPL, 10, UTC_NOW + timedelta(seconds=1))
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.RECOVERY_REQUIRED
+    )
+    gate.begin_recovery("fake-provider", AAPL)
+    with pytest.raises(ContractViolation):
+        gate.recover_gap("fake-provider", AAPL, -1, UTC_NOW + timedelta(seconds=1))
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.RECOVERING
+    )
+    gate.recover_gap("fake-provider", AAPL, 10, UTC_NOW + timedelta(seconds=1))
+    with pytest.raises(InvalidStateError):
+        gate.begin_recovery("fake-provider", AAPL)
+    with pytest.raises(InvalidStateError):
+        gate.recover_gap("fake-provider", AAPL, 9, UTC_NOW + timedelta(seconds=1))
+
+
+def test_disconnect_during_recovery_requires_a_new_recovery_cycle() -> None:
+    gate = MarketDataQualityGate()
+    gate.set_connection_state(
+        ConnectionState.DISCONNECTED,
+        source="fake-provider",
+        instrument=AAPL,
+    )
+    gate.set_connection_state(
+        ConnectionState.CONNECTED,
+        source="fake-provider",
+        instrument=AAPL,
+    )
+    gate.begin_recovery("fake-provider", AAPL)
+    gate.set_connection_state(
+        ConnectionState.DISCONNECTED,
+        source="fake-provider",
+        instrument=AAPL,
+    )
+    with pytest.raises(InvalidStateError):
+        gate.recover_gap("fake-provider", AAPL, 10, UTC_NOW + timedelta(seconds=1))
+    assert gate.connection_state_for("fake-provider", AAPL) is (
+        MarketDataConnectionState.DISCONNECTED
+    )
+
+
+def test_recovery_blocks_old_sequence_and_accepts_only_new_sequence() -> None:
+    gate = MarketDataQualityGate()
+    gate.set_initial_sequence("fake-provider", AAPL, 10000)
+    first = gate.process(
+        _quote(event_id="first-after-baseline", sequence=10001),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert first.execution_eligible is True
+    old = gate.process(
+        _quote(event_id="old-after-baseline", sequence=10000),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert old.status is MarketQualityStatus.REJECTED
+    assert MarketQualityCode.OUT_OF_ORDER.value in _codes(old)
+    with pytest.raises(InvalidStateError):
+        gate.set_initial_sequence("fake-provider", AAPL, 9999)
+
+
+@pytest.mark.parametrize("initial_sequence", [1, 10000])
+def test_first_observation_establishes_any_sequence_baseline(initial_sequence: int) -> None:
+    gate = MarketDataQualityGate()
+    first = gate.process(
+        _quote(event_id=f"initial-{initial_sequence}", sequence=initial_sequence),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    following = gate.process(
+        _quote(
+            event_id=f"following-{initial_sequence}",
+            sequence=initial_sequence + 1,
+            bid="101",
+            ask="101.10",
+        ),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert first.execution_eligible is True
+    assert following.execution_eligible is True
+
+
+def test_sequence_gap_and_repeated_recovery_are_not_silently_repaired() -> None:
+    gate = MarketDataQualityGate()
+    gate.process(
+        _quote(event_id="one-hundred", sequence=100),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    gap = gate.process(
+        _quote(event_id="one-hundred-two", sequence=102),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert gap.execution_eligible is False
+    with pytest.raises(InvalidStateError):
+        gate.recover_gap("fake-provider", AAPL, 101, UTC_NOW + timedelta(seconds=1))
+    assert gate.gap_is_active("fake-provider", AAPL)
+    gate.recover_gap("fake-provider", AAPL, 102, UTC_NOW + timedelta(seconds=1))
+    next_event = gate.process(
+        _quote(event_id="one-hundred-three", sequence=103),
+        processing_time=UTC_NOW + timedelta(seconds=1),
+    )
+    assert next_event.execution_eligible is True
 
 
 def test_deterministic_clock_never_releases_future_events_or_moves_backwards() -> None:

@@ -79,8 +79,10 @@ execution qualification in `MarketEventAssessment`. Only `VALID` events
 satisfying the approved three-second freshness policy can be execution-
 qualified, and that flag is data qualification only, not a Fill permission. A
 duplicate identity with the same payload is an idempotent no-op; the same
-identity with different content is a conflict. A source sequence gap is an
-explicit diagnostic and keeps affected qualification closed.
+identity with different content is a conflict. Duplicate processing preserves
+the first event's validity, context and execution flags and never updates the
+latest quote or clears a gap. A source sequence gap is an explicit diagnostic
+and keeps affected qualification closed.
 
 ## Real-time event clock
 
@@ -108,9 +110,22 @@ received after an order's acceptance cannot be used to claim an earlier fill.
 
 `MarketDataQualityGate.recover_gap()` installs an explicit source sequence and
 availability watermark. It does not replay or fabricate missing events;
-qualification resumes only for later verified input. Historical gap-recovery data may rebuild strategy context or state, but it must
+qualification resumes only for later verified input. Historical gap-recovery
+data may rebuild strategy context or state, but it must
 not create a new fill opportunity for a quote whose processing opportunity has
 already passed. Recovery mode and live event mode are distinct.
+
+Provider recovery is stream-local and fail-closed. A disconnect enters
+`DISCONNECTED`; reconnect enters `RECOVERY_REQUIRED`, then an explicit
+`begin_recovery()` enters `RECOVERING`. Only a validated `recover_gap()` can
+return that source/instrument stream to `ACTIVE`. Other instruments and sources
+remain paused. A second disconnect during recovery discards no history but
+requires a new recovery cycle.
+
+The first valid observation establishes the source sequence baseline; sequence
+one is not assumed. A verified initial watermark may be supplied explicitly
+with `set_initial_sequence()`. Later events must increase from that baseline,
+and a failed or backward recovery operation cannot clear an active gap.
 
 ## Sessions and aggregation
 

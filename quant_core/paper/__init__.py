@@ -37,6 +37,7 @@ from quant_core.paper.protocols import (
 )
 from quant_core.paper.quality import (
     GapRecoveryWatermark,
+    MarketDataConnectionState,
     MarketDataQualityGate,
     MarketEventAssessment,
     MarketQualityCode,
@@ -93,6 +94,7 @@ __all__ = [
     "IdentityConflictError",
     "InvalidStateError",
     "MarketDataProvider",
+    "MarketDataConnectionState",
     "MarketEvent",
     "MarketEventType",
     "MarketDataQualityGate",
