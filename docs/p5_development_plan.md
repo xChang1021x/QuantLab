@@ -21,8 +21,8 @@ live trading.
 | P5-01-03 | P5-01-02 | Package skeletons, ports, test fixtures and logging boundaries | Complete; imports/type checks pass with no business side effects. |
 | P5-02 | P5-01-03 | Market events, Fake Provider, subscriptions, quality, gaps and session policy | Complete; deterministic quote/event tests and no future/retroactive data. |
 | P5-03-01 | P5-02 | Immutable paper-order intent, order, status-event and cancel-command contracts | Complete; Decimal/UTC/identity/status contract tests pass without execution behavior. |
-| P5-03-02 | P5-03-01 | Order Manager and account-writer submission boundary | Next; lifecycle idempotency, accepted-sequence assignment and diagnostic tests. |
-| P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Planned; Ask/Bid, freshness, reservation and ledger tests. |
+| P5-03-02 | P5-03-01 | Order Manager and account-writer submission boundary | Complete; lifecycle idempotency, accepted-sequence assignment, cancellation boundary and diagnostic tests. |
+| P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next; Ask/Bid, freshness, reservation and ledger tests. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
 | P5-06 | P5-02/P5-04/P5-05 | Strategy runtime, multi-run isolation, checkpoints and recovery | Restart, exception isolation and P4 regression suites pass. |
@@ -69,6 +69,29 @@ The immutable order-domain records and their validation rules are documented in
 store idempotency keys, mutate status, reserve funds, create fills or connect
 to an account writer. Those responsibilities begin in P5-03-02.
 
+## P5-03-02 completed submission boundary
+
+The pure-Python implementation is documented in the P5 execution, accounting
+and recovery designs. `PaperOrderManager` evaluates an injected risk-check
+port and delegates accepted command handling to the single-account
+`InMemoryAccountWriter`. The writer serializes commands with an account-local
+lock, assigns `accepted_sequence` only after risk approval, keeps append-only
+status history, and provides command, order and client-order idempotency with
+identity-conflict detection. It also implements the pending-order cancellation
+boundary without creating fills, reservations or ledger entries.
+
+Commit outcomes are explicitly fault-injectable. A result unknown before
+acceptance enters reconciliation without acceptance metadata; a result unknown
+after acceptance retains `accepted_at` and `accepted_sequence`. Neither case
+is success or ordinary rejection, and neither is automatically resubmitted or
+resumed. Missing, invalid or failed risk evaluation fails closed at the
+pre-acceptance reconciliation boundary.
+
+This package is intentionally not durable: it does not provide PostgreSQL
+transactions, restart recovery, cash/position reservations, fills, quote
+selection, execution costs, or ledger updates. Those responsibilities remain
+in later P5 packages.
+
 ## Human approval gates
 
 P5-01-02 has frozen Unlimited Simulated Liquidity, the v1 market-order/full-
@@ -82,7 +105,6 @@ selection and credentials are later gates.
 
 ## Recovery position
 
-After this package, pause for human review and then resume at `P5-03-02 —
-Order Manager and account-writer submission boundary` on branch
-`codex/p5-01-paper-trading-architecture`, at the commit recorded in
-`docs/development_status.md`.
+After this package, pause for human review and then resume at `P5-03 — Quote-
+driven Paper Trading Engine` on branch `codex/p5-01-paper-trading-architecture`,
+at the commit recorded in `docs/development_status.md`.

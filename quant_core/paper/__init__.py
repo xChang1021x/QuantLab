@@ -5,6 +5,11 @@ It does not connect to a provider, broker, database, or web framework.
 """
 
 from quant_core.paper.account import AccountCommandResult, AccountCommandStatus
+from quant_core.paper.account_writer import (
+    CommitOutcome,
+    InMemoryAccountWriter,
+    ReconciliationPhase,
+)
 from quant_core.paper.clock import ClockObservation, DeterministicPaperClock, PaperClock
 from quant_core.paper.errors import (
     ContractViolation,
@@ -26,6 +31,7 @@ from quant_core.paper.logging import (
     redact_fields,
 )
 from quant_core.paper.market_events import MarketEvent, MarketEventType, PaperQuote, PaperTrade
+from quant_core.paper.order_manager import PaperOrderManager
 from quant_core.paper.orders import (
     CancelPaperOrderCommand,
     PaperOrder,
@@ -88,6 +94,7 @@ from quant_core.paper.types import (
 __all__ = [
     "AccountCommandResult",
     "AccountCommandStatus",
+    "CommitOutcome",
     "AccountId",
     "AccountWriter",
     "AuditLogRecord",
@@ -110,6 +117,7 @@ __all__ = [
     "GapRecoveryWatermark",
     "IdentityConflictError",
     "InvalidStateError",
+    "InMemoryAccountWriter",
     "MarketDataProvider",
     "MarketDataConnectionState",
     "MarketEvent",
@@ -129,10 +137,12 @@ __all__ = [
     "PaperOrderStatus",
     "PaperOrderStatusEvent",
     "PaperOrderType",
+    "PaperOrderManager",
     "PaperQuote",
     "PaperTrade",
     "QuoteId",
     "ReconciliationRequiredError",
+    "ReconciliationPhase",
     "RecoveryResult",
     "RecoveryStatus",
     "RiskCheck",

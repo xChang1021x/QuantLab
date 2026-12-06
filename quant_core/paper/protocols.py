@@ -11,18 +11,14 @@ from typing import Protocol, runtime_checkable
 
 from quant_core.data.contracts import Instrument
 from quant_core.paper.account import AccountCommandResult
+from quant_core.paper.account_writer import CommitOutcome, ReconciliationPhase
 from quant_core.paper.execution import ExecutionDecision
 from quant_core.paper.logging import AuditLogRecord
 from quant_core.paper.market_events import MarketEvent, PaperQuote
-from quant_core.paper.orders import PaperOrderIntent
+from quant_core.paper.orders import CancelPaperOrderCommand, PaperOrderIntent
 from quant_core.paper.recovery import RecoveryResult, RuntimeCheckpoint
 from quant_core.paper.risk import RiskDecision, RiskEvaluationContext
-from quant_core.paper.types import (
-    AccountId,
-    ClientOrderId,
-    ConnectionState,
-    OrderId,
-)
+from quant_core.paper.types import ConnectionState
 
 
 @runtime_checkable
@@ -53,16 +49,18 @@ class MarketDataProvider(Protocol):
 class AccountWriter(Protocol):
     """Single-account writer port for future serialized commands."""
 
-    async def submit_order(self, intent: PaperOrderIntent) -> AccountCommandResult:
+    async def submit_order(
+        self,
+        intent: PaperOrderIntent,
+        *,
+        risk_decision: RiskDecision | None = None,
+        accepted_at: datetime | None = None,
+        commit_outcome: CommitOutcome = CommitOutcome.DEFINITELY_COMMITTED,
+        reconciliation_phase: ReconciliationPhase = ReconciliationPhase.BEFORE_ACCEPTANCE,
+    ) -> AccountCommandResult:
         """Submit an intent to a future account writer."""
 
-    async def cancel_order(
-        self,
-        account_id: AccountId,
-        order_id: OrderId,
-        client_order_id: ClientOrderId,
-        requested_at: datetime,
-    ) -> AccountCommandResult:
+    async def cancel_order(self, command: CancelPaperOrderCommand) -> AccountCommandResult:
         """Request cancellation through the account writer."""
 
 

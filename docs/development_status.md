@@ -558,11 +558,12 @@ The full normative specification and Codex work instructions are in
   as `NOT_VERIFIED`; focused P5/P4 regression 116 passed; Ruff, Mypy and
   `git diff --check` passed.
 
-## Next task
+## Next task after P5-03-01
 
-`P5-03-02 — Order Manager and account-writer submission boundary`, after
-human review of the P5-03-01 contracts. Do not implement the REST or WebSocket
-API until TD-P5-013 is separately approved.
+`P5-03-02 — Order Manager and account-writer submission boundary` was the next
+task after human review of the P5-03-01 contracts. The task is now recorded as
+complete below. Do not implement the REST or WebSocket API until TD-P5-013 is
+separately approved.
 
 ## Recovery instructions
 
@@ -596,9 +597,51 @@ is in `docs/backtest_valuation.md`.
 - Live trading is not implemented and must remain disabled.
 - Pytest emits one existing FastAPI/httpx deprecation warning.
 
-## P5 recovery position
+## P5 recovery position before P5-03-02
 
 Resume at `P5-03-02 — Order Manager and account-writer submission boundary` on
 `codex/p5-01-paper-trading-architecture`. Read
 `docs/p5_market_data_design.md` and `docs/p5_technical_decisions.md`; preserve
 the frozen P5 rules and keep API work blocked by TD-P5-013.
+
+## P5-03-02 completed
+
+- Added pure-Python `PaperOrderManager` and `InMemoryAccountWriter` without
+  database, network, broker, fill, reservation or ledger behavior.
+- Added account-local serialized submission, risk-decision injection,
+  account-assigned accepted-sequence FIFO, immutable order snapshots and
+  append-only status history.
+- Added idempotency and conflict detection for command, order and client-order
+  identities. Added pending cancellation with no execution-side effects.
+- Added explicit before-acceptance and after-acceptance unknown commit
+  outcomes. The latter retains acceptance metadata; neither path is treated as
+  success or ordinary rejection, auto-resumed or blindly resubmitted.
+- Added 13 focused async tests covering normal submission, rejection,
+  reconciliation, idempotency, concurrency, cancellation and state
+  consistency.
+- Documentation updated in the P5 execution, accounting/risk, recovery,
+  acceptance and development-plan records.
+
+## P5-03-02 validation record
+
+- Focused submission-boundary tests: 13 passed, 1 existing FastAPI/httpx
+  deprecation warning.
+- Full Pytest: 238 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable locally; the existing FastAPI/httpx warning
+  remained non-fatal.
+- Focused P5/P4 regression set: 129 passed, 1 warning.
+- Ruff passed. Mypy passed with no issues in 72 source files.
+- Cross-process reproducibility script passed with no failures.
+- `git diff --check` passed; only expected Windows LF/CRLF normalization
+  warnings were emitted by Git.
+- PostgreSQL integration status remains unchanged: the local environment does
+  not provide PostgreSQL, so the existing integration tests remain
+  `NOT_VERIFIED`/skipped rather than reported as passed.
+
+## Next task
+
+`P5-03 — Quote-driven Paper Trading Engine`, after human review of the
+P5-03-02 boundary. This next package must add quote validation, Bid/Ask market
+execution and cost models only after preserving the current order identity,
+status and reconciliation contracts. P5-05 remains the first package allowed
+to add durable business persistence, and TD-P5-013 still blocks API work.

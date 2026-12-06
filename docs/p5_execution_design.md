@@ -171,3 +171,49 @@ resent.
 - cancellation releases remaining reservation.
 - ledger and fill records cannot diverge after a committed transaction.
 - P4 Golden/Runner/Reproducibility tests remain green after shared-model work.
+
+## P5-03-02 submission boundary
+
+P5-03-02 adds a pure-Python boundary between order submission and the future
+execution/accounting services. `PaperOrderManager` owns request-time
+validation and invokes an injected risk-check implementation. It does not
+select quotes, calculate fills, reserve funds or mutate a ledger. The
+`InMemoryAccountWriter` is the single-account writer for this stage and
+serializes commands with an account-local `asyncio.Lock`.
+
+The writer assigns account-owned `accepted_sequence` values only after an
+approved risk decision and persists immutable in-memory order snapshots plus
+append-only `PaperOrderStatusEvent` history. A new order follows:
+
+```text
+CREATED → RISK_CHECK → ACCEPTED → PENDING
+```
+
+Risk rejection ends at `REJECTED`. A missing, invalid or failed risk decision
+fails closed at pre-acceptance `RECONCILIATION_REQUIRED`. The injected commit
+fault model also distinguishes:
+
+```text
+before acceptance: RISK_CHECK → RECONCILIATION_REQUIRED
+after acceptance:  RISK_CHECK → ACCEPTED → PENDING → RECONCILIATION_REQUIRED
+```
+
+The second path retains its real acceptance timestamp and sequence. Both
+reconciliation paths are non-success, non-ordinary-rejection states, cannot
+automatically return to `PENDING` or `FILLED`, and must not be blindly
+resubmitted. A definitely-not-committed result is represented as an explicit
+rejection in this in-memory boundary; durable database outcome reconciliation
+is deferred to P5-05.
+
+Command IDs are idempotent when the complete command content is identical and
+raise an identity conflict when reused with different content. Order IDs and
+client-order IDs also detect conflicting content while allowing a new command
+to reference the same already-accepted order. Accepted orders can be read in
+account FIFO order by `(accepted_sequence, order_id)`. Cancellation is limited
+to `PENDING`; it is idempotent, appends `PENDING → CANCELLED`, and creates no
+fill, reservation, quote reference or ledger mutation.
+
+This boundary deliberately has no PostgreSQL durability, transaction commit,
+cash or position reservation, Fill, commission, slippage, quote freshness or
+broker behavior. It therefore does not constitute paper execution and cannot
+enable live trading.

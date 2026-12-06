@@ -151,3 +151,19 @@ system never auto-resumes after restart. Unknown Kill Switch state is stopped.
 | Stale quote | No fill; stale diagnostic is recorded. |
 | Last Trade only | No fill; Last Trade is not substituted. |
 | P4 regression | Golden, Runner and cross-process semantics remain unchanged. |
+
+## P5-03-02 boundary limitation
+
+The P5-03-02 `PaperOrderManager` and in-memory account writer do not perform
+cash checks, position checks, cash reservations, position reservations,
+commission, slippage, fills or ledger accounting. They accept an injected risk
+decision only to establish the order-submission boundary and fail closed when
+that decision is missing, invalid or raises an error. Unlimited simulated
+liquidity and the approved account reservation rules therefore remain
+unimplemented at this stage and must be enforced by the later execution and
+shared-account packages.
+
+The writer serializes account commands and assigns the accepted sequence after
+risk approval, but this is process-local state and not the durable financial
+source of truth. It must not be interpreted as a substitute for the approved
+PostgreSQL append-only ledger or its transaction boundary.

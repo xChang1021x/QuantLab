@@ -112,8 +112,8 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-01-03 | Module infrastructure and engineering skeleton | Complete |
 | P5-02 | Real-time market-data infrastructure | Complete |
 | P5-03-01 | Paper order domain contracts | Complete |
-| P5-03-02 | Order Manager and account-writer submission boundary | Next |
-| P5-03 | Quote-driven Paper Trading Engine | Planned |
+| P5-03-02 | Order Manager and account-writer submission boundary | Complete |
+| P5-03 | Quote-driven Paper Trading Engine | Next |
 | P5-04 | Shared paper account and risk controls | Planned |
 | P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
 | P5-06 | Continuous strategy runtime and recovery | Planned |
@@ -144,6 +144,11 @@ completed the pure-Python contracts, Protocol ports, validation, error and
 logging skeleton documented in `docs/p5_engineering_skeleton.md`. P5-02
 completed the deterministic market-event, Fake Provider, quality, gap and
 session infrastructure. P5-03-01 completed immutable Paper Order, status-event
-and cancellation-command contracts without execution behavior. P5-03-02 is
-next after human review; TD-P5-013 API contract review is still required before
-API implementation, while TD-P5-016/017 remain deferred.
+and cancellation-command contracts without execution behavior. P5-03-02
+completed the pure-Python Order Manager and Account Writer submission boundary
+with risk injection, accepted-sequence ordering, idempotency, append-only
+status history, cancellation and explicit commit uncertainty. It does not
+implement quote-driven execution, fills, reservations, accounting or
+persistence. P5-03 is next after human review; TD-P5-013 API contract review
+is still required before API implementation, while TD-P5-016/017 remain
+deferred.

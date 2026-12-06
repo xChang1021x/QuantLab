@@ -85,3 +85,25 @@ the append-only ledger.
 - Gap recovery rebuilds context but produces no retroactive fill.
 - Recovery pauses until account, quotes, session and risk state are valid.
 - P4 Golden, Runner and cross-process tests remain green after shared changes.
+
+## P5-03-02 process-local boundary
+
+The P5-03-02 Order Manager and Account Writer are deliberately in-memory
+scaffolding. They provide command idempotency, immutable status history and
+accepted-sequence ordering only for the lifetime of the process. They do not
+provide restart durability, PostgreSQL transaction outcomes, checkpoint
+recovery, reservations, fills or ledger replay.
+
+The submission boundary models unknown commit outcomes explicitly. Before
+acceptance, an unknown result has no acceptance timestamp or sequence. After
+acceptance, it preserves both values and enters `RECONCILIATION_REQUIRED`.
+Neither state is automatically resumed or resubmitted. A missing or failed
+risk decision also fails closed at the pre-acceptance reconciliation boundary.
+The later durable implementation must reconcile the original command/order
+identity against PostgreSQL before deciding whether an operation committed;
+it must not create a new identity to bypass uncertainty.
+
+Pending cancellation is process-local and only changes an order from
+`PENDING` to `CANCELLED`; it does not release a reservation because no
+reservation exists in P5-03-02. No recovery claim should be made from these
+in-memory snapshots after a process restart.

@@ -69,7 +69,18 @@ runs.
   `accepted_sequence`.
 - [x] `RECONCILIATION_REQUIRED` cannot automatically transition back to
   `PENDING` or `FILLED`.
-- [ ] Paper-specific order lifecycle manager is approved and implemented.
+- [x] P5-03-02 provides a pure-Python Paper Order Manager and single-account
+  Account Writer submission boundary.
+- [x] Risk approval is injected, accepted sequences are account-assigned only
+  after approval, and append-only lifecycle history is retained.
+- [x] Command, order and client-order identities are idempotent for identical
+  content and conflict-detecting for different content.
+- [x] Unknown submission outcomes enter explicit reconciliation states; before
+  acceptance they have no acceptance metadata, while after acceptance they
+  preserve the real acceptance metadata.
+- [x] Pending cancellation is idempotent and cannot create a Fill, reservation
+  or ledger mutation in this stage.
+- [ ] Durable Paper-specific order lifecycle manager is implemented.
 - [x] First-version order scope is frozen to BUY/SELL Market, Full Fill or
   Reject, Pending Cancellation, Commission and Slippage.
 - [x] Limit, Partial Fill, Stop, Stop Limit, complex Time in Force and depth
@@ -84,12 +95,16 @@ runs.
 - [ ] Last Trade is never substituted for missing Bid/Ask.
 - [ ] Quote freshness, availability and causal ordering are enforced.
 - [ ] Commission and slippage are applied exactly once and audited.
-- [ ] Cancel is idempotent and releases remaining reservation.
+- [ ] Cancel is idempotent and releases remaining reservation (reservation
+  release is deferred because P5-03-02 has no reservations).
 - [ ] Fill identity is unique, idempotent and conflict-detecting.
 - [ ] Partial fills are either explicitly approved and implemented or remain
   clearly unavailable; no accidental partial-fill behavior.
 
 ## Account and risk
+
+- [x] P5-03-02 fails closed when no valid risk decision is supplied and does
+  not perform account or reservation checks prematurely.
 
 - [ ] One shared USD account serializes cash and position reservations.
 - [ ] Active reservations never exceed available cash or position quantity.
@@ -102,6 +117,9 @@ runs.
 - [ ] Account, reservation, fill and ledger updates are atomic.
 
 ## Persistence and recovery
+
+- [x] P5-03-02 documents that its in-memory writer is not restart durable and
+  never auto-resumes or blindly resubmits reconciliation-required commands.
 
 - [ ] PostgreSQL business models are approved before implementation.
 - [ ] Schema changes use Alembic only.

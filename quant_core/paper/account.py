@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from quant_core.paper.types import Diagnostic, OrderId
+from quant_core.paper.orders import PaperOrder, PaperOrderStatusEvent
+from quant_core.paper.types import CommandId, Diagnostic, OrderId
 
 
 class AccountCommandStatus(StrEnum):
@@ -21,3 +22,6 @@ class AccountCommandResult:
     status: AccountCommandStatus
     order_id: OrderId | None = None
     diagnostic: Diagnostic | None = None
+    command_id: CommandId | None = None
+    order: PaperOrder | None = None
+    status_event: PaperOrderStatusEvent | None = None
