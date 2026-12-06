@@ -252,3 +252,24 @@ zero USD commission. Both identities and all candidate cost values are stored
 in the immutable `ExecutionDecision`. Invalid model output is rejected. This
 decision is not a Fill and does not change cash, positions, reservations,
 orders or the ledger.
+
+## P5-03-04 Paper Fill contract
+
+`PaperFillCandidate` is the explicit conversion target of an eligible
+`ExecutionDecision`. Conversion verifies the decision is eligible and complete,
+then checks instrument, side, quantity, acceptance time, quote availability,
+and the three-second freshness boundary. It copies the already-calculated
+reference price, execution price, commission and model identities; it never
+applies slippage or commission again. A rejected or incomplete decision cannot
+produce a candidate.
+
+`PaperFill` is a separate frozen fact type containing order/account/strategy
+identity, complete Decimal trade values, Quote ID and timestamps, accepted and
+executed times, model identities and policy version. It does not create an
+order status event or mark an order `FILLED`.
+
+`InMemoryFillRegistry` provides explicit process-local idempotency: identical
+Fill ID/content is a duplicate, conflicting Fill ID content is an identity
+conflict, and one order cannot register a second different successful fill.
+Different orders may reuse one Quote ID. This registry is not PostgreSQL
+persistence and does not perform account or ledger accounting.

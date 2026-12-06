@@ -686,9 +686,9 @@ to add durable business persistence, and TD-P5-013 still blocks API work.
 - No Fill, reservation, ledger, database, API, provider or live-trading path
   was added.
 
-## P5-03-03 validation position
+## P5-03-03 validation position (before P5-03-04)
 
-P5-03-03 is complete pending human review. P5-03-04 has not been started.
+P5-03-03 was complete pending human review. P5-03-04 was then authorized.
 The next implementation must be separately authorized and must integrate this
 decision boundary without bypassing P5-03-02 identity/reconciliation rules.
 
@@ -697,3 +697,23 @@ PostgreSQL integration tests skipped as NOT_VERIFIED`; P5/P4 regression set
 `147 passed`; Ruff passed; Mypy passed with no issues in 72 source files; and
 the cross-process reproducibility script passed with no failures. The existing
 FastAPI/httpx deprecation warning remains non-fatal.
+
+## P5-03-04 completed
+
+- Added immutable `PaperFillCandidate` and `PaperFill` contracts containing
+  complete order/account/strategy, price, cost, quote, timestamp, model and
+  policy identity data.
+- Added explicit `ExecutionDecision` conversion with no repeated slippage or
+  commission calculation, full-fill quantity matching, UTC causality and
+  three-second freshness checks.
+- Added deterministic complete-context SHA-256 Fill IDs and a process-local
+  `InMemoryFillRegistry` for duplicate and conflict detection.
+- Different orders may reuse one Quote ID; one order cannot register two
+  different successful fills. No order status, account, reservation or ledger
+  mutation was added.
+
+## P5-03-04 validation position
+
+P5-03-04 is complete pending human review. P5-03-05 has not been started.
+The next implementation requires separate authorization and must preserve the
+candidate/fact and registry boundaries documented above.

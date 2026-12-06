@@ -33,6 +33,15 @@ from quant_core.paper.execution import (
     ZeroCommissionModel,
 )
 from quant_core.paper.fake_provider import FakeMarketDataProvider
+from quant_core.paper.fills import (
+    FillRegistryResult,
+    FillRegistryStatus,
+    InMemoryFillRegistry,
+    PaperFill,
+    PaperFillCandidate,
+    generate_paper_fill_id,
+    paper_fill_candidate_from_execution,
+)
 from quant_core.paper.logging import (
     AuditLogRecord,
     build_audit_record,
@@ -92,6 +101,7 @@ from quant_core.paper.types import (
     Diagnostic,
     DiagnosticSeverity,
     EventId,
+    FillId,
     OrderId,
     QuoteId,
     StatusEventId,
@@ -120,6 +130,7 @@ __all__ = [
     "DeterministicPaperClock",
     "DuplicateIdentityError",
     "EventId",
+    "FillId",
     "ExecutionDecision",
     "ExecutionDecisionStatus",
     "ExecutionDiagnosticCode",
@@ -131,6 +142,9 @@ __all__ = [
     "ZeroCommissionModel",
     "ExplicitExchangeCalendar",
     "FakeMarketDataProvider",
+    "FillRegistryResult",
+    "FillRegistryStatus",
+    "InMemoryFillRegistry",
     "GapRecoveryWatermark",
     "IdentityConflictError",
     "InvalidStateError",
@@ -156,6 +170,8 @@ __all__ = [
     "PaperOrderType",
     "PaperOrderManager",
     "PaperQuote",
+    "PaperFill",
+    "PaperFillCandidate",
     "PaperTrade",
     "QuoteId",
     "ReconciliationRequiredError",
@@ -186,4 +202,6 @@ __all__ = [
     "validate_decimal",
     "validate_identifier",
     "validate_utc_datetime",
+    "generate_paper_fill_id",
+    "paper_fill_candidate_from_execution",
 ]

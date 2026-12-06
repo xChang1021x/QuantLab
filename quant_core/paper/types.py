@@ -16,6 +16,7 @@ CommandId = NewType("CommandId", str)
 StatusEventId = NewType("StatusEventId", str)
 EventId = NewType("EventId", str)
 QuoteId = NewType("QuoteId", str)
+FillId = NewType("FillId", str)
 
 
 class ConnectionState(StrEnum):

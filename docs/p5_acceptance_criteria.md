@@ -102,6 +102,15 @@ runs.
   the policy boundary.
 - [x] P5-03-03 records model identities and candidate costs in an immutable
   decision without creating a Fill.
+- [x] P5-03-04 converts only complete eligible decisions into immutable
+  PaperFill Candidates without reapplying slippage or commission.
+- [x] P5-03-04 validates full-fill quantity, UTC time causality and the
+  three-second quote freshness boundary.
+- [x] P5-03-04 provides deterministic complete-context Fill IDs and detects
+  duplicate/conflicting Fill identities plus duplicate fills per order.
+- [x] P5-03-04 permits different orders to reference the same Quote ID.
+- [ ] Durable PaperFill submission and atomic order/account/ledger integration
+  are implemented.
 - [ ] Full Paper execution integration applies these rules atomically with
   risk, reservations, Fill and ledger accounting.
 - [ ] Cancel is idempotent and releases remaining reservation (reservation

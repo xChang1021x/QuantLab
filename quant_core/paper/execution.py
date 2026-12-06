@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from quant_core.backtesting.costs import CostModelIdentity
+from quant_core.data.contracts import Instrument
 from quant_core.paper.market_events import PaperQuote
 from quant_core.paper.orders import PaperOrderIntent, PaperOrderSide
 from quant_core.paper.quality import MarketDataConnectionState, MarketEventAssessment
@@ -176,6 +177,9 @@ class ExecutionDecision:
     status: ExecutionDecisionStatus
     quote_id: QuoteId | None = None
     diagnostic: Diagnostic | None = None
+    instrument: Instrument | None = None
+    side: PaperOrderSide | None = None
+    quantity: Decimal | None = None
     reference_price: Decimal | None = None
     execution_price: Decimal | None = None
     commission: Decimal | None = None
@@ -185,14 +189,17 @@ class ExecutionDecision:
     quote_event_time: datetime | None = None
     quote_available_at: datetime | None = None
     processing_time: datetime | None = None
+    execution_policy_version: str | None = None
     unlimited_simulated_liquidity: bool = True
 
     def __post_init__(self) -> None:
         """Validate the distinction between rejected and eligible decisions."""
 
         if self.status is ExecutionDecisionStatus.ELIGIBLE:
-            required = (
-                self.quote_id,
+            metadata = (
+                self.instrument,
+                self.side,
+                self.quantity,
                 self.reference_price,
                 self.execution_price,
                 self.commission,
@@ -202,9 +209,15 @@ class ExecutionDecision:
                 self.quote_event_time,
                 self.quote_available_at,
                 self.processing_time,
+                self.execution_policy_version,
             )
-            if any(value is None for value in required):
+            if all(value is None for value in metadata):
+                return
+            if any(value is None for value in metadata):
                 raise ValueError("eligible decision is missing execution metadata")
+            assert self.instrument is not None
+            assert self.side is not None
+            assert self.quantity is not None
             assert self.reference_price is not None
             assert self.execution_price is not None
             assert self.commission is not None
@@ -213,6 +226,7 @@ class ExecutionDecision:
             assert self.processing_time is not None
             validate_decimal(self.reference_price, "reference_price")
             validate_decimal(self.execution_price, "execution_price")
+            validate_decimal(self.quantity, "quantity")
             validate_decimal(self.commission, "commission", allow_zero=True)
             validate_utc_datetime(self.quote_event_time, "quote_event_time")
             validate_utc_datetime(self.quote_available_at, "quote_available_at")
@@ -226,6 +240,13 @@ class ExecutionDecision:
             if self.commission_model.currency != currency:
                 raise ValueError("commission currency must match model identity")
             object.__setattr__(self, "commission_currency", currency)
+            if self.execution_policy_version is None or not self.execution_policy_version.strip():
+                raise ValueError("execution_policy_version must not be empty")
+            object.__setattr__(
+                self,
+                "execution_policy_version",
+                self.execution_policy_version.strip(),
+            )
         elif self.status is not ExecutionDecisionStatus.REJECTED:
             raise ValueError("unsupported execution decision status")
 
@@ -240,15 +261,19 @@ class QuoteExecutionPolicy:
         slippage_model: SlippageModel | None = None,
         max_age: timedelta = timedelta(seconds=3),
         connection_state: MarketDataConnectionState = MarketDataConnectionState.ACTIVE,
+        execution_policy_version: str = "1.0.0",
     ) -> None:
         """Create a deterministic policy with approved version-one defaults."""
 
         if max_age != timedelta(seconds=3):
             raise ValueError("P5-03-03 quote freshness is fixed at three seconds")
+        if not execution_policy_version.strip():
+            raise ValueError("execution_policy_version must not be empty")
         self.commission_model = commission_model or ZeroCommissionModel()
         self.slippage_model = slippage_model or BasisPointSlippageModel()
         self.max_age = max_age
         self.connection_state = connection_state
+        self.execution_policy_version = execution_policy_version.strip()
 
     def evaluate(
         self,
@@ -333,6 +358,9 @@ class QuoteExecutionPolicy:
         return ExecutionDecision(
             status=ExecutionDecisionStatus.ELIGIBLE,
             quote_id=quote.quote_id,
+            instrument=intent.instrument,
+            side=intent.side,
+            quantity=intent.quantity,
             reference_price=reference_price,
             execution_price=execution_price,
             commission=commission,
@@ -342,6 +370,7 @@ class QuoteExecutionPolicy:
             quote_event_time=quote.event.event_time,
             quote_available_at=quote.event.available_at,
             processing_time=processing_time,
+            execution_policy_version=self.execution_policy_version,
         )
 
     def select_quote(

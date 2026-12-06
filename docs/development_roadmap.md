@@ -114,6 +114,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-03-01 | Paper order domain contracts | Complete |
 | P5-03-02 | Order Manager and account-writer submission boundary | Complete |
 | P5-03-03 | Quote validation and paper execution policy | Complete |
+| P5-03-04 | Paper Fill contracts and idempotency | Complete |
 | P5-03 | Quote-driven Paper Trading Engine | Next |
 | P5-04 | Shared paper account and risk controls | Planned |
 | P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
@@ -155,3 +156,6 @@ is still required before API implementation, while TD-P5-016/017 remain
 deferred.
 P5-03-03 completed the pure-Python quote qualification and candidate pricing
 policy; it does not submit orders, create fills or mutate account state.
+P5-03-04 completed the immutable PaperFill Candidate/PaperFill contract and
+process-local identity registry; it does not mark orders filled or update an
+account. P5-03 remains the next umbrella execution package after review.
