@@ -90,16 +90,20 @@ runs.
   Reject, Pending Cancellation, Commission and Slippage.
 - [x] Limit, Partial Fill, Stop, Stop Limit, complex Time in Force and depth
   simulation are deferred; `PARTIALLY_FILLED` is not reachable in v1.
-- [ ] BUY uses valid Ask and SELL uses valid Bid.
-- [ ] Unlimited Simulated Liquidity is implemented and tested without consuming
-  displayed Bid/Ask size or preventing repeated Quote ID references.
-- [ ] Quote age at or below 3 seconds is accepted; older, future, missing,
-  crossed or unsynchronized quotes are rejected.
-- [ ] BUY/SELL use exactly 10 bps adverse Decimal slippage and the default
-  commission is 0 USD, each applied once.
-- [ ] Last Trade is never substituted for missing Bid/Ask.
-- [ ] Quote freshness, availability and causal ordering are enforced.
-- [ ] Commission and slippage are applied exactly once and audited.
+- [x] P5-03-03 policy-level BUY uses valid Ask and SELL uses valid Bid.
+- [x] P5-03-03 policy-level Unlimited Simulated Liquidity ignores displayed
+  Bid/Ask size without consuming it or preventing repeated Quote ID references.
+- [x] P5-03-03 accepts quote age at or below 3 seconds and rejects older,
+  future, missing, crossed or non-ACTIVE-source quotes.
+- [x] P5-03-03 applies exactly 10 bps adverse Decimal slippage and the default
+  commission is 0 USD once per candidate decision.
+- [x] P5-03-03 never substitutes Last Trade for missing Bid/Ask.
+- [x] P5-03-03 enforces quote freshness, availability and causal ordering at
+  the policy boundary.
+- [x] P5-03-03 records model identities and candidate costs in an immutable
+  decision without creating a Fill.
+- [ ] Full Paper execution integration applies these rules atomically with
+  risk, reservations, Fill and ledger accounting.
 - [ ] Cancel is idempotent and releases remaining reservation (reservation
   release is deferred because P5-03-02 has no reservations).
 - [ ] Fill identity is unique, idempotent and conflict-detecting.

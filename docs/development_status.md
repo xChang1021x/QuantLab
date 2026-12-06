@@ -671,3 +671,29 @@ to add durable business persistence, and TD-P5-013 still blocks API work.
 - Cross-process backtest reproducibility passed with no failures.
 - `git diff --check` passed with only expected Windows LF/CRLF normalization
   warnings from Git.
+
+## P5-03-03 completed
+
+- Added deterministic `QuoteExecutionPolicy`/`QuoteEligibilityPolicy` with
+  instrument, Bid/Ask, data-quality, point-in-time, freshness and ACTIVE-state
+  validation.
+- Added newest-valid-quote selection using event time, availability time and
+  Quote ID without consuming displayed liquidity.
+- Added immutable candidate decisions with versioned cost identities,
+  `ZeroCommissionModel`, and Decimal 10 bps adverse slippage.
+- Preserved quality-gate diagnostics for invalid duplicate events and rejected
+  invalid commission/slippage model outputs.
+- No Fill, reservation, ledger, database, API, provider or live-trading path
+  was added.
+
+## P5-03-03 validation position
+
+P5-03-03 is complete pending human review. P5-03-04 has not been started.
+The next implementation must be separately authorized and must integrate this
+decision boundary without bypassing P5-03-02 identity/reconciliation rules.
+
+Validation: P5 execution tests `16 passed`; full Pytest `256 passed, 2
+PostgreSQL integration tests skipped as NOT_VERIFIED`; P5/P4 regression set
+`147 passed`; Ruff passed; Mypy passed with no issues in 72 source files; and
+the cross-process reproducibility script passed with no failures. The existing
+FastAPI/httpx deprecation warning remains non-fatal.

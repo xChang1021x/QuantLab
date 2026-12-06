@@ -235,3 +235,20 @@ single account lock checks command and order identity before invoking that
 callback, so an identical or conflicting command cannot execute risk checks a
 second time. This ordering applies to concurrent submissions sharing the same
 Writer and does not add any execution, reservation or persistence behavior.
+
+## P5-03-03 quote policy
+
+`QuoteExecutionPolicy` adds the next pure decision boundary. It validates
+instrument identity, positive non-crossed Bid/Ask, `VALID` data quality,
+point-in-time availability, the inclusive three-second freshness limit and
+verified `ACTIVE` provider state. It can consume the existing quality-gate
+assessment so duplicate invalid or recovery-blocked events retain their first
+blocking result. It selects the newest valid quote by event time, availability
+time and Quote ID, without consuming displayed size.
+
+BUY uses Ask and SELL uses Bid. The default `BasisPointSlippageModel` applies
+exactly 10 bps adverse Decimal arithmetic, while `ZeroCommissionModel` applies
+zero USD commission. Both identities and all candidate cost values are stored
+in the immutable `ExecutionDecision`. Invalid model output is rejected. This
+decision is not a Fill and does not change cash, positions, reservations,
+orders or the ledger.

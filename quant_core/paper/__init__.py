@@ -21,7 +21,17 @@ from quant_core.paper.errors import (
     StaleDataError,
     ValidationError,
 )
-from quant_core.paper.execution import ExecutionDecision, ExecutionDecisionStatus
+from quant_core.paper.execution import (
+    BasisPointSlippageModel,
+    CommissionModel,
+    ExecutionDecision,
+    ExecutionDecisionStatus,
+    ExecutionDiagnosticCode,
+    QuoteEligibilityPolicy,
+    QuoteExecutionPolicy,
+    SlippageModel,
+    ZeroCommissionModel,
+)
 from quant_core.paper.fake_provider import FakeMarketDataProvider
 from quant_core.paper.logging import (
     AuditLogRecord,
@@ -112,6 +122,13 @@ __all__ = [
     "EventId",
     "ExecutionDecision",
     "ExecutionDecisionStatus",
+    "ExecutionDiagnosticCode",
+    "CommissionModel",
+    "SlippageModel",
+    "BasisPointSlippageModel",
+    "QuoteExecutionPolicy",
+    "QuoteEligibilityPolicy",
+    "ZeroCommissionModel",
     "ExplicitExchangeCalendar",
     "FakeMarketDataProvider",
     "GapRecoveryWatermark",

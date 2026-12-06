@@ -113,6 +113,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-02 | Real-time market-data infrastructure | Complete |
 | P5-03-01 | Paper order domain contracts | Complete |
 | P5-03-02 | Order Manager and account-writer submission boundary | Complete |
+| P5-03-03 | Quote validation and paper execution policy | Complete |
 | P5-03 | Quote-driven Paper Trading Engine | Next |
 | P5-04 | Shared paper account and risk controls | Planned |
 | P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
@@ -152,3 +153,5 @@ implement quote-driven execution, fills, reservations, accounting or
 persistence. P5-03 is next after human review; TD-P5-013 API contract review
 is still required before API implementation, while TD-P5-016/017 remain
 deferred.
+P5-03-03 completed the pure-Python quote qualification and candidate pricing
+policy; it does not submit orders, create fills or mutate account state.
