@@ -58,7 +58,13 @@ runs.
 
 ## Orders and execution
 
-- [ ] Paper-specific order lifecycle is approved and implemented.
+- [x] P5-03-01 implements immutable Paper Order Intent and Paper Order
+  contracts with normalized identities, Decimal quantity and UTC validation.
+- [x] P5-03-01 defines lifecycle status, append-only status-event and cancel
+  command contracts; it does not implement an Order Manager or Account Writer.
+- [x] `RECONCILIATION_REQUIRED` is distinct from success and rejection, and
+  `PARTIALLY_FILLED` is not a reachable first-version status.
+- [ ] Paper-specific order lifecycle manager is approved and implemented.
 - [x] First-version order scope is frozen to BUY/SELL Market, Full Fill or
   Reject, Pending Cancellation, Commission and Slippage.
 - [x] Limit, Partial Fill, Stop, Stop Limit, complex Time in Force and depth

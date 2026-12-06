@@ -116,6 +116,7 @@ future execution qualification. It does not create an Order or Fill.
 
 ## Next entry point
 
-After human review of P5-02, P5-03 may add the approved quote-driven market
-order lifecycle. P5-03 must preserve the dependency boundary and keep
-TD-P5-013 API work blocked.
+P5-03-01 adds only immutable paper-order, status-event and cancellation-command
+contracts. After human review of those contracts, P5-03-02 may add the Order
+Manager and Account Writer submission boundary. Execution, reservations,
+ledger mutation and API work remain separate; TD-P5-013 stays blocked.

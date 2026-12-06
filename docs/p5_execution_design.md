@@ -32,6 +32,31 @@ Limit orders, partial fills, stops, stop limits, complex time-in-force values
 and depth simulation are `DEFERRED`. The first execution path is full-fill or
 reject only.
 
+## P5-03-01 order contracts
+
+`quant_core.paper.orders` defines immutable `PaperOrderIntent` and
+`PaperOrder` records, `PaperOrderStatus`, `PaperOrderStatusEvent` and
+`CancelPaperOrderCommand`. The contracts validate normalized identities,
+positive finite `Decimal` quantities, Market-only order type, UTC timestamps,
+accepted sequence metadata and causal timestamps. `accepted_sequence` is
+optional only before acceptance and must be a positive account-writer value for
+accepted, pending or terminal accepted-order states.
+
+The first-version status set is `CREATED → RISK_CHECK → ACCEPTED → PENDING`,
+with `FILLED`, `CANCELLED`, `REJECTED` or `EXPIRED` terminal outcomes.
+`REJECTED` may be recorded before acceptance during risk checking or after a
+pending order has been accepted; only the latter carries acceptance metadata.
+`RECONCILIATION_REQUIRED` is an exceptional, non-success terminal state for
+an unknown commit result; it is never treated as `REJECTED` or `FILLED`.
+`PARTIALLY_FILLED` is intentionally absent and therefore unreachable.
+
+Order, client-order, command and status-event identities remain distinct.
+`order_identity_conflicts()` and the status-event duplicate/conflict helpers
+only compare immutable records; they do not provide storage, locking or
+account-level idempotency. The future Order Manager and Account Writer own
+those operations. `CancelPaperOrderCommand` is a request envelope only and
+cannot mutate an order, release a reservation or create a fill.
+
 ## Frozen lifecycle
 
 ```text

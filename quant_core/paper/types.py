@@ -12,6 +12,8 @@ AccountId = NewType("AccountId", str)
 StrategyRunId = NewType("StrategyRunId", str)
 OrderId = NewType("OrderId", str)
 ClientOrderId = NewType("ClientOrderId", str)
+CommandId = NewType("CommandId", str)
+StatusEventId = NewType("StatusEventId", str)
 EventId = NewType("EventId", str)
 QuoteId = NewType("QuoteId", str)
 

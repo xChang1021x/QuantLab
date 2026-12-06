@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-02 — Market Data Events and Fake Provider Completed; P5-03
-  awaits human review before implementation.
+- Current task: P5-03-01 — Paper Order Contracts Completed; P5-03-02 is the next
+  work package after human review.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -515,11 +515,41 @@ The full normative specification and Codex work instructions are in
 - `git diff --check` passed before final documentation changes.
 - Final acceptance report: `docs/p4_final_acceptance_report.md`.
 
+## P5-03-01 completed
+
+- Extended `quant_core.paper.orders` with immutable `PaperOrderIntent`,
+  `PaperOrder`, `PaperOrderStatus`, `PaperOrderStatusEvent` and
+  `CancelPaperOrderCommand` contracts.
+- Added Market-only BUY/SELL validation, positive finite Decimal quantities,
+  UTC timestamp and acceptance-sequence invariants, immutable status history,
+  explicit reconciliation-required semantics and status transition validation.
+- Added order/client/command/status-event identity comparison helpers. They
+  detect duplicate content and identity conflicts without implementing storage,
+  locking or account-level idempotency.
+- `PARTIALLY_FILLED` is not present; no Order Manager, queue, execution, Fill,
+  reservation, ledger, database, API or live-trading path was added.
+- Added `tests/unit/test_paper_order_contracts.py` with 45 passing contract
+  cases, including parameterized Decimal and identity validation.
+
+## P5-03-01 validation record
+
+- P5-03-01 focused tests: 45 passed, 1 warning.
+- P5 skeleton tests: 27 passed, 1 warning.
+- P5-02 market-data tests: 25 passed, 1 warning.
+- Full project Pytest: 223 passed, 2 skipped, 1 warning. The skipped tests are
+  the existing PostgreSQL integration tests because PostgreSQL was unavailable
+  locally.
+- Focused P5/P4 regression set, including Golden, Runner, cross-process and
+  canonical serialization tests: 114 passed, 1 warning.
+- Ruff: passed. Mypy: passed with no issues in 70 source files.
+- `git diff --check`: passed with only expected LF/CRLF normalization warnings.
+- Cross-process reproducibility script: passed with no failures.
+
 ## Next task
 
-`P5-03 — Quote-driven Paper Trading Engine`, after human review of the P5-02
-market-data infrastructure. Do not implement the REST or WebSocket API until
-TD-P5-013 is separately approved.
+`P5-03-02 — Order Manager and account-writer submission boundary`, after
+human review of the P5-03-01 contracts. Do not implement the REST or WebSocket
+API until TD-P5-013 is separately approved.
 
 ## Recovery instructions
 
@@ -555,7 +585,7 @@ is in `docs/backtest_valuation.md`.
 
 ## P5 recovery position
 
-Resume at `P5-03 — Quote-driven Paper Trading Engine` on
+Resume at `P5-03-02 — Order Manager and account-writer submission boundary` on
 `codex/p5-01-paper-trading-architecture`. Read
 `docs/p5_market_data_design.md` and `docs/p5_technical_decisions.md`; preserve
 the frozen P5 rules and keep API work blocked by TD-P5-013.
