@@ -40,7 +40,11 @@ reject only.
 positive finite `Decimal` quantities, Market-only order type, UTC timestamps,
 accepted sequence metadata and causal timestamps. `accepted_sequence` is
 optional only before acceptance and must be a positive account-writer value for
-accepted, pending or terminal accepted-order states.
+accepted, pending or terminal accepted-order states. A
+`RECONCILIATION_REQUIRED` order may omit both acceptance fields when the
+uncertainty occurred before acceptance; when uncertainty occurs after
+acceptance, both real `accepted_at` and positive `accepted_sequence` are
+required and retained.
 
 The first-version status set is `CREATED → RISK_CHECK → ACCEPTED → PENDING`,
 with `FILLED`, `CANCELLED`, `REJECTED` or `EXPIRED` terminal outcomes.

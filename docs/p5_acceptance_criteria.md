@@ -64,6 +64,11 @@ runs.
   command contracts; it does not implement an Order Manager or Account Writer.
 - [x] `RECONCILIATION_REQUIRED` is distinct from success and rejection, and
   `PARTIALLY_FILLED` is not a reachable first-version status.
+- [x] Pre-acceptance reconciliation can omit acceptance metadata; post-
+  acceptance reconciliation preserves both `accepted_at` and
+  `accepted_sequence`.
+- [x] `RECONCILIATION_REQUIRED` cannot automatically transition back to
+  `PENDING` or `FILLED`.
 - [ ] Paper-specific order lifecycle manager is approved and implemented.
 - [x] First-version order scope is frozen to BUY/SELL Market, Full Fill or
   Reject, Pending Cancellation, Commission and Slippage.

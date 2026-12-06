@@ -315,7 +315,6 @@ _REQUIRED_ACCEPTANCE_STATUSES = frozenset(
         PaperOrderStatus.FILLED,
         PaperOrderStatus.CANCELLED,
         PaperOrderStatus.EXPIRED,
-        PaperOrderStatus.RECONCILIATION_REQUIRED,
     }
 )
 _PRE_ACCEPTANCE_STATUSES = frozenset(

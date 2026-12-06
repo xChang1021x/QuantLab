@@ -528,22 +528,35 @@ The full normative specification and Codex work instructions are in
   locking or account-level idempotency.
 - `PARTIALLY_FILLED` is not present; no Order Manager, queue, execution, Fill,
   reservation, ledger, database, API or live-trading path was added.
-- Added `tests/unit/test_paper_order_contracts.py` with 45 passing contract
+- Added `tests/unit/test_paper_order_contracts.py` with 47 passing contract
   cases, including parameterized Decimal and identity validation.
 
 ## P5-03-01 validation record
 
-- P5-03-01 focused tests: 45 passed, 1 warning.
+- P5-03-01 focused tests: 47 passed, 1 warning.
 - P5 skeleton tests: 27 passed, 1 warning.
 - P5-02 market-data tests: 25 passed, 1 warning.
-- Full project Pytest: 223 passed, 2 skipped, 1 warning. The skipped tests are
+- Full project Pytest: 225 passed, 2 skipped, 1 warning. The skipped tests are
   the existing PostgreSQL integration tests because PostgreSQL was unavailable
   locally.
 - Focused P5/P4 regression set, including Golden, Runner, cross-process and
-  canonical serialization tests: 114 passed, 1 warning.
+  canonical serialization tests: 116 passed, 1 warning.
 - Ruff: passed. Mypy: passed with no issues in 70 source files.
 - `git diff --check`: passed with only expected LF/CRLF normalization warnings.
 - Cross-process reproducibility script: passed with no failures.
+
+## P5-03-01 final review fix
+
+- Corrected `RECONCILIATION_REQUIRED` metadata semantics. An uncertainty before
+  acceptance may have no `accepted_at` or `accepted_sequence`; an uncertainty
+  after acceptance must retain both real values.
+- Preserved the non-success/non-rejection meaning and prohibited automatic
+  transitions from reconciliation back to `PENDING` or `FILLED`.
+- Added tests for both reconciliation boundaries, paired metadata validation,
+  and status-event transition constraints.
+- Final review validation: full Pytest 225 passed, 2 PostgreSQL tests skipped
+  as `NOT_VERIFIED`; focused P5/P4 regression 116 passed; Ruff, Mypy and
+  `git diff --check` passed.
 
 ## Next task
 

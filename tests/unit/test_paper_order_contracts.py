@@ -244,13 +244,64 @@ def test_status_lifecycle_and_terminal_semantics_are_explicit() -> None:
 
 
 def test_reconciliation_required_is_not_success_or_rejection() -> None:
-    order = _accepted_order(status=PaperOrderStatus.RECONCILIATION_REQUIRED)
-    assert order.status is PaperOrderStatus.RECONCILIATION_REQUIRED
-    assert order.status is not PaperOrderStatus.FILLED
-    assert order.status is not PaperOrderStatus.REJECTED
+    before_acceptance = replace(
+        PaperOrder.from_intent(_intent()),
+        status=PaperOrderStatus.RECONCILIATION_REQUIRED,
+    )
+    after_acceptance = _accepted_order(status=PaperOrderStatus.RECONCILIATION_REQUIRED)
+
+    assert before_acceptance.accepted_at is None
+    assert before_acceptance.accepted_sequence is None
+    assert after_acceptance.accepted_at == NOW + timedelta(seconds=1)
+    assert after_acceptance.accepted_sequence == 1
+    for order in (before_acceptance, after_acceptance):
+        assert order.status is PaperOrderStatus.RECONCILIATION_REQUIRED
+        assert order.status is not PaperOrderStatus.FILLED
+        assert order.status is not PaperOrderStatus.REJECTED
     assert (
         PaperOrderDiagnosticCode.RECONCILIATION_REQUIRED.value
         == "reconciliation_required"
+    )
+
+
+def test_reconciliation_metadata_is_optional_before_acceptance_but_never_partial() -> None:
+    created = PaperOrder.from_intent(_intent())
+    with pytest.raises(ContractViolation, match="supplied together"):
+        replace(
+            created,
+            status=PaperOrderStatus.RECONCILIATION_REQUIRED,
+            accepted_at=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(ContractViolation, match="supplied together"):
+        replace(
+            created,
+            status=PaperOrderStatus.RECONCILIATION_REQUIRED,
+            accepted_sequence=1,
+        )
+
+
+def test_reconciliation_status_events_cover_both_boundaries_and_do_not_auto_resume() -> None:
+    before_acceptance = _status_event(
+        event_id="reconcile-before",
+        previous=PaperOrderStatus.RISK_CHECK,
+        new=PaperOrderStatus.RECONCILIATION_REQUIRED,
+        reason_code="unknown_acceptance_result",
+    )
+    after_acceptance = _status_event(
+        event_id="reconcile-after",
+        previous=PaperOrderStatus.PENDING,
+        new=PaperOrderStatus.RECONCILIATION_REQUIRED,
+        reason_code="unknown_commit_result",
+    )
+    assert before_acceptance.new_status is PaperOrderStatus.RECONCILIATION_REQUIRED
+    assert after_acceptance.new_status is PaperOrderStatus.RECONCILIATION_REQUIRED
+    assert not is_valid_order_status_transition(
+        PaperOrderStatus.RECONCILIATION_REQUIRED,
+        PaperOrderStatus.PENDING,
+    )
+    assert not is_valid_order_status_transition(
+        PaperOrderStatus.RECONCILIATION_REQUIRED,
+        PaperOrderStatus.FILLED,
     )
 
 
