@@ -280,6 +280,64 @@ async def test_command_idempotency_does_not_duplicate_order_history_or_sequence(
 
 
 @async_test
+async def test_cancelled_order_replay_and_duplicate_submission_stay_terminal() -> None:
+    writer = InMemoryAccountWriter(ACCOUNT)
+    manager, risk = _manager(writer, _approved())
+    intent = _intent()
+    accepted = await manager.submit_order(intent, processing_time=NOW)
+    cancel = CancelPaperOrderCommand(
+        command_id=CommandId("cancel-1"),
+        account_id=ACCOUNT,
+        order_id=OrderId("order-1"),
+        client_order_id=ClientOrderId("client-1"),
+        requested_at=NOW + timedelta(seconds=1),
+    )
+    cancelled = await manager.cancel_order(cancel)
+    history_before_replays = writer.status_history(OrderId("order-1"))
+    sequence = writer.get_order(OrderId("order-1")).accepted_sequence
+
+    original_replay = await manager.submit_order(intent, processing_time=NOW + timedelta(seconds=2))
+    duplicate = await manager.submit_order(
+        _intent(command_id="command-2"),
+        processing_time=NOW + timedelta(seconds=3),
+    )
+    duplicate_replay = await manager.submit_order(
+        _intent(command_id="command-2"),
+        processing_time=NOW + timedelta(seconds=4),
+    )
+
+    assert accepted.status is AccountCommandStatus.ACCEPTED
+    assert cancelled.status is AccountCommandStatus.ACCEPTED
+    assert original_replay == accepted
+    assert duplicate.status is AccountCommandStatus.REJECTED
+    assert duplicate_replay == duplicate
+    assert duplicate.order is not None
+    assert duplicate.order.status is PaperOrderStatus.CANCELLED
+    assert duplicate.order.accepted_at == accepted.order.accepted_at
+    assert duplicate.order.accepted_sequence == sequence
+    assert duplicate.diagnostic is not None
+    assert duplicate.diagnostic.code == "order_terminal"
+    assert writer.status_history(OrderId("order-1")) == history_before_replays
+    assert writer.get_order(OrderId("order-1")).accepted_sequence == sequence
+    assert risk is not None and len(risk.contexts) == 1
+
+
+@async_test
+async def test_command_conflict_is_detected_before_second_risk_check() -> None:
+    writer = InMemoryAccountWriter(ACCOUNT)
+    manager, risk = _manager(writer, _approved())
+    await manager.submit_order(_intent(), processing_time=NOW)
+
+    with pytest.raises(IdentityConflictError):
+        await manager.submit_order(
+            _intent(quantity=Decimal("3")),
+            processing_time=NOW + timedelta(seconds=1),
+        )
+
+    assert risk is not None and len(risk.contexts) == 1
+
+
+@async_test
 async def test_order_and_client_idempotency_ignore_new_command_id_for_same_content() -> None:
     writer = InMemoryAccountWriter(ACCOUNT)
     manager, _ = _manager(writer, _approved())
@@ -360,7 +418,7 @@ async def test_concurrent_unique_submissions_have_strict_fifo_sequences() -> Non
 @async_test
 async def test_concurrent_same_command_and_client_are_idempotent() -> None:
     writer = InMemoryAccountWriter(ACCOUNT)
-    manager, _ = _manager(writer, _approved())
+    manager, risk = _manager(writer, _approved())
     intent = _intent()
     results = await asyncio.gather(
         *(manager.submit_order(intent, processing_time=NOW) for _ in range(10))
@@ -369,6 +427,7 @@ async def test_concurrent_same_command_and_client_are_idempotent() -> None:
     assert all(result == results[0] for result in results)
     assert len(writer.orders()) == 1
     assert len(writer.status_history(OrderId("order-1"))) == 4
+    assert risk is not None and len(risk.contexts) == 1
 
 
 @async_test

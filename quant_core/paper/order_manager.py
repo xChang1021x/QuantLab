@@ -47,10 +47,9 @@ class PaperOrderManager:
         """Evaluate risk and submit one intent through the account writer."""
 
         validate_utc_datetime(processing_time, "processing_time")
-        decision = self._evaluate_risk(intent, processing_time)
         return await self._account_writer.submit_order(
             intent,
-            risk_decision=decision,
+            risk_evaluator=lambda: self._evaluate_risk(intent, processing_time),
             accepted_at=processing_time,
             commit_outcome=commit_outcome,
             reconciliation_phase=reconciliation_phase,

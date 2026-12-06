@@ -217,3 +217,21 @@ This boundary deliberately has no PostgreSQL durability, transaction commit,
 cash or position reservation, Fill, commission, slippage, quote freshness or
 broker behavior. It therefore does not constitute paper execution and cannot
 enable live trading.
+
+### Final review hardening
+
+The writer distinguishes three replay cases. A previously processed command
+ID returns its immutable first result. A new command ID that repeats the same
+order identity is evaluated against the current order state. Active states may
+report the existing accepted order, reconciliation remains
+`RECONCILIATION_REQUIRED`, and terminal states (`FILLED`, `CANCELLED`,
+`EXPIRED` or `REJECTED`) return a non-success terminal diagnostic. Terminal
+orders are never reactivated, and these lookups do not append history or
+allocate a new accepted sequence. The original order ID, acceptance timestamp
+and acceptance sequence remain intact.
+
+The Manager supplies a risk-evaluation callback to the Writer. The Writer's
+single account lock checks command and order identity before invoking that
+callback, so an identical or conflicting command cannot execute risk checks a
+second time. This ordering applies to concurrent submissions sharing the same
+Writer and does not add any execution, reservation or persistence behavior.

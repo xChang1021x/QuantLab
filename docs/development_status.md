@@ -645,3 +645,29 @@ P5-03-02 boundary. This next package must add quote validation, Bid/Ask market
 execution and cost models only after preserving the current order identity,
 status and reconciliation contracts. P5-05 remains the first package allowed
 to add durable business persistence, and TD-P5-013 still blocks API work.
+
+## P5-03-02 final review fixes
+
+- Hardened duplicate-result mapping so `CANCELLED`, `FILLED`, `EXPIRED` and
+  `REJECTED` orders return explicit terminal non-success outcomes rather than
+  being reported as active accepted orders.
+- Preserved original command replay semantics while making new command IDs
+  that repeat a terminal order identity fail closed without changing status
+  history or allocating another accepted sequence.
+- Moved injected risk evaluation behind the Account Writer's command and order
+  identity checks inside the single-account lock. Identical concurrent
+  commands now execute risk evaluation once; conflicting command content is
+  detected before a second risk evaluation.
+- Added focused tests for cancelled-order replay, terminal duplicate
+  submission, risk-check idempotency, conflict ordering and concurrent replay.
+
+## P5-03-02 final review validation
+
+- Full Pytest: 240 passed, 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable locally; the existing FastAPI/httpx warning
+  remained non-fatal.
+- P5/P4 regression set: 131 passed, 1 warning.
+- Ruff passed. Mypy passed with no issues in 72 source files.
+- Cross-process backtest reproducibility passed with no failures.
+- `git diff --check` passed with only expected Windows LF/CRLF normalization
+  warnings from Git.

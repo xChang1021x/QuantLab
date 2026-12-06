@@ -80,6 +80,11 @@ runs.
   preserve the real acceptance metadata.
 - [x] Pending cancellation is idempotent and cannot create a Fill, reservation
   or ledger mutation in this stage.
+- [x] Terminal-order duplicate submissions return explicit non-success
+  outcomes, preserve acceptance metadata, and do not reactivate or append
+  status history.
+- [x] Account-writer command/order identity checks occur before injected risk
+  evaluation; identical concurrent command submissions evaluate risk once.
 - [ ] Durable Paper-specific order lifecycle manager is implemented.
 - [x] First-version order scope is frozen to BUY/SELL Market, Full Fill or
   Reject, Pending Cancellation, Commission and Slippage.

@@ -11,7 +11,11 @@ from typing import Protocol, runtime_checkable
 
 from quant_core.data.contracts import Instrument
 from quant_core.paper.account import AccountCommandResult
-from quant_core.paper.account_writer import CommitOutcome, ReconciliationPhase
+from quant_core.paper.account_writer import (
+    CommitOutcome,
+    ReconciliationPhase,
+    RiskEvaluator,
+)
 from quant_core.paper.execution import ExecutionDecision
 from quant_core.paper.logging import AuditLogRecord
 from quant_core.paper.market_events import MarketEvent, PaperQuote
@@ -54,6 +58,7 @@ class AccountWriter(Protocol):
         intent: PaperOrderIntent,
         *,
         risk_decision: RiskDecision | None = None,
+        risk_evaluator: RiskEvaluator | None = None,
         accepted_at: datetime | None = None,
         commit_outcome: CommitOutcome = CommitOutcome.DEFINITELY_COMMITTED,
         reconciliation_phase: ReconciliationPhase = ReconciliationPhase.BEFORE_ACCEPTANCE,

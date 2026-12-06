@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -45,6 +46,9 @@ class ReconciliationPhase(StrEnum):
     AFTER_ACCEPTANCE = "after_acceptance"
 
 
+RiskEvaluator = Callable[[], RiskDecision]
+
+
 @dataclass(frozen=True, slots=True)
 class _CommandRecord:
     """Immutable command identity and first result kept by the writer."""
@@ -77,6 +81,7 @@ class InMemoryAccountWriter:
         intent: PaperOrderIntent,
         *,
         risk_decision: RiskDecision | None = None,
+        risk_evaluator: RiskEvaluator | None = None,
         accepted_at: datetime | None = None,
         commit_outcome: CommitOutcome = CommitOutcome.DEFINITELY_COMMITTED,
         reconciliation_phase: ReconciliationPhase = ReconciliationPhase.BEFORE_ACCEPTANCE,
@@ -97,10 +102,15 @@ class InMemoryAccountWriter:
             )
         validate_utc_datetime(accepted_at or intent.created_at, "accepted_at")
         _validate_commit_inputs(commit_outcome, reconciliation_phase)
+        if risk_decision is not None and risk_evaluator is not None:
+            raise ContractViolation(
+                "provide either risk_decision or risk_evaluator, not both"
+            )
         async with self._lock:
             return self._submit_locked(
                 intent,
                 risk_decision=risk_decision,
+                risk_evaluator=risk_evaluator,
                 accepted_at=accepted_at or intent.created_at,
                 commit_outcome=commit_outcome,
                 reconciliation_phase=reconciliation_phase,
@@ -212,6 +222,7 @@ class InMemoryAccountWriter:
         intent: PaperOrderIntent,
         *,
         risk_decision: RiskDecision | None,
+        risk_evaluator: RiskEvaluator | None,
         accepted_at: datetime,
         commit_outcome: CommitOutcome,
         reconciliation_phase: ReconciliationPhase,
@@ -241,13 +252,19 @@ class InMemoryAccountWriter:
             self._commands[intent.command_id] = _CommandRecord(intent, result)
             return result
 
-        decision = risk_decision or RiskDecision(
-            status=RiskDecisionStatus.UNKNOWN,
-            diagnostic=_diagnostic(
-                "risk_unknown",
-                "no explicit risk decision was supplied",
-            ),
-        )
+        decision = risk_decision
+        if decision is None and risk_evaluator is not None:
+            decision = risk_evaluator()
+        if decision is None:
+            decision = RiskDecision(
+                status=RiskDecisionStatus.UNKNOWN,
+                diagnostic=_diagnostic(
+                    "risk_unknown",
+                    "no explicit risk decision was supplied",
+                ),
+            )
+        if not isinstance(decision, RiskDecision):
+            raise ContractViolation("risk evaluator must return RiskDecision")
         order = PaperOrder.from_intent(intent)
         history: list[PaperOrderStatusEvent] = []
         history.append(
@@ -491,19 +508,13 @@ class InMemoryAccountWriter:
     ) -> AccountCommandResult:
         order = self._orders[order_id]
         history = self._histories[order_id]
+        status, diagnostic = _duplicate_status(order.status)
         return AccountCommandResult(
-            status=(
-                AccountCommandStatus.RECONCILIATION_REQUIRED
-                if order.status is PaperOrderStatus.RECONCILIATION_REQUIRED
-                else (
-                    AccountCommandStatus.REJECTED
-                    if order.status is PaperOrderStatus.REJECTED
-                    else AccountCommandStatus.ACCEPTED
-                )
-            ),
+            status=status,
             order_id=order_id,
             command_id=command_id,
             order=order,
+            diagnostic=diagnostic,
             status_event=history[-1] if history else None,
         )
 
@@ -541,3 +552,39 @@ def _validate_commit_inputs(
         raise ContractViolation("reconciliation_phase must be a ReconciliationPhase")
     if outcome is not CommitOutcome.UNKNOWN and phase is ReconciliationPhase.AFTER_ACCEPTANCE:
         raise ContractViolation("reconciliation phase is only meaningful for an unknown commit")
+
+
+def _duplicate_status(
+    order_status: PaperOrderStatus,
+) -> tuple[AccountCommandStatus, Diagnostic | None]:
+    """Map the current order state to a safe duplicate-command outcome."""
+
+    if order_status in {
+        PaperOrderStatus.CREATED,
+        PaperOrderStatus.RISK_CHECK,
+        PaperOrderStatus.ACCEPTED,
+        PaperOrderStatus.PENDING,
+    }:
+        return AccountCommandStatus.ACCEPTED, None
+    if order_status is PaperOrderStatus.RECONCILIATION_REQUIRED:
+        return (
+            AccountCommandStatus.RECONCILIATION_REQUIRED,
+            _diagnostic(
+                "reconciliation_required",
+                "order remains in reconciliation-required state",
+            ),
+        )
+    if order_status in {
+        PaperOrderStatus.REJECTED,
+        PaperOrderStatus.CANCELLED,
+        PaperOrderStatus.EXPIRED,
+        PaperOrderStatus.FILLED,
+    }:
+        return (
+            AccountCommandStatus.REJECTED,
+            _diagnostic(
+                "order_terminal",
+                f"order is already terminal: {order_status.value}",
+            ),
+        )
+    raise InvalidStateError(f"unsupported duplicate order status: {order_status.value}")
