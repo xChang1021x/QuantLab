@@ -717,3 +717,30 @@ FastAPI/httpx deprecation warning remains non-fatal.
 P5-03-04 is complete pending human review. P5-03-05 has not been started.
 The next implementation requires separate authorization and must preserve the
 candidate/fact and registry boundaries documented above.
+
+## P5-03-05-01 completed — execution integration design review
+
+- Audited the actual P5-03-01 through P5-03-04 components, including the
+  Paper Order Manager, in-memory Account Writer, Fake Provider, Quality Gate,
+  Paper Clock, Quote Execution Policy, PaperFill contracts and Fill Registry.
+- Added `docs/p5_execution_integration_design.md` with the dependency graph,
+  execution sequence, responsibility matrix, state machine, candidate/fact
+  boundary, atomic transaction target, idempotency/concurrency rules,
+  failure/recovery behavior, acceptance scenarios and P5-03-05 split.
+- Confirmed the current code has no safe durable path to `FILLED`: the current
+  writer has no cash/position reservation or ledger authority, and the Fill
+  Registry is process-local test infrastructure only.
+- Kept P5-03 focused on quote-driven decisions and execution orchestration;
+  P5-04 owns shared-account reservations, attribution, minimum risk and Kill
+  Switch; P5-05 owns PostgreSQL, Alembic, durable atomic commit and recovery.
+- No Python, P4, database, `.env`, Docker Volume, provider, API or live
+  trading code was changed.
+
+## P5-03-05-01 validation position
+
+The documentation-only design gate is complete pending human review.
+`P5-03-05-02 — Pure-Python execution coordinator boundary` is the next task,
+but it must not start automatically. The next implementation must use an
+explicit account-execution port, must never report a process-local candidate or
+Fill Registry entry as durable settlement, and must preserve the approved
+quote, FIFO, cost, session, reconciliation and no-partial-fill rules.

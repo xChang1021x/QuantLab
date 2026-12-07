@@ -109,6 +109,9 @@ runs.
 - [x] P5-03-04 provides deterministic complete-context Fill IDs and detects
   duplicate/conflicting Fill identities plus duplicate fills per order.
 - [x] P5-03-04 permits different orders to reference the same Quote ID.
+- [x] P5-03-05-01 documents the execution integration graph, coordinator
+  boundary, candidate/fact distinction, atomic transaction target, idempotency
+  and unknown-commit recovery without adding business code.
 - [ ] Durable PaperFill submission and atomic order/account/ledger integration
   are implemented.
 - [ ] Full Paper execution integration applies these rules atomically with

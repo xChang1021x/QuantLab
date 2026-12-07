@@ -273,3 +273,16 @@ Fill ID/content is a duplicate, conflicting Fill ID content is an identity
 conflict, and one order cannot register a second different successful fill.
 Different orders may reuse one Quote ID. This registry is not PostgreSQL
 persistence and does not perform account or ledger accounting.
+
+## P5-03-05-01 integration design gate
+
+The complete integration review, responsibility matrix, execution sequence,
+candidate-versus-fact boundary, atomic account transaction, idempotency,
+failure recovery and P5-03-05 subtask split are documented in
+`docs/p5_execution_integration_design.md`. The review confirms that the
+current P5-03 code has no safe path to `FILLED`: the account writer has no
+reservation or ledger authority, and the fill registry is process-local only.
+An execution coordinator may be added only behind an explicit account
+execution port. Durable `PaperOrder -> FILLED` requires the P5-04/P5-05
+account transaction to commit the Fill, ledger, reservation release and status
+event together. No Python business code was changed by this design gate.

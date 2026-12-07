@@ -24,6 +24,8 @@ live trading.
 | P5-03-02 | P5-03-01 | Order Manager and account-writer submission boundary | Complete; lifecycle idempotency, accepted-sequence assignment, cancellation boundary and diagnostic tests. |
 | P5-03-03 | P5-03-02 | Quote validation and paper execution policy | Complete; point-in-time Bid/Ask qualification, Decimal pricing, model identity and no-Fill decision tests. |
 | P5-03-04 | P5-03-03 | Paper Fill contracts and idempotency | Complete; immutable candidate/fact conversion, deterministic identity and process-local duplicate/conflict tests. |
+| P5-03-05-01 | P5-03-04 | Execution integration design and transaction-boundary review | Complete; actual component audit, responsibility matrix, atomic commit target, failure/recovery rules and implementation split documented without Python changes. |
+| P5-03-05-02 | P5-03-05-01 | Pure-Python execution coordinator boundary | Next after human review; coordinate accepted orders, quality-gated quotes and candidates without account mutation. |
 | P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next; Ask/Bid, freshness, reservation and ledger tests. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
@@ -93,6 +95,17 @@ This package is intentionally not durable: it does not provide PostgreSQL
 transactions, restart recovery, cash/position reservations, fills, quote
 selection, execution costs, or ledger updates. Those responsibilities remain
 in later P5 packages.
+
+## P5-03-05-01 integration design completed
+
+The execution integration review is recorded in
+`docs/p5_execution_integration_design.md`. It confirms that P5-03-05-02 must
+use an explicit account-execution port and may create only decisions and
+candidate/fact values. P5-04 owns shared-account reservations, attribution,
+minimum risk and Kill Switch behavior. P5-05 owns durable models,
+repositories, migrations, row-lock/version protection, append-only ledger
+commit and state-only recovery. No current in-memory Fill Registry result may
+be reported as a durable `FILLED` order.
 
 ## Human approval gates
 
