@@ -596,18 +596,13 @@ class PaperExecutionCoordinator:
         try:
             existing_attempt = self._attempt_store.begin(in_flight)
         except IdentityConflictError:
-            return self._record_attempt(
-                ExecutionResult(
-                    status=ExecutionResultStatus.IDENTITY_CONFLICT,
-                    order_id=order_id,
-                    fill_id=candidate.fill_id,
-                    candidate=candidate,
-                    paper_fill=paper_fill,
-                    diagnostic=_diagnostic(
-                        "execution_attempt_identity_conflict",
-                        "an existing execution attempt has a different Fill ID",
-                    ),
-                )
+            original_attempt = self._attempt_store.get(order_id)
+            return _attempt_identity_conflict(
+                order_id,
+                decision,
+                candidate,
+                paper_fill,
+                original_attempt,
             )
         if existing_attempt is not None:
             return _repeat_result(existing_attempt)
@@ -722,13 +717,30 @@ class PaperExecutionCoordinator:
                         "an earlier pending order has not had an execution attempt",
                     ),
                 )
-            if previous.status is ExecutionResultStatus.RECONCILIATION_REQUIRED:
+            if previous.status in {
+                ExecutionResultStatus.RECONCILIATION_REQUIRED,
+                ExecutionResultStatus.IDENTITY_CONFLICT,
+            }:
+                diagnostic_code = (
+                    "fifo_blocked_identity_conflict"
+                    if previous.status is ExecutionResultStatus.IDENTITY_CONFLICT
+                    else "fifo_blocked_reconciliation"
+                )
+                reason = (
+                    "an earlier order has an unresolved Fill or account identity conflict"
+                    if previous.status is ExecutionResultStatus.IDENTITY_CONFLICT
+                    else "an earlier order has an unresolved account execution result"
+                )
+                details: tuple[tuple[str, str], ...] = ()
+                if previous.diagnostic is not None:
+                    details = (("prior_diagnostic", previous.diagnostic.code),)
                 return ExecutionResult(
                     status=ExecutionResultStatus.FIFO_BLOCKED,
                     order_id=target.order_id,
                     diagnostic=_diagnostic(
-                        "fifo_blocked_reconciliation",
-                        "an earlier order has an unresolved account execution result",
+                        diagnostic_code,
+                        reason,
+                        details=details,
                     ),
                 )
         return None
@@ -807,6 +819,12 @@ def _result_from_account_port(
         status = ExecutionResultStatus.RECONCILIATION_REQUIRED
     else:
         status = ExecutionResultStatus.IDENTITY_CONFLICT
+    diagnostic = account_result.diagnostic
+    if status is ExecutionResultStatus.IDENTITY_CONFLICT and diagnostic is None:
+        diagnostic = _diagnostic(
+            "account_execution_identity_conflict",
+            "account port reported an unresolved identity conflict",
+        )
     return ExecutionResult(
         status=status,
         order_id=order_id,
@@ -815,7 +833,50 @@ def _result_from_account_port(
         candidate=candidate,
         paper_fill=paper_fill,
         account_result=account_result,
-        diagnostic=account_result.diagnostic,
+        diagnostic=diagnostic,
+    )
+
+
+def _attempt_identity_conflict(
+    order_id: OrderId,
+    decision: ExecutionDecision,
+    candidate: PaperFillCandidate,
+    paper_fill: PaperFill,
+    original_attempt: ExecutionResult | None,
+) -> ExecutionResult:
+    """Report a Fill collision without changing the original attempt.
+
+    ``begin`` is the atomic ownership check.  A collision is deliberately not
+    sent through ``record`` because the original order-to-Fill identity must
+    remain authoritative until an explicit reconciliation boundary exists.
+    """
+
+    original_fill_id = (
+        candidate.fill_id if original_attempt is None else original_attempt.fill_id
+    )
+    original_details = (
+        ()
+        if original_attempt is None
+        else (
+            ("original_fill_id", str(original_attempt.fill_id)),
+            ("requested_fill_id", str(candidate.fill_id)),
+        )
+    )
+    return ExecutionResult(
+        status=ExecutionResultStatus.IDENTITY_CONFLICT,
+        order_id=order_id,
+        fill_id=original_fill_id,
+        decision=(decision if original_attempt is None else original_attempt.decision),
+        candidate=(candidate if original_attempt is None else original_attempt.candidate),
+        paper_fill=(paper_fill if original_attempt is None else original_attempt.paper_fill),
+        account_result=(
+            None if original_attempt is None else original_attempt.account_result
+        ),
+        diagnostic=_diagnostic(
+            "execution_attempt_identity_conflict",
+            "an existing execution attempt has a different Fill ID",
+            details=original_details,
+        ),
     )
 
 
@@ -871,5 +932,11 @@ def _diagnostic(
     message: str,
     *,
     severity: DiagnosticSeverity = DiagnosticSeverity.ERROR,
+    details: tuple[tuple[str, str], ...] = (),
 ) -> Diagnostic:
-    return Diagnostic(code=code, message=message, severity=severity)
+    return Diagnostic(
+        code=code,
+        message=message,
+        severity=severity,
+        details=details,
+    )

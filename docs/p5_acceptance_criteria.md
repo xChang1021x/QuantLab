@@ -135,6 +135,13 @@ runs.
   unresolved pending order; blocked requests do not consume an attempt.
 - [x] P5-03-05-02 validates QuoteSnapshot source, instrument, payload and
   Quote ID identity and requires USD commission currency for the paper account.
+- [x] P5-03-05-02 preserves the original Fill identity when a shared attempt
+  store detects a cross-coordinator Fill ID conflict; the conflict request is
+  not recorded or submitted again.
+- [x] P5-03-05-02 blocks later FIFO orders after account-reported or returned
+  result identity conflicts and exposes the original conflict diagnostic.
+- [ ] No automatic identity-conflict release exists; a future reconciliation
+  operation must be explicitly approved and must revalidate current state.
 - [ ] Durable PaperFill submission and atomic order/account/ledger integration
   are implemented.
 - [ ] Full Paper execution integration applies these rules atomically with

@@ -139,11 +139,19 @@ Execution requests are internally ordered by account-assigned
 `accepted_sequence`, then `order_id`. A later pending order returns
 `FIFO_BLOCKED` until an earlier pending order has a formal attempt. A blocked
 request does not consume its own execution attempt. An unresolved earlier
-account outcome continues to block later financial execution. This local
-ordering is only a precondition; the future P5-04/P5-05 account port must
+account outcome or identity conflict continues to block later financial
+execution. This local ordering is only a precondition; the future P5-04/P5-05 account port must
 re-read the current order, account, strategy, accepted sequence and version
 inside the same serialized account transaction used for reservations,
 cancellation/Kill Switch checks and the append-only ledger.
+
+When a shared attempt store detects a different Fill ID for an already-owned
+order, the conflict result retains the original Fill ID and original attempt
+evidence. The conflicting request is not recorded over it and never reaches
+the account port. There is no automatic conflict-release or recovery API in
+this phase. Until a future, explicitly approved reconciliation operation
+revalidates current order, account and version state, the conflict remains a
+hard stop.
 
 ## Idempotency and concurrency
 
@@ -203,6 +211,8 @@ The coordinator unit tests cover:
 - cancellation propagation and unknown-result replay;
 - shared attempt evidence versus Fill Registry-only evidence;
 - FIFO blocking, explicit calendar requirement and USD commission enforcement.
+- cross-coordinator Fill ID collision without original-attempt overwrite;
+- FIFO blocking after account-reported or returned-result identity conflict.
 
 ## Known limitations and next boundaries
 

@@ -21,6 +21,7 @@ from quant_core.paper import (
     AccountId,
     ClientOrderId,
     CommandId,
+    ExecutionResult,
     ExecutionResultStatus,
     ExplicitExchangeCalendar,
     FillId,
@@ -166,6 +167,18 @@ class _RecordingQuoteSource(_QuoteSource):
     ) -> tuple[QuoteSnapshot, ...]:
         self.as_of.append(processing_time)
         return super().quotes_for(instrument, processing_time)
+
+
+class _HideNextGetAttemptStore(InMemoryExecutionAttemptStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.hide_next_get = False
+
+    def get(self, order_id: OrderId) -> ExecutionResult | None:
+        if self.hide_next_get:
+            self.hide_next_get = False
+            return None
+        return super().get(order_id)
 
 
 def _intent(
@@ -878,3 +891,130 @@ async def test_non_usd_commission_is_rejected_at_coordinator_boundary() -> None:
     assert result.diagnostic is not None
     assert result.diagnostic.code == "non_usd_commission_currency"
     assert port.calls == 0
+
+
+@async_test
+async def test_cross_coordinator_fill_conflict_preserves_original_attempt() -> None:
+    order = _pending_order()
+    attempts = _HideNextGetAttemptStore()
+    first_port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    first = await PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=_QuoteSource((_snapshot(_quote(quote_id="quote-a")),)),
+        account_execution_port=first_port,
+        session_calendar=SESSION_CALENDAR,
+        attempt_store=attempts,
+    ).execute_order(order.order_id, processing_time=NOW + timedelta(seconds=1))
+    assert first.status is ExecutionResultStatus.ACCOUNT_PORT_ACCEPTED
+    assert first.fill_id is not None
+
+    attempts.hide_next_get = True
+    second_port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    second = await PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=_QuoteSource(
+            (
+                _snapshot(
+                    _quote(
+                        quote_id="quote-b",
+                        event_id="event-b",
+                        event_time=NOW - timedelta(milliseconds=1),
+                    )
+                ),
+            )
+        ),
+        account_execution_port=second_port,
+        session_calendar=SESSION_CALENDAR,
+        attempt_store=attempts,
+    ).execute_order(order.order_id, processing_time=NOW + timedelta(seconds=1))
+
+    assert second.status is ExecutionResultStatus.IDENTITY_CONFLICT
+    assert second.fill_id == first.fill_id
+    assert second.diagnostic is not None
+    assert second.diagnostic.code == "execution_attempt_identity_conflict"
+    assert second.diagnostic.details[0] == ("original_fill_id", str(first.fill_id))
+    assert second.diagnostic.details[1][0] == "requested_fill_id"
+    assert second.diagnostic.details[1][1] != str(first.fill_id)
+    assert attempts.get(order.order_id) == first
+    assert first_port.calls == 1
+    assert second_port.calls == 0
+
+
+@async_test
+async def test_identity_conflict_from_account_port_blocks_later_fifo_order() -> None:
+    first_order = _pending_order(_intent(order_id="order-1"))
+    second_order = replace(
+        _pending_order(_intent(order_id="order-2")),
+        accepted_sequence=2,
+    )
+    port = _AccountPort(AccountExecutionStatus.IDENTITY_CONFLICT)
+    coordinator = PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(first_order, second_order),
+        quote_source=_QuoteSource((_snapshot(_quote()),)),
+        account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
+    )
+
+    first_result = await coordinator.execute_order(
+        first_order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+    second_result = await coordinator.execute_order(
+        second_order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+
+    assert first_result.status is ExecutionResultStatus.IDENTITY_CONFLICT
+    assert second_result.status is ExecutionResultStatus.FIFO_BLOCKED
+    assert second_result.diagnostic is not None
+    assert second_result.diagnostic.code == "fifo_blocked_identity_conflict"
+    assert second_result.diagnostic.details == (
+        ("prior_diagnostic", "account_execution_identity_conflict"),
+    )
+    assert port.calls == 1
+
+
+@async_test
+async def test_identity_mismatch_from_account_port_blocks_later_fifo_order() -> None:
+    first_order = _pending_order(_intent(order_id="order-1"))
+    second_order = replace(
+        _pending_order(_intent(order_id="order-2")),
+        accepted_sequence=2,
+    )
+
+    class _MismatchedPort(_AccountPort):
+        async def submit_fill(
+            self,
+            candidate: PaperFillCandidate,
+        ) -> AccountExecutionResult:
+            result = await super().submit_fill(candidate)
+            return replace(result, fill_id=FillId("unrelated-fill"))
+
+    port = _MismatchedPort(AccountExecutionStatus.COMMITTED)
+    coordinator = PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(first_order, second_order),
+        quote_source=_QuoteSource((_snapshot(_quote()),)),
+        account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
+    )
+
+    first_result = await coordinator.execute_order(
+        first_order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+    second_result = await coordinator.execute_order(
+        second_order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+
+    assert first_result.status is ExecutionResultStatus.IDENTITY_CONFLICT
+    assert first_result.diagnostic is not None
+    assert first_result.diagnostic.code == "account_result_identity_conflict"
+    assert second_result.status is ExecutionResultStatus.FIFO_BLOCKED
+    assert second_result.diagnostic is not None
+    assert second_result.diagnostic.code == "fifo_blocked_identity_conflict"
+    assert port.calls == 1

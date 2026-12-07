@@ -814,3 +814,22 @@ Validation for this review fix: coordinator tests `29 passed`; full Pytest
 result and static checks are recorded after the final verification run. The
 two PostgreSQL integration tests remain environment-dependent and must be
 reported as `NOT_VERIFIED` when PostgreSQL is unavailable.
+
+## P5-03-05-02 final review fixes 2 completed
+
+- R7: shared `ExecutionAttemptStore.begin()` Fill ID conflicts now return an
+  explicit `IDENTITY_CONFLICT` result, preserve the original attempt and Fill
+  identity, and never call `record()` or resubmit the account port.
+- R8: `_fifo_blocker()` now treats unresolved `IDENTITY_CONFLICT` results like
+  reconciliation blockers, retaining the prior diagnostic and preventing
+  later pending orders from reaching execution.
+- Added three regression tests for cross-coordinator Fill collision, account
+  identity conflict FIFO blocking and returned-result identity mismatch FIFO
+  blocking.
+- No automatic conflict-release or reconciliation API was introduced; the
+  conflict remains fail-closed until a future approved operation revalidates
+  current state.
+- Validation: coordinator tests `32 passed`; full Pytest `301 passed, 2
+  PostgreSQL integration tests skipped as NOT_VERIFIED`; Ruff passed; Mypy
+  passed with no issues in 74 source files; cross-process reproducibility
+  passed; `git diff --check` passed.
