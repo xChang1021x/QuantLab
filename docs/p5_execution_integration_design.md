@@ -56,6 +56,36 @@ but accepting it must not be interpreted as account settlement. A future
 coordinator must therefore depend on an explicit account-execution port
 rather than reaching into either in-memory implementation.
 
+## Final review clarifications for P5-03-05-02
+
+The implemented coordinator closes only the pure orchestration boundary. Its
+quote source is explicitly as-of `PaperOrder.accepted_at`; a quote unavailable
+at that instant is a future quote for the order. The selected quote is checked
+again at execution time for freshness and session eligibility, but the already
+computed decision costs are never recalculated. A mandatory explicit
+`ExchangeCalendar` is required at construction and is used at both checks.
+
+The first formal result is recorded in a shareable process-local
+`InMemoryExecutionAttemptStore`. This includes quote/quality/session
+rejections, not only account-port calls. Invalid calls rejected before quote
+evaluation do not consume an attempt. Account submission is recorded as
+in-flight before awaiting the asynchronous port; cancellation is recorded as
+unknown and then propagated. No repeat may create a new Fill ID or resubmit an
+unknown result. The store is evidence for this process only and is not a
+PostgreSQL recovery source.
+
+An `InMemoryFillRegistry` entry alone is not evidence that the account port
+committed. If a new coordinator sees the same Fill in the registry without a
+matching attempt-store result, it returns reconciliation-required. Only the
+future account transaction can establish a committed financial fact.
+
+The coordinator sorts by `accepted_sequence`, then `order_id`, and blocks a
+later pending order while an earlier pending order has no attempt or an
+unresolved outcome. Its async lock is not an account lock. P5-04/P5-05 must
+re-read current order, account, strategy, accepted sequence and version inside
+the single account-writer transaction that also checks reservations,
+cancellation/Kill Switch state, Fill uniqueness and ledger versions.
+
 ## Dependency and responsibility graph
 
 ```mermaid
@@ -163,7 +193,7 @@ Before a decision is requested, the coordinator must use a quote that:
 4. has `available_at <= processing_time` and age no greater than the inclusive
    three-second boundary;
 5. is within the explicit regular session, 09:30–16:00
-   `America/New_York`, when session validation is enabled;
+   `America/New_York`; the coordinator requires this calendar explicitly;
 6. is selected by the approved newest-valid ordering, without using Last Trade
    as a substitute or consuming Bid/Ask size.
 

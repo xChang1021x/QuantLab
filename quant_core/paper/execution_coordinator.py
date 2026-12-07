@@ -13,8 +13,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from threading import RLock
 from typing import Protocol, runtime_checkable
 
+from quant_core.backtesting.calendar import ExchangeCalendar
 from quant_core.data.contracts import Instrument
 from quant_core.paper.account_writer import InMemoryAccountWriter
 from quant_core.paper.errors import (
@@ -45,6 +47,7 @@ from quant_core.paper.quality import (
     MarketDataConnectionState,
     MarketEventAssessment,
 )
+from quant_core.paper.session import assess_session
 from quant_core.paper.types import (
     AccountId,
     Diagnostic,
@@ -137,6 +140,24 @@ class QuoteSnapshot:
             raise ContractViolation(
                 "quote snapshot assessment must belong to the quote event"
             )
+        if self.assessment.source != self.quote.event.source:
+            raise ContractViolation(
+                "quote snapshot assessment source does not match the quote"
+            )
+        if self.assessment.instrument != self.quote.event.instrument:
+            raise ContractViolation(
+                "quote snapshot assessment instrument does not match the quote"
+            )
+        if self.assessment.payload_identity != self.quote.event.payload_identity:
+            raise ContractViolation(
+                "quote snapshot assessment payload does not match the quote"
+            )
+        if self.assessment.quote_id != str(self.quote.quote_id):
+            raise ContractViolation(
+                "quote snapshot assessment Quote ID does not match the quote"
+            )
+        if self.quote.event.event_time > self.quote.event.available_at:
+            raise ContractViolation("quote event_time must not follow available_at")
         if not isinstance(self.connection_state, MarketDataConnectionState):
             raise ContractViolation("quote snapshot connection state is invalid")
 
@@ -150,7 +171,7 @@ class QuoteSnapshotSource(Protocol):
         instrument: Instrument,
         processing_time: datetime,
     ) -> Sequence[QuoteSnapshot]:
-        """Return candidate snapshots without performing provider I/O."""
+        """Return snapshots available no later than the supplied as-of time."""
 
         ...
 
@@ -164,6 +185,7 @@ class ExecutionResultStatus(StrEnum):
     ACCOUNT_PORT_NOT_COMMITTED = "account_port_not_committed"
     RECONCILIATION_REQUIRED = "reconciliation_required"
     IDENTITY_CONFLICT = "identity_conflict"
+    FIFO_BLOCKED = "fifo_blocked"
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +202,91 @@ class ExecutionResult:
     diagnostic: Diagnostic | None = None
 
 
+@runtime_checkable
+class ExecutionAttemptStore(Protocol):
+    """Shared process-local record of formal execution attempts."""
+
+    def get(self, order_id: OrderId) -> ExecutionResult | None:
+        """Return the first or in-flight result for one order."""
+
+        ...
+
+    def begin(
+        self,
+        result: ExecutionResult,
+    ) -> ExecutionResult | None:
+        """Record an in-flight account attempt or return an existing result."""
+
+        ...
+
+    def record(self, result: ExecutionResult) -> ExecutionResult:
+        """Record a final rejection or pre-account execution result."""
+
+        ...
+
+    def complete(self, result: ExecutionResult) -> ExecutionResult:
+        """Replace an in-flight result with the verified port outcome."""
+
+        ...
+
+
+class InMemoryExecutionAttemptStore:
+    """Shared process-local attempt evidence; not restart durable."""
+
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._by_order: dict[OrderId, ExecutionResult] = {}
+        self._by_fill: dict[FillId, ExecutionResult] = {}
+
+    def get(self, order_id: OrderId) -> ExecutionResult | None:
+        with self._lock:
+            return self._by_order.get(order_id)
+
+    def begin(self, result: ExecutionResult) -> ExecutionResult | None:
+        with self._lock:
+            existing = self._by_order.get(result.order_id)
+            if existing is not None:
+                if existing.fill_id != result.fill_id:
+                    raise IdentityConflictError(
+                        "order execution attempt reused a different Fill ID"
+                    )
+                return existing
+            self._store(result)
+            return None
+
+    def record(self, result: ExecutionResult) -> ExecutionResult:
+        with self._lock:
+            existing = self._by_order.get(result.order_id)
+            if existing is not None:
+                if existing.fill_id != result.fill_id:
+                    raise IdentityConflictError(
+                        "order execution attempt reused a different Fill ID"
+                    )
+                return existing
+            self._store(result)
+            return result
+
+    def complete(self, result: ExecutionResult) -> ExecutionResult:
+        with self._lock:
+            existing = self._by_order.get(result.order_id)
+            if existing is None:
+                self._store(result)
+                return result
+            if existing.fill_id != result.fill_id:
+                raise IdentityConflictError(
+                    "account execution completion reused a different Fill ID"
+                )
+            self._by_order[result.order_id] = result
+            if result.fill_id is not None:
+                self._by_fill[result.fill_id] = result
+            return result
+
+    def _store(self, result: ExecutionResult) -> None:
+        self._by_order[result.order_id] = result
+        if result.fill_id is not None:
+            self._by_fill[result.fill_id] = result
+
+
 class PaperExecutionCoordinator:
     """Coordinate quote-driven candidate submission without financial mutation."""
 
@@ -190,8 +297,10 @@ class PaperExecutionCoordinator:
         order_source: PendingOrderSource | InMemoryAccountWriter,
         quote_source: QuoteSnapshotSource,
         account_execution_port: AccountExecutionPort,
+        session_calendar: ExchangeCalendar | None,
         execution_policy: QuoteExecutionPolicy | None = None,
         fill_registry: InMemoryFillRegistry | None = None,
+        attempt_store: ExecutionAttemptStore | None = None,
     ) -> None:
         """Create a coordinator with explicit order, quote and account ports."""
 
@@ -199,11 +308,13 @@ class PaperExecutionCoordinator:
         self._order_source = order_source
         self._quote_source = quote_source
         self._account_execution_port = account_execution_port
+        if session_calendar is None:
+            raise ContractViolation("an explicit session calendar is required")
+        self._session_calendar = session_calendar
         self._execution_policy = execution_policy or QuoteExecutionPolicy()
         self._fill_registry = fill_registry or InMemoryFillRegistry()
+        self._attempt_store = attempt_store or InMemoryExecutionAttemptStore()
         self._lock = asyncio.Lock()
-        self._attempt_results: dict[FillId, ExecutionResult] = {}
-        self._order_candidates: dict[OrderId, PaperFillCandidate] = {}
 
     async def execute_order(
         self,
@@ -226,7 +337,7 @@ class PaperExecutionCoordinator:
         """Process the source's accepted orders in account FIFO order."""
 
         validate_utc_datetime(processing_time, "processing_time")
-        orders = self._order_source.accepted_orders_fifo()
+        orders = self._ordered_orders()
         return tuple(
             [
                 await self.execute_order(
@@ -280,26 +391,32 @@ class PaperExecutionCoordinator:
                 "processing time cannot precede order acceptance",
             )
 
-        previous_candidate = self._order_candidates.get(order_id)
-        if previous_candidate is not None:
-            previous_result = self._attempt_results.get(previous_candidate.fill_id)
-            return _repeat_result(previous_candidate, previous_result)
+        previous = self._attempt_store.get(order_id)
+        if previous is not None:
+            return _repeat_result(previous)
+        fifo_block = self._fifo_blocker(order)
+        if fifo_block is not None:
+            return fifo_block
 
         try:
             snapshots = tuple(
-                self._quote_source.quotes_for(order.instrument, processing_time)
+                self._quote_source.quotes_for(order.instrument, order.accepted_at)
             )
         except Exception:
-            return self._rejected(
-                order_id,
-                "quote_source_error",
-                "quote snapshot source failed closed",
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    "quote_source_error",
+                    "quote snapshot source failed closed",
+                )
             )
         if not snapshots:
-            return self._rejected(
-                order_id,
-                ExecutionDiagnosticCode.QUALITY_GATE_BLOCKED.value,
-                "no quote snapshot was supplied",
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    ExecutionDiagnosticCode.QUALITY_GATE_BLOCKED.value,
+                    "no quote snapshot was supplied",
+                )
             )
 
         active_snapshots = tuple(
@@ -308,36 +425,110 @@ class PaperExecutionCoordinator:
             if snapshot.connection_state is MarketDataConnectionState.ACTIVE
         )
         if not active_snapshots:
-            return self._rejected(
-                order_id,
-                ExecutionDiagnosticCode.PROVIDER_NOT_ACTIVE.value,
-                "no supplied quote belongs to an ACTIVE provider stream",
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    ExecutionDiagnosticCode.PROVIDER_NOT_ACTIVE.value,
+                    "no supplied quote belongs to an ACTIVE provider stream",
+                )
+            )
+        intent = _intent_from_order(order)
+
+        acceptance_candidates: list[QuoteSnapshot] = []
+        acceptance_failures: list[tuple[QuoteSnapshot, Diagnostic]] = []
+        for snapshot in active_snapshots:
+            session_diagnostic = self._session_diagnostic(
+                snapshot.quote,
+                order.accepted_at,
+            )
+            validation = session_diagnostic or self._execution_policy.validate_quote(
+                intent,
+                snapshot.quote,
+                order.accepted_at,
+                connection_state=MarketDataConnectionState.ACTIVE,
+                quality_assessment=snapshot.assessment,
+            )
+            if validation is None:
+                acceptance_candidates.append(snapshot)
+            else:
+                acceptance_failures.append((snapshot, validation))
+        if not acceptance_candidates:
+            diagnostic = _latest_diagnostic(acceptance_failures)
+            if diagnostic is None:
+                diagnostic = _diagnostic(
+                    ExecutionDiagnosticCode.QUALITY_GATE_BLOCKED.value,
+                    "no quote was eligible at order acceptance",
+                )
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    diagnostic.code,
+                    diagnostic.message,
+                )
             )
         quality_assessments = {
             snapshot.quote.quote_id: snapshot.assessment
-            for snapshot in active_snapshots
+            for snapshot in acceptance_candidates
         }
-        intent = _intent_from_order(order)
         try:
             decision = self._execution_policy.select_quote(
                 intent,
-                tuple(snapshot.quote for snapshot in active_snapshots),
-                processing_time,
+                tuple(snapshot.quote for snapshot in acceptance_candidates),
+                order.accepted_at,
                 connection_state=MarketDataConnectionState.ACTIVE,
                 quality_assessments=quality_assessments,
             )
         except (PaperError, ValueError) as error:
-            return self._rejected(
-                order_id,
-                "execution_policy_rejected",
-                str(error),
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    "execution_policy_rejected",
+                    str(error),
+                )
             )
         if decision.status is not ExecutionDecisionStatus.ELIGIBLE:
-            return ExecutionResult(
-                status=ExecutionResultStatus.REJECTED,
-                order_id=order_id,
-                decision=decision,
-                diagnostic=decision.diagnostic,
+            return self._record_attempt(
+                ExecutionResult(
+                    status=ExecutionResultStatus.REJECTED,
+                    order_id=order_id,
+                    decision=decision,
+                    diagnostic=decision.diagnostic,
+                )
+            )
+
+        if decision.commission_currency != "USD":
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    "non_usd_commission_currency",
+                    "paper account settlement requires USD commission currency",
+                    decision=decision,
+                )
+            )
+
+        selected_snapshot = next(
+            snapshot
+            for snapshot in acceptance_candidates
+            if snapshot.quote.quote_id == decision.quote_id
+        )
+        execution_diagnostic = self._session_diagnostic(
+            selected_snapshot.quote,
+            processing_time,
+        ) or self._execution_policy.validate_quote(
+            intent,
+            selected_snapshot.quote,
+            processing_time,
+            connection_state=MarketDataConnectionState.ACTIVE,
+            quality_assessment=selected_snapshot.assessment,
+        )
+        if execution_diagnostic is not None:
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    execution_diagnostic.code,
+                    execution_diagnostic.message,
+                    decision=decision,
+                )
             )
 
         try:
@@ -350,43 +541,94 @@ class PaperExecutionCoordinator:
             paper_fill = candidate.materialize()
             registry_result = self._fill_registry.register(paper_fill)
         except IdentityConflictError:
-            return ExecutionResult(
-                status=ExecutionResultStatus.IDENTITY_CONFLICT,
-                order_id=order_id,
-                diagnostic=_diagnostic(
-                    "fill_identity_conflict",
-                    "order or Fill identity conflicts with an existing fill",
-                ),
+            return self._record_attempt(
+                ExecutionResult(
+                    status=ExecutionResultStatus.IDENTITY_CONFLICT,
+                    order_id=order_id,
+                    diagnostic=_diagnostic(
+                        "fill_identity_conflict",
+                        "order or Fill identity conflicts with an existing fill",
+                    ),
+                )
             )
         except (PaperError, ValueError) as error:
-            return self._rejected(
-                order_id,
-                "fill_contract_rejected",
-                str(error),
-                decision=decision,
+            return self._record_attempt(
+                self._rejected(
+                    order_id,
+                    "fill_contract_rejected",
+                    str(error),
+                    decision=decision,
+                )
             )
 
-        self._order_candidates[order_id] = candidate
         if registry_result.status is FillRegistryStatus.DUPLICATE:
-            previous = self._attempt_results.get(candidate.fill_id)
+            previous = self._attempt_store.get(order_id)
             if previous is not None:
-                return _repeat_result(candidate, previous)
-            return ExecutionResult(
-                status=ExecutionResultStatus.DUPLICATE,
+                return _repeat_result(previous)
+            return self._record_attempt(
+                ExecutionResult(
+                    status=ExecutionResultStatus.RECONCILIATION_REQUIRED,
+                    order_id=order_id,
+                    fill_id=candidate.fill_id,
+                    decision=decision,
+                    candidate=candidate,
+                    paper_fill=paper_fill,
+                    diagnostic=_diagnostic(
+                        "fill_without_submission_evidence",
+                        "Fill Registry has the Fill but no account submission evidence exists",
+                    ),
+                )
+            )
+
+        in_flight = ExecutionResult(
+            status=ExecutionResultStatus.RECONCILIATION_REQUIRED,
+            order_id=order_id,
+            fill_id=candidate.fill_id,
+            decision=decision,
+            candidate=candidate,
+            paper_fill=paper_fill,
+            diagnostic=_diagnostic(
+                "account_execution_in_flight",
+                "account execution was started and its result is not yet verified",
+                severity=DiagnosticSeverity.WARNING,
+            ),
+        )
+        try:
+            existing_attempt = self._attempt_store.begin(in_flight)
+        except IdentityConflictError:
+            return self._record_attempt(
+                ExecutionResult(
+                    status=ExecutionResultStatus.IDENTITY_CONFLICT,
+                    order_id=order_id,
+                    fill_id=candidate.fill_id,
+                    candidate=candidate,
+                    paper_fill=paper_fill,
+                    diagnostic=_diagnostic(
+                        "execution_attempt_identity_conflict",
+                        "an existing execution attempt has a different Fill ID",
+                    ),
+                )
+            )
+        if existing_attempt is not None:
+            return _repeat_result(existing_attempt)
+
+        try:
+            account_result = await self._account_execution_port.submit_fill(candidate)
+        except asyncio.CancelledError:
+            cancellation_result = ExecutionResult(
+                status=ExecutionResultStatus.RECONCILIATION_REQUIRED,
                 order_id=order_id,
                 fill_id=candidate.fill_id,
                 decision=decision,
                 candidate=candidate,
                 paper_fill=paper_fill,
                 diagnostic=_diagnostic(
-                    "duplicate_fill",
-                    "Fill identity was already registered by this boundary",
-                    severity=DiagnosticSeverity.INFO,
+                    "account_execution_cancelled",
+                    "account submission was cancelled and its commit result is unknown",
                 ),
             )
-
-        try:
-            account_result = await self._account_execution_port.submit_fill(candidate)
+            self._attempt_store.complete(cancellation_result)
+            raise
         except Exception:
             result = ExecutionResult(
                 status=ExecutionResultStatus.RECONCILIATION_REQUIRED,
@@ -400,8 +642,22 @@ class PaperExecutionCoordinator:
                     "account execution raised an unknown-result failure",
                 ),
             )
-            self._attempt_results[candidate.fill_id] = result
-            return result
+            return self._attempt_store.complete(result)
+
+        if not isinstance(account_result, AccountExecutionResult):
+            result = ExecutionResult(
+                status=ExecutionResultStatus.RECONCILIATION_REQUIRED,
+                order_id=order_id,
+                fill_id=candidate.fill_id,
+                decision=decision,
+                candidate=candidate,
+                paper_fill=paper_fill,
+                diagnostic=_diagnostic(
+                    "account_execution_invalid_result",
+                    "account port returned an invalid result object",
+                ),
+            )
+            return self._attempt_store.complete(result)
 
         if (
             account_result.order_id != candidate.order_id
@@ -420,8 +676,7 @@ class PaperExecutionCoordinator:
                     "account port returned a different order or Fill identity",
                 ),
             )
-            self._attempt_results[candidate.fill_id] = result
-            return result
+            return self._attempt_store.complete(result)
 
         result = _result_from_account_port(
             order_id,
@@ -430,14 +685,79 @@ class PaperExecutionCoordinator:
             decision,
             account_result,
         )
-        self._attempt_results[candidate.fill_id] = result
-        return result
+        return self._attempt_store.complete(result)
 
     def _find_order(self, order_id: OrderId) -> PaperOrder | None:
-        for order in self._order_source.accepted_orders_fifo():
+        for order in self._ordered_orders():
             if order.order_id == order_id:
                 return order
         return None
+
+    def _ordered_orders(self) -> tuple[PaperOrder, ...]:
+        return tuple(
+            sorted(
+                self._order_source.accepted_orders_fifo(),
+                key=lambda order: (
+                    order.accepted_sequence or 0,
+                    str(order.order_id),
+                ),
+            )
+        )
+
+    def _fifo_blocker(self, target: PaperOrder) -> ExecutionResult | None:
+        for order in self._ordered_orders():
+            if order.order_id == target.order_id:
+                return None
+            if order.account_id != self.account_id:
+                continue
+            if order.status is not PaperOrderStatus.PENDING:
+                continue
+            previous = self._attempt_store.get(order.order_id)
+            if previous is None:
+                return ExecutionResult(
+                    status=ExecutionResultStatus.FIFO_BLOCKED,
+                    order_id=target.order_id,
+                    diagnostic=_diagnostic(
+                        "fifo_blocked",
+                        "an earlier pending order has not had an execution attempt",
+                    ),
+                )
+            if previous.status is ExecutionResultStatus.RECONCILIATION_REQUIRED:
+                return ExecutionResult(
+                    status=ExecutionResultStatus.FIFO_BLOCKED,
+                    order_id=target.order_id,
+                    diagnostic=_diagnostic(
+                        "fifo_blocked_reconciliation",
+                        "an earlier order has an unresolved account execution result",
+                    ),
+                )
+        return None
+
+    def _record_attempt(self, result: ExecutionResult) -> ExecutionResult:
+        return self._attempt_store.record(result)
+
+    def _session_diagnostic(
+        self,
+        quote: PaperQuote,
+        at: datetime,
+    ) -> Diagnostic | None:
+        try:
+            assessment = assess_session(
+                at,
+                self._session_calendar,
+                trading_status=quote.event.trading_status,
+            )
+        except Exception:
+            return _diagnostic(
+                "session_unavailable",
+                "trusted exchange session information is unavailable",
+            )
+        if assessment.execution_eligible:
+            return None
+        return assessment.diagnostic or _diagnostic(
+            "session_unavailable",
+            "quote is not eligible in the regular trading session",
+        )
 
     @staticmethod
     def _rejected(
@@ -500,29 +820,50 @@ def _result_from_account_port(
 
 
 def _repeat_result(
-    candidate: PaperFillCandidate,
-    previous: ExecutionResult | None,
+    previous: ExecutionResult,
 ) -> ExecutionResult:
-    """Return a safe repeat outcome without rerunning policy or account I/O."""
+    """Return the first formal outcome without policy or account I/O.
 
-    if previous is not None and previous.status in {
-        ExecutionResultStatus.RECONCILIATION_REQUIRED,
-        ExecutionResultStatus.ACCOUNT_PORT_NOT_COMMITTED,
-        ExecutionResultStatus.IDENTITY_CONFLICT,
-    }:
+    A successful account submission is the only outcome that is relabelled as
+    a duplicate on a later request.  Rejections, unknown commit outcomes and
+    identity conflicts retain their original evidence and diagnostics so a
+    repeat cannot manufacture success or silently retry the account boundary.
+    """
+
+    if previous.status is not ExecutionResultStatus.ACCOUNT_PORT_ACCEPTED:
         return previous
     return ExecutionResult(
         status=ExecutionResultStatus.DUPLICATE,
-        order_id=candidate.order_id,
-        fill_id=candidate.fill_id,
-        candidate=candidate,
-        paper_fill=candidate.materialize(),
+        order_id=previous.order_id,
+        fill_id=previous.fill_id,
+        decision=previous.decision,
+        candidate=previous.candidate,
+        paper_fill=previous.paper_fill,
+        account_result=previous.account_result,
         diagnostic=_diagnostic(
             "duplicate_execution",
-            "order execution was already attempted with this Fill identity",
+            "order execution was already submitted with this Fill identity",
             severity=DiagnosticSeverity.INFO,
         ),
     )
+
+
+def _latest_diagnostic(
+    failures: list[tuple[QuoteSnapshot, Diagnostic]],
+) -> Diagnostic | None:
+    """Return the diagnostic associated with the newest rejected snapshot."""
+
+    if not failures:
+        return None
+    _, diagnostic = max(
+        failures,
+        key=lambda item: (
+            item[0].quote.event.event_time,
+            item[0].quote.event.available_at,
+            str(item[0].quote.quote_id),
+        ),
+    )
+    return diagnostic
 
 
 def _diagnostic(

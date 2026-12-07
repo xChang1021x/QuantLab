@@ -131,3 +131,20 @@ selection and credentials are later gates.
 After this package, pause for human review and then resume at `P5-03 — Quote-
 driven Paper Trading Engine` on branch `codex/p5-01-paper-trading-architecture`,
 at the commit recorded in `docs/development_status.md`.
+
+## P5-03-05-02 final review fixes
+
+The pure coordinator hardening is complete in the implementation boundary:
+
+- acceptance-time quote causality and execution-time freshness/session checks;
+- mandatory explicit exchange calendar;
+- first-result idempotency for quality/session/provider rejections;
+- cancellation-safe account submission evidence and no automatic retry;
+- shared process-local attempt storage distinct from the Fill Registry;
+- accepted-sequence FIFO blocking before later financial execution;
+- QuoteSnapshot identity validation and USD commission enforcement.
+
+The corresponding acceptance scenarios are unit-tested, but this does not
+approve P5-04 account reservations or P5-05 durable transactions. The next
+implementation must keep the account port as the single writer boundary and
+re-read current order/account/strategy/version state inside its transaction.

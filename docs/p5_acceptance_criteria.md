@@ -119,6 +119,22 @@ runs.
 - [x] P5-03-05-02 treats unknown account-port outcomes as
   `RECONCILIATION_REQUIRED`, preserves the original identity and does not
   automatically retry.
+- [x] P5-03-05-02 queries quotes as of order acceptance, rejects future
+  availability, and rechecks freshness/session eligibility at execution
+  without recalculating costs.
+- [x] P5-03-05-02 requires an explicit exchange calendar and fails closed for
+  missing, pre-market, post-market, holiday, early-close, DST or halted
+  execution contexts.
+- [x] P5-03-05-02 records the first formal rejection and returns it
+  idempotently without rereading quotes or resubmitting the account attempt.
+- [x] P5-03-05-02 records in-flight, unknown and cancelled account attempts;
+  cancellation propagates and no automatic retry or new Fill ID is created.
+- [x] P5-03-05-02 distinguishes Fill Registry presence from account
+  submission evidence and requires reconciliation when evidence is absent.
+- [x] P5-03-05-02 blocks later FIFO orders behind an earlier unattempted or
+  unresolved pending order; blocked requests do not consume an attempt.
+- [x] P5-03-05-02 validates QuoteSnapshot source, instrument, payload and
+  Quote ID identity and requires USD commission currency for the paper account.
 - [ ] Durable PaperFill submission and atomic order/account/ledger integration
   are implemented.
 - [ ] Full Paper execution integration applies these rules atomically with

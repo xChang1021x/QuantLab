@@ -1,6 +1,6 @@
 """Deterministic market-event identity, ordering, and quality gate."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -50,6 +50,10 @@ class MarketEventAssessment:
     context_eligible: bool
     execution_eligible: bool
     diagnostics: tuple[Diagnostic, ...] = ()
+    source: str | None = None
+    instrument: Instrument | None = None
+    payload_identity: str | None = None
+    quote_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +249,7 @@ class MarketDataQualityGate:
                         ),
                     ),
                 ),
+                payload,
             )
 
         payload_diagnostics = self._payload_diagnostics(payload)
@@ -285,7 +290,7 @@ class MarketDataQualityGate:
                         ]
                     ),
                 )
-                return self._remember(identity_key, event, assessment)
+                return self._remember(identity_key, event, assessment, payload)
             expected_sequence = last_sequence + 1
             if event.source_sequence > expected_sequence:
                 self._gap_keys.add(sequence_key)
@@ -370,7 +375,7 @@ class MarketDataQualityGate:
             execution_eligible=execution_eligible,
             diagnostics=tuple(diagnostics),
         )
-        return self._remember(identity_key, event, assessment)
+        return self._remember(identity_key, event, assessment, payload)
 
     def recover_gap(
         self,
@@ -456,7 +461,10 @@ class MarketDataQualityGate:
         identity_key: tuple[str, str],
         event: MarketEvent,
         assessment: MarketEventAssessment,
+        payload: MarketPayload | None = None,
     ) -> MarketEventAssessment:
+        if isinstance(payload, PaperQuote):
+            assessment = replace(assessment, quote_id=str(payload.quote_id))
         self._processed[identity_key] = _ProcessedEvent(
             payload_identity=event.payload_identity,
             assessment=assessment,
@@ -479,7 +487,7 @@ class MarketDataQualityGate:
             ),
             *original.diagnostics,
         )
-        return self._assessment(
+        assessment = self._assessment(
             event,
             processing_time,
             status=MarketQualityStatus.DUPLICATE,
@@ -487,6 +495,13 @@ class MarketDataQualityGate:
             context_eligible=original.context_eligible,
             execution_eligible=original.execution_eligible,
             diagnostics=diagnostics,
+        )
+        return replace(
+            assessment,
+            source=original.source,
+            instrument=original.instrument,
+            payload_identity=original.payload_identity,
+            quote_id=original.quote_id,
         )
 
     @staticmethod
@@ -604,4 +619,7 @@ class MarketDataQualityGate:
             context_eligible=context_eligible,
             execution_eligible=execution_eligible,
             diagnostics=diagnostics,
+            source=event.source,
+            instrument=event.instrument,
+            payload_identity=event.payload_identity,
         )

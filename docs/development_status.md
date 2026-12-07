@@ -783,3 +783,34 @@ port classification and is never an order `FILLED` state.
 - Cross-process P4 reproducibility script: passed with no failures; compared
   result fields matched and configured identity variations changed identity.
 - The existing FastAPI/httpx deprecation warning remains non-fatal.
+
+## P5-03-05-02 final review fixes completed
+
+Fixed the six review areas without changing P4 or adding account/database
+behavior:
+
+- quote snapshots are selected as of `accepted_at` and revalidated at actual
+  execution time for freshness and explicit-session eligibility;
+- the first formal rejection is retained and repeated without quote reads,
+  policy recalculation or account submission;
+- account attempts are recorded before awaiting the port, including unknown
+  and cancellation outcomes; cancellation is re-raised and no retry is made;
+- shared process-local attempt evidence is distinct from Fill Registry state;
+  Registry-only presence is reconciliation-required, not success;
+- accepted-sequence FIFO is enforced internally and later orders are blocked
+  without consuming an attempt when an earlier order is unattempted or
+  unresolved;
+- QuoteSnapshot assessment identity is checked and USD commission currency is
+  required for the USD paper account.
+
+Added 10 coordinator regression tests covering acceptance-time causality,
+execution-time staleness, first rejection idempotency, invalid-call
+non-consumption, cancellation, shared attempt evidence, Registry-only
+reconciliation, FIFO blocking, explicit calendar requirement and non-USD
+commission rejection. P4 code and semantics, database models, `.env`, Docker
+Volume and live-trading paths were not changed.
+
+Validation for this review fix: coordinator tests `29 passed`; full Pytest
+result and static checks are recorded after the final verification run. The
+two PostgreSQL integration tests remain environment-dependent and must be
+reported as `NOT_VERIFIED` when PostgreSQL is unavailable.

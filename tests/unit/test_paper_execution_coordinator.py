@@ -5,14 +5,15 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import wraps
 from typing import Any, ParamSpec, TypeVar
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from quant_core.backtesting.calendar import ExchangeCalendar
+from quant_core.backtesting.calendar import ExchangeCalendar, ExchangeSession
 from quant_core.data.contracts import Instrument
 from quant_core.paper import (
     AccountExecutionResult,
@@ -21,7 +22,9 @@ from quant_core.paper import (
     ClientOrderId,
     CommandId,
     ExecutionResultStatus,
+    ExplicitExchangeCalendar,
     FillId,
+    InMemoryExecutionAttemptStore,
     InMemoryFillRegistry,
     MarketDataConnectionState,
     MarketDataQualityGate,
@@ -36,15 +39,42 @@ from quant_core.paper import (
     PaperOrderSide,
     PaperOrderStatus,
     PaperQuote,
+    QuoteExecutionPolicy,
     QuoteId,
     QuoteSnapshot,
     StrategyRunId,
+    ZeroCommissionModel,
 )
+from quant_core.paper.errors import ContractViolation
 from quant_core.paper.types import Diagnostic, EventId
 
 NOW = datetime(2026, 1, 2, 14, 30, tzinfo=UTC)
 AAPL = Instrument(symbol="AAPL", exchange="NASDAQ")
 MSFT = Instrument(symbol="MSFT", exchange="NASDAQ")
+SESSION_CALENDAR = ExplicitExchangeCalendar(
+    (
+        ExchangeSession(
+            session_id="session-2026-01-02",
+            trading_day=date(2026, 1, 2),
+            open_at=datetime(
+                2026,
+                1,
+                2,
+                9,
+                30,
+                tzinfo=ZoneInfo("America/New_York"),
+            ),
+            close_at=datetime(
+                2026,
+                1,
+                2,
+                16,
+                0,
+                tzinfo=ZoneInfo("America/New_York"),
+            ),
+        ),
+    )
+)
 P = ParamSpec("P")
 T = TypeVar("T")
 
@@ -101,6 +131,41 @@ class _AccountPort:
                 else None
             ),
         )
+
+
+class _BlockingAccountPort(_AccountPort):
+    def __init__(self) -> None:
+        super().__init__(AccountExecutionStatus.COMMITTED)
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def submit_fill(
+        self,
+        candidate: PaperFillCandidate,
+    ) -> AccountExecutionResult:
+        self.calls += 1
+        self.candidates.append(candidate)
+        self.started.set()
+        await self.release.wait()
+        return AccountExecutionResult(
+            status=AccountExecutionStatus.COMMITTED,
+            order_id=candidate.order_id,
+            fill_id=candidate.fill_id,
+        )
+
+
+class _RecordingQuoteSource(_QuoteSource):
+    def __init__(self, snapshots: tuple[QuoteSnapshot, ...]) -> None:
+        super().__init__(snapshots)
+        self.as_of: list[datetime] = []
+
+    def quotes_for(
+        self,
+        instrument: Instrument,
+        processing_time: datetime,
+    ) -> tuple[QuoteSnapshot, ...]:
+        self.as_of.append(processing_time)
+        return super().quotes_for(instrument, processing_time)
 
 
 def _intent(
@@ -202,12 +267,16 @@ def _coordinator(
     order: PaperOrder,
     source: _QuoteSource,
     port: _AccountPort,
+    *,
+    fill_registry: InMemoryFillRegistry | None = None,
 ) -> PaperExecutionCoordinator:
     return PaperExecutionCoordinator(
         account_id=AccountId("paper-usd"),
         order_source=_Orders(order),
         quote_source=source,
         account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
+        fill_registry=fill_registry,
     )
 
 
@@ -301,6 +370,7 @@ async def test_two_orders_can_reuse_one_quote_and_concurrent_execution_is_serial
         order_source=_Orders(first_order, second_order),
         quote_source=source,
         account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
     )
 
     results = await asyncio.gather(
@@ -515,7 +585,7 @@ async def test_same_order_different_fill_identity_is_rejected_by_registry() -> N
         _quote(
             quote_id="quote-2",
             event_id="event-2",
-            event_time=NOW + timedelta(milliseconds=1),
+            event_time=NOW - timedelta(milliseconds=1),
         )
     )
     source = _QuoteSource((first_snapshot,))
@@ -528,6 +598,7 @@ async def test_same_order_different_fill_identity_is_rejected_by_registry() -> N
         quote_source=source,
         account_execution_port=port,
         fill_registry=registry,
+        session_calendar=SESSION_CALENDAR,
     )
     first = await first_coordinator.execute_order(
         order.order_id,
@@ -539,6 +610,7 @@ async def test_same_order_different_fill_identity_is_rejected_by_registry() -> N
         quote_source=source,
         account_execution_port=port,
         fill_registry=registry,
+        session_calendar=SESSION_CALENDAR,
     )
     assert first.fill_id is not None
     source.snapshots = (second_snapshot,)
@@ -563,6 +635,7 @@ async def test_execute_pending_uses_accepted_fifo_and_skips_non_pending() -> Non
         order_source=_Orders(first, second),
         quote_source=source,
         account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
     )
 
     results = await coordinator.execute_pending(processing_time=NOW + timedelta(seconds=1))
@@ -570,3 +643,238 @@ async def test_execute_pending_uses_accepted_fifo_and_skips_non_pending() -> Non
     assert len(results) == 1
     assert results[0].order_id == first.order_id
     assert port.calls == 1
+
+
+@async_test
+async def test_quote_selection_is_bounded_by_acceptance_time() -> None:
+    order = _pending_order()
+    source = _RecordingQuoteSource(
+        (
+            _snapshot(
+                _quote(
+                    event_time=NOW + timedelta(seconds=1),
+                    available_at=NOW + timedelta(seconds=1),
+                )
+            ),
+        )
+    )
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    result = await _coordinator(order, source, port).execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=2),
+    )
+
+    assert source.as_of == [NOW]
+    assert result.status is ExecutionResultStatus.REJECTED
+    assert result.diagnostic is not None
+    assert result.diagnostic.code == "future_quote"
+    assert port.calls == 0
+
+
+@async_test
+async def test_quote_must_remain_fresh_at_actual_execution_time() -> None:
+    order = _pending_order()
+    source = _QuoteSource((_snapshot(_quote()),))
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    result = await _coordinator(order, source, port).execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=4),
+    )
+
+    assert result.status is ExecutionResultStatus.REJECTED
+    assert result.diagnostic is not None
+    assert result.diagnostic.code == "stale_quote"
+    assert port.calls == 0
+
+
+@async_test
+async def test_first_formal_rejection_is_idempotent_without_quote_reread() -> None:
+    order = _pending_order()
+    source = _QuoteSource((_snapshot(_quote(bid="100.10", ask="100.00")),))
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    coordinator = _coordinator(order, source, port)
+
+    first = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW,
+    )
+    second = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+
+    assert first.status is ExecutionResultStatus.REJECTED
+    assert second == first
+    assert source.calls == 1
+    assert port.calls == 0
+
+
+@async_test
+async def test_invalid_pre_execution_call_does_not_consume_attempt() -> None:
+    order = _pending_order()
+    source = _QuoteSource((_snapshot(_quote()),))
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    coordinator = _coordinator(order, source, port)
+
+    invalid = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW - timedelta(microseconds=1),
+    )
+    valid = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+
+    assert invalid.status is ExecutionResultStatus.REJECTED
+    assert invalid.diagnostic is not None
+    assert invalid.diagnostic.code == "processing_before_acceptance"
+    assert valid.status is ExecutionResultStatus.ACCOUNT_PORT_ACCEPTED
+    assert source.calls == 1
+    assert port.calls == 1
+
+
+@async_test
+async def test_cancelled_account_submission_is_reconciliation_required_and_not_retried() -> None:
+    order = _pending_order()
+    port = _BlockingAccountPort()
+    coordinator = _coordinator(order, _QuoteSource((_snapshot(_quote()),)), port)
+    task = asyncio.create_task(
+        coordinator.execute_order(
+            order.order_id,
+            processing_time=NOW + timedelta(seconds=1),
+        )
+    )
+    await port.started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    repeated = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=2),
+    )
+    assert repeated.status is ExecutionResultStatus.RECONCILIATION_REQUIRED
+    assert repeated.diagnostic is not None
+    assert repeated.diagnostic.code == "account_execution_cancelled"
+    assert port.calls == 1
+
+
+@async_test
+async def test_shared_attempt_store_prevents_cross_coordinator_resubmission() -> None:
+    order = _pending_order()
+    attempts = InMemoryExecutionAttemptStore()
+    first_port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    first = await PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=_QuoteSource((_snapshot(_quote()),)),
+        account_execution_port=first_port,
+        session_calendar=SESSION_CALENDAR,
+        attempt_store=attempts,
+    ).execute_order(order.order_id, processing_time=NOW + timedelta(seconds=1))
+    second_source = _RecordingQuoteSource((_snapshot(_quote()),))
+    second_port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    second = await PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=second_source,
+        account_execution_port=second_port,
+        session_calendar=SESSION_CALENDAR,
+        attempt_store=attempts,
+    ).execute_order(order.order_id, processing_time=NOW + timedelta(seconds=1))
+
+    assert first.status is ExecutionResultStatus.ACCOUNT_PORT_ACCEPTED
+    assert second.status is ExecutionResultStatus.DUPLICATE
+    assert second.fill_id == first.fill_id
+    assert second_source.calls == 0
+    assert second_port.calls == 0
+
+
+@async_test
+async def test_registry_without_submission_evidence_requires_reconciliation() -> None:
+    order = _pending_order()
+    registry = InMemoryFillRegistry()
+    source = _QuoteSource((_snapshot(_quote()),))
+    first_port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    first = await _coordinator(
+        order,
+        source,
+        first_port,
+        fill_registry=registry,
+    ).execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+    assert first.paper_fill is not None
+    # A new coordinator has no shared attempt evidence, while the Fill Registry
+    # still contains the identity.  Registry presence alone is not success.
+    second_source = _RecordingQuoteSource((_snapshot(_quote()),))
+    second = await PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=second_source,
+        account_execution_port=_AccountPort(AccountExecutionStatus.COMMITTED),
+        session_calendar=SESSION_CALENDAR,
+        fill_registry=registry,
+    ).execute_order(order.order_id, processing_time=NOW + timedelta(seconds=1))
+
+    assert second.status is ExecutionResultStatus.RECONCILIATION_REQUIRED
+    assert second.diagnostic is not None
+    assert second.diagnostic.code == "fill_without_submission_evidence"
+
+
+@async_test
+async def test_later_fifo_order_is_blocked_until_earlier_order_has_attempt() -> None:
+    first = _pending_order(_intent(order_id="order-1"))
+    second = replace(_pending_order(_intent(order_id="order-2")), accepted_sequence=2)
+    source = _RecordingQuoteSource((_snapshot(_quote()),))
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    coordinator = PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(second, first),
+        quote_source=source,
+        account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
+    )
+
+    blocked = await coordinator.execute_order(
+        second.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+    assert blocked.status is ExecutionResultStatus.FIFO_BLOCKED
+    assert source.calls == 0
+    assert port.calls == 0
+
+
+def test_coordinator_requires_explicit_session_calendar() -> None:
+    with pytest.raises(ContractViolation, match="session calendar"):
+        PaperExecutionCoordinator(
+            account_id=AccountId("paper-usd"),
+            order_source=_Orders(_pending_order()),
+            quote_source=_QuoteSource((_snapshot(_quote()),)),
+            account_execution_port=_AccountPort(AccountExecutionStatus.COMMITTED),
+            session_calendar=None,
+        )
+
+
+@async_test
+async def test_non_usd_commission_is_rejected_at_coordinator_boundary() -> None:
+    order = _pending_order()
+    policy = QuoteExecutionPolicy(commission_model=ZeroCommissionModel(currency="EUR"))
+    port = _AccountPort(AccountExecutionStatus.COMMITTED)
+    coordinator = PaperExecutionCoordinator(
+        account_id=AccountId("paper-usd"),
+        order_source=_Orders(order),
+        quote_source=_QuoteSource((_snapshot(_quote()),)),
+        account_execution_port=port,
+        session_calendar=SESSION_CALENDAR,
+        execution_policy=policy,
+    )
+    result = await coordinator.execute_order(
+        order.order_id,
+        processing_time=NOW + timedelta(seconds=1),
+    )
+    assert result.status is ExecutionResultStatus.REJECTED
+    assert result.diagnostic is not None
+    assert result.diagnostic.code == "non_usd_commission_currency"
+    assert port.calls == 0

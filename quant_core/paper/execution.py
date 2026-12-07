@@ -439,6 +439,30 @@ class QuoteExecutionPolicy:
             quality_assessment=assessment,
         )
 
+    def validate_quote(
+        self,
+        intent: PaperOrderIntent,
+        quote: PaperQuote,
+        processing_time: datetime,
+        *,
+        connection_state: MarketDataConnectionState | ConnectionState | None = None,
+        quality_assessment: MarketEventAssessment | None = None,
+    ) -> Diagnostic | None:
+        """Validate one quote without calculating commission or slippage.
+
+        Coordinators use this second, cost-free check when execution is
+        delayed after the acceptance-time decision.  It preserves the same
+        freshness and point-in-time rules without repricing the candidate.
+        """
+
+        return self._validate_quote(
+            intent,
+            quote,
+            processing_time,
+            connection_state or self.connection_state,
+            quality_assessment,
+        )
+
     def _validate_quote(
         self,
         intent: PaperOrderIntent,

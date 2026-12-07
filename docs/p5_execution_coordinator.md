@@ -72,7 +72,9 @@ provide the financial implementation later.
   attempt;
 - `ACCOUNT_PORT_NOT_COMMITTED`: the account port definitively did not commit;
 - `RECONCILIATION_REQUIRED`: the account port or boundary result is unknown;
-- `IDENTITY_CONFLICT`: an immutable identity was reused with different content.
+- `IDENTITY_CONFLICT`: an immutable identity was reused with different content;
+- `FIFO_BLOCKED`: an earlier pending order must be attempted first; this is not
+  an execution attempt and does not consume the later order's idempotency slot.
 
 Every result preserves the order, Fill, decision and diagnostic context that is
 available. An account-port exception is treated as unknown, never as success.
@@ -97,13 +99,61 @@ Canceled, terminal and `RECONCILIATION_REQUIRED` orders are rejected before
 quote or account-port work. Missing, stale, future, crossed, wrong-instrument,
 Last-only, disconnected, recovering and sequence-gap data fail closed.
 
+## P5-03-05-02 final review hardening
+
+The coordinator applies two distinct point-in-time checks. The quote source is
+queried as of `accepted_at`, so a quote whose `available_at` is later than
+acceptance can never create a decision. The selected quote is then validated
+again at the actual execution processing time without recalculating commission
+or slippage. It is rejected if it has become stale, future or outside the
+explicit exchange session. Quote event time, availability time, source,
+instrument, payload identity and Quote ID are checked as one snapshot identity
+before policy evaluation.
+
+An explicit `ExchangeCalendar` is mandatory. Missing calendar information fails
+closed. The same calendar is applied at acceptance and execution, including
+regular-session, DST, holiday, early-close and halt behavior. Pre-market,
+post-market and halted quotes do not qualify.
+
+`InMemoryExecutionAttemptStore` records the first formal rejection as well as
+an account-port attempt. A repeat returns that original result without reading
+quotes, rerunning the policy or calling the account port. The store is
+process-local and may be shared by multiple coordinator instances; it is not
+restart-durable evidence. A coordinator-local `asyncio.Lock` does not replace
+the future account-level writer/transaction boundary.
+
+Account submission is marked in-flight before the await. Normal exceptions,
+invalid port result objects, identity mismatches and unknown outcomes become
+explicit non-success evidence. `asyncio.CancelledError` records
+`RECONCILIATION_REQUIRED` and is re-raised, preserving task cancellation.
+Neither unknown nor cancelled submission is automatically retried or assigned
+a new Fill ID.
+
+The in-memory Fill Registry is not submission evidence. If it contains a Fill
+but the shared attempt store has no account submission result, the coordinator
+returns `RECONCILIATION_REQUIRED`, not success or an unverified duplicate.
+Eligible decisions must also carry USD commission currency for the USD paper
+account.
+
+Execution requests are internally ordered by account-assigned
+`accepted_sequence`, then `order_id`. A later pending order returns
+`FIFO_BLOCKED` until an earlier pending order has a formal attempt. A blocked
+request does not consume its own execution attempt. An unresolved earlier
+account outcome continues to block later financial execution. This local
+ordering is only a precondition; the future P5-04/P5-05 account port must
+re-read the current order, account, strategy, accepted sequence and version
+inside the same serialized account transaction used for reservations,
+cancellation/Kill Switch checks and the append-only ledger.
+
 ## Idempotency and concurrency
 
-The coordinator has an instance-local async lock and remembers the first
-candidate/attempt for each order. Repeating an order therefore does not call
-the quote source, rerun the policy, recalculate commission/slippage or call
-the account port a second time. A prior unknown or non-committed result is
-returned with its original Fill identity; no automatic retry is performed.
+The coordinator has an instance-local async lock and uses an
+`InMemoryExecutionAttemptStore` for first-attempt evidence. The store can be
+shared across coordinator instances within one process. Repeating an order
+therefore does not call the quote source, rerun the policy, recalculate
+commission/slippage or call the account port a second time. A prior unknown or
+non-committed result is returned with its original Fill identity; no automatic
+retry is performed.
 
 The shared `InMemoryFillRegistry` additionally detects:
 
@@ -148,6 +198,11 @@ The coordinator unit tests cover:
 - account-port exceptions and returned identity mismatches;
 - same-order different Fill identity conflict;
 - FIFO pending-order selection.
+- acceptance-time quote causality and execution-time freshness revalidation;
+- first rejection idempotency and invalid pre-execution non-consumption;
+- cancellation propagation and unknown-result replay;
+- shared attempt evidence versus Fill Registry-only evidence;
+- FIFO blocking, explicit calendar requirement and USD commission enforcement.
 
 ## Known limitations and next boundaries
 
