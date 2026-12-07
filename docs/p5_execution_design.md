@@ -286,3 +286,27 @@ An execution coordinator may be added only behind an explicit account
 execution port. Durable `PaperOrder -> FILLED` requires the P5-04/P5-05
 account transaction to commit the Fill, ledger, reservation release and status
 event together. No Python business code was changed by this design gate.
+
+## P5-03-05-02 execution coordinator
+
+`PaperExecutionCoordinator` now connects accepted FIFO `PENDING` snapshots to
+the existing quality-gated `QuoteExecutionPolicy`, immutable PaperFill
+conversion and an explicit asynchronous `AccountExecutionPort`. It accepts
+caller-supplied `QuoteSnapshot` values that retain the quality assessment and
+stream-local `ACTIVE` state. It does not access a provider SDK, database,
+reservation, account balance or ledger.
+
+Coordinator outcomes deliberately do not include `FILLED`:
+
+- `ACCOUNT_PORT_ACCEPTED` means only that the injected port returned its test
+  `COMMITTED` classification;
+- `DUPLICATE` preserves the first Fill identity without repeating policy or
+  account-port work;
+- `ACCOUNT_PORT_NOT_COMMITTED`, `RECONCILIATION_REQUIRED` and
+  `IDENTITY_CONFLICT` are non-success fail-closed outcomes;
+- quote, order, session, quality and Fill-contract failures are `REJECTED`.
+
+An account-port exception is treated as an unknown result. The coordinator
+never changes an order status, appends an event, creates a second Fill ID or
+automatically retries an unknown outcome. The full interface and test matrix
+are documented in `docs/p5_execution_coordinator.md`.

@@ -4,8 +4,9 @@
 
 This document is the design gate for the next quote-driven paper execution
 integration. It is based on the actual P5-03-01 through P5-03-04 code and the
-approved P5 technical decisions. This task changes documentation only. It
-does not add an execution coordinator, account mutation, reservations,
+approved P5 technical decisions. The design gate changed documentation only;
+the separately authorized P5-03-05-02 implementation now adds only the pure
+coordinator boundary. It does not add account mutation, reservations,
 PostgreSQL persistence, a migration, an API, a provider connection or a live
 trading path.
 
@@ -43,6 +44,10 @@ accepted PENDING order
   -> account reservation and ledger command
   -> durable order/Fill/ledger commit
 ```
+
+P5-03-05-02 now supplies the pure coordinator portion up to the explicit
+`AccountExecutionPort`. The account, reservation and durable commit portion
+remains intentionally unimplemented.
 
 The current account writer can reach `PENDING`, but cannot safely reach
 `FILLED` because it has no account balance, position, reservation, fill or
@@ -289,7 +294,7 @@ The following split keeps P5-03, P5-04 and P5-05 responsibilities explicit:
 | Subtask | Scope | Gate |
 | --- | --- | --- |
 | P5-03-05-01 | This design review: inspect current boundaries, define coordinator ports, state/identity rules, atomicity and failure semantics. | Complete by this document; no Python changes. |
-| P5-03-05-02 | Pure-Python execution coordinator over accepted orders, quality-gated quote snapshots, `QuoteExecutionPolicy`, candidate conversion and explicit account-execution port. No cash, position, reservation or database mutation. | Coordinator tests prove causality, no duplicate costs, no false `FILLED`, and fail-closed diagnostics. |
+| P5-03-05-02 | Pure-Python execution coordinator over accepted orders, quality-gated quote snapshots, `QuoteExecutionPolicy`, candidate conversion and explicit account-execution port. No cash, position, reservation or database mutation. | Complete; coordinator tests prove causality, no duplicate costs, no false `FILLED`, and fail-closed diagnostics. |
 | P5-03-05-03 | P5-04 account writer extension: shared USD account, cash/position reservations, attribution, minimum risk and Kill Switch integration. | Cash competition, sell reservation and strategy-conflict tests pass. |
 | P5-03-05-04 | P5-05 durable execution transaction: SQLAlchemy models, repositories, Alembic, unique identities, row lock/version checks and append-only ledger/fill/status commit. | PostgreSQL integration, migration, unknown-commit and restart tests pass. |
 | P5-03-05-05 | Integration hardening: recovery, audit/outbox, long-running failure tests and P4 regression. | No duplicate financial effects across restart/failure; P4 remains green. |

@@ -736,7 +736,7 @@ candidate/fact and registry boundaries documented above.
 - No Python, P4, database, `.env`, Docker Volume, provider, API or live
   trading code was changed.
 
-## P5-03-05-01 validation position
+## P5-03-05-01 validation position (historical)
 
 The documentation-only design gate is complete pending human review.
 `P5-03-05-02 — Pure-Python execution coordinator boundary` is the next task,
@@ -744,3 +744,42 @@ but it must not start automatically. The next implementation must use an
 explicit account-execution port, must never report a process-local candidate or
 Fill Registry entry as durable settlement, and must preserve the approved
 quote, FIFO, cost, session, reconciliation and no-partial-fill rules.
+
+## P5-03-05-02 completed — pure execution coordinator
+
+- Added `quant_core/paper/execution_coordinator.py` with
+  `PaperExecutionCoordinator`, `QuoteSnapshot`, `QuoteSnapshotSource`,
+  `PendingOrderSource`, `AccountExecutionPort`, explicit port result statuses
+  and coordinator result statuses.
+- Connected accepted FIFO `PENDING` orders to existing quality assessments,
+  `QuoteExecutionPolicy`, `PaperFillCandidate`, immutable `PaperFill` and the
+  process-local Fill Registry.
+- Added fail-closed handling for terminal/reconciliation orders, invalid or
+  unavailable quotes, provider recovery states, sequence gaps, account-port
+  exceptions, unknown outcomes and returned identity mismatches.
+- Repeated execution does not repeat quote selection, cost calculation or
+  account-port submission. The coordinator never changes order status,
+  appends status history, modifies cash/positions or claims durable settlement.
+- Added 19 coordinator tests, including BUY/SELL pricing, quote failures,
+  duplicate execution, Fill conflicts, concurrent calls, terminal state,
+  recovery/unknown result handling and FIFO processing.
+- No P5-04 reservations/accounting or P5-05 database/Alembic behavior was
+  added. P4 code and semantics remain unchanged.
+
+## P5-03-05-02 validation position
+
+P5-03-05-02 is complete pending human review. The next task is
+`P5-03-05-03 — Shared-account execution boundary`; it must not start
+automatically. The current `ACCOUNT_PORT_ACCEPTED` result is only an injected
+port classification and is never an order `FILLED` state.
+
+## P5-03-05-02 validation record
+
+- Coordinator-focused tests: 19 passed.
+- Full Pytest: 288 passed; 2 PostgreSQL integration tests skipped because
+  PostgreSQL was unavailable locally and remain `NOT_VERIFIED`.
+- Ruff: passed.
+- Mypy: passed with no issues in 74 source files.
+- Cross-process P4 reproducibility script: passed with no failures; compared
+  result fields matched and configured identity variations changed identity.
+- The existing FastAPI/httpx deprecation warning remains non-fatal.

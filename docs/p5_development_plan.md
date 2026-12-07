@@ -25,7 +25,8 @@ live trading.
 | P5-03-03 | P5-03-02 | Quote validation and paper execution policy | Complete; point-in-time Bid/Ask qualification, Decimal pricing, model identity and no-Fill decision tests. |
 | P5-03-04 | P5-03-03 | Paper Fill contracts and idempotency | Complete; immutable candidate/fact conversion, deterministic identity and process-local duplicate/conflict tests. |
 | P5-03-05-01 | P5-03-04 | Execution integration design and transaction-boundary review | Complete; actual component audit, responsibility matrix, atomic commit target, failure/recovery rules and implementation split documented without Python changes. |
-| P5-03-05-02 | P5-03-05-01 | Pure-Python execution coordinator boundary | Next after human review; coordinate accepted orders, quality-gated quotes and candidates without account mutation. |
+| P5-03-05-02 | P5-03-05-01 | Pure-Python execution coordinator boundary | Complete; accepted FIFO orders, quality-gated snapshots, existing policy, Fill contracts and Account Execution Port are connected without account mutation. |
+| P5-03-05-03 | P5-03-05-02 | Shared-account execution boundary | Next after human review; P5-04 reservations, attribution, minimum risk and Kill Switch. |
 | P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next; Ask/Bid, freshness, reservation and ledger tests. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
@@ -106,6 +107,13 @@ minimum risk and Kill Switch behavior. P5-05 owns durable models,
 repositories, migrations, row-lock/version protection, append-only ledger
 commit and state-only recovery. No current in-memory Fill Registry result may
 be reported as a durable `FILLED` order.
+
+P5-03-05-02 is complete. `PaperExecutionCoordinator` provides the pure
+orchestration boundary and `AccountExecutionPort` provides explicit result
+classes for accepted-by-port, duplicate, definitely-not-committed, unknown
+and identity-conflict outcomes. It never mutates order status or account
+state. See `docs/p5_execution_coordinator.md` for the actual contract and
+tests.
 
 ## Human approval gates
 

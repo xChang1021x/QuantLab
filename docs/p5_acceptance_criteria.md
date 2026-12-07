@@ -112,6 +112,13 @@ runs.
 - [x] P5-03-05-01 documents the execution integration graph, coordinator
   boundary, candidate/fact distinction, atomic transaction target, idempotency
   and unknown-commit recovery without adding business code.
+- [x] P5-03-05-02 implements a pure coordinator that connects accepted
+  `PENDING` orders, quality-gated quote snapshots, existing execution policy,
+  PaperFill contracts and an explicit Account Execution Port without account
+  mutation or a false `FILLED` state.
+- [x] P5-03-05-02 treats unknown account-port outcomes as
+  `RECONCILIATION_REQUIRED`, preserves the original identity and does not
+  automatically retry.
 - [ ] Durable PaperFill submission and atomic order/account/ledger integration
   are implemented.
 - [ ] Full Paper execution integration applies these rules atomically with
