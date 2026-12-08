@@ -36,13 +36,16 @@ def _run(args: list[str], *, env: dict[str, str] | None = None) -> subprocess.Co
 def _docker_json(container_name: str) -> dict[str, Any] | None:
     result = _run(["docker", "inspect", "--format", "{{json .}}", container_name])
     if result.returncode != 0:
-        return None
+        stderr = result.stderr.lower()
+        if "no such object" in stderr or "no such container" in stderr:
+            return None
+        raise RuntimeError("Docker identity inspection was unavailable")
     try:
         payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return None
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Docker inspect returned invalid identity data") from exc
     if not isinstance(payload, dict):
-        return None
+        raise RuntimeError("Docker inspect returned invalid identity data")
     return {str(key): value for key, value in payload.items()}
 
 
@@ -81,7 +84,7 @@ def _verify_owned_container(
     labels = payload.get("Config", {}).get("Labels", {})
     ports = payload.get("NetworkSettings", {}).get("Ports", {}).get("5432/tcp") or []
     if (
-        not actual_id.startswith(container_id)
+        actual_id != container_id
         or actual_name != container_name
         or labels.get("quantlab.test_scope") != SCOPE
         or labels.get("quantlab.test_resource_id") != resource_id
@@ -90,6 +93,32 @@ def _verify_owned_container(
         not in {(item.get("HostIp"), item.get("HostPort")) for item in ports}
     ):
         raise RuntimeError("owned PostgreSQL container identity verification failed")
+
+
+def cleanup_owned_container(
+    container_name: str,
+    *,
+    container_id: str,
+    resource_id: str,
+    host_port: int,
+) -> None:
+    """Remove only a currently verified container and prove removal completed."""
+
+    payload = _docker_json(container_name)
+    if payload is None:
+        raise RuntimeError("owned PostgreSQL container could not be inspected before cleanup")
+    _verify_owned_container(
+        payload,
+        container_name=container_name,
+        container_id=container_id,
+        resource_id=resource_id,
+        host_port=host_port,
+    )
+    result = _run(["docker", "rm", "--force", container_name])
+    if result.returncode != 0:
+        raise RuntimeError("owned PostgreSQL container removal failed")
+    if _docker_json(container_name) is not None:
+        raise RuntimeError("owned PostgreSQL container still exists after cleanup")
 
 
 def main() -> int:
@@ -116,6 +145,7 @@ def main() -> int:
     )
     container_id: str | None = None
     host_port: int | None = None
+    exit_code = 1
     try:
         result = _run(
             [
@@ -196,26 +226,22 @@ def main() -> int:
         )
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
-        return result.returncode
+        exit_code = result.returncode
     except (OSError, RuntimeError) as exc:
         print(f"P5 PostgreSQL verification did not run: {exc}", file=sys.stderr)
-        return 1
     finally:
         if container_id is not None:
-            payload = _docker_json(container_name)
-            if payload is not None:
-                try:
-                    _verify_owned_container(
-                        payload,
-                        container_name=container_name,
-                        container_id=container_id,
-                        resource_id=resource_id,
-                        host_port=host_port or 0,
-                    )
-                except RuntimeError:
-                    print("Refusing to clean an unverified Docker resource.", file=sys.stderr)
-                else:
-                    _run(["docker", "rm", "--force", container_name])
+            try:
+                cleanup_owned_container(
+                    container_name,
+                    container_id=container_id,
+                    resource_id=resource_id,
+                    host_port=host_port or 0,
+                )
+            except RuntimeError as exc:
+                print(f"P5 PostgreSQL cleanup failed: {exc}", file=sys.stderr)
+                exit_code = 1
+    return exit_code
 
 
 if __name__ == "__main__":

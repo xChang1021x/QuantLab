@@ -113,3 +113,15 @@ P5-05-04-02-B.
   recovery and concurrency: not implemented here.
 - P5-05-05: not started.
 - Live Trading: disabled.
+
+## R19–R22 final review fixes
+
+The final offline review added migration-time Docker identity revalidation for
+upgrade, downgrade and baseline reset; a fail-closed head fixture without a
+revision-mismatch skip; normalized ORM/PostgreSQL schema parity including
+defaults, foreign-key actions, checks and complete explicit index metadata; and
+verified Docker cleanup with exit-code and post-removal checks. These changes
+do not alter migrations, ORM models, P4 semantics or database data.
+
+The offline scope is complete. PostgreSQL 17 integration remains
+`NOT_VERIFIED`; P5-05-04-02-B and P5-05-05 have not started.

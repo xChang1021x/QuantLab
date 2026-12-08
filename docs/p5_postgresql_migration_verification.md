@@ -167,3 +167,15 @@ and refuses to clean an ambiguous or identity-mismatched target.
   transaction, recovery and concurrency work remain unimplemented.
 - P5-05-05 Persistence Repository has not started.
 - Live Trading remains disabled.
+
+## Final Harness Review R19–R22
+
+Before every destructive migration or reset, the Harness rechecks the complete
+owned Docker and PostgreSQL target. Schema fixtures fail when the prepared
+head is wrong rather than skipping. The normalized schema comparison covers
+semantic defaults, foreign-key actions, checks and explicit index keys/order,
+uniqueness and predicates. Cleanup verifies ownership before removal, checks
+the remove exit code, and proves the container is absent afterward.
+
+These are offline-scope changes only. No Docker container or PostgreSQL
+migration was run for this review.

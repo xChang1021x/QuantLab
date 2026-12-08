@@ -14,17 +14,14 @@ from backend.app.db.models.migration_plan import MIGRATION_INDEXES
 from tests.integration.p5_postgresql_support import (
     MUST_TABLES,
     assert_integrity_failure,
-    current_revision,
+    compare_schema_descriptions,
+    normalized_orm_schema_description,
+    normalized_schema_description,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.p5_schema]
 
 NOW = datetime(2026, 1, 2, 14, 30, tzinfo=UTC)
-
-
-def _require_head(connection) -> None:
-    if current_revision(connection) != "0010_operational_indexes":
-        pytest.skip("The PostgreSQL migration test must run before schema checks")
 
 
 def _insert_account(connection, account_id: str = "acct-1", **overrides: object) -> None:
@@ -122,11 +119,10 @@ def _seed_core(connection) -> None:
     )
 
 
-def test_schema_parity_tables_columns_and_numeric_precision(p5_connection) -> None:
+def test_schema_parity_tables_columns_and_numeric_precision(isolated_constraint_connection) -> None:
     """Compare the live table inventory and frozen financial NUMERIC shape."""
 
-    _require_head(p5_connection)
-    inspector = inspect(p5_connection)
+    inspector = inspect(isolated_constraint_connection)
     assert set(inspector.get_table_names(schema="public")) == MUST_TABLES | {"alembic_version"}
     for table_name in MUST_TABLES:
         actual_columns = {column["name"] for column in inspector.get_columns(table_name)}
@@ -138,11 +134,15 @@ def test_schema_parity_tables_columns_and_numeric_precision(p5_connection) -> No
                 assert column["type"].scale == 10
 
 
-def test_schema_parity_constraints_and_defaults(p5_connection) -> None:
+def test_schema_parity_constraints_and_defaults(isolated_constraint_connection) -> None:
     """Compare live identity, nullability, FK, unique, check and index names."""
 
-    _require_head(p5_connection)
-    inspector = inspect(p5_connection)
+    inspector = inspect(isolated_constraint_connection)
+    differences = compare_schema_descriptions(
+        normalized_schema_description(isolated_constraint_connection),
+        normalized_orm_schema_description(),
+    )
+    assert differences == []
     for table_name, expected_table in Base.metadata.tables.items():
         actual_columns = {
             column["name"]: column
@@ -212,11 +212,12 @@ def test_schema_parity_constraints_and_defaults(p5_connection) -> None:
         assert expected_index_names <= actual_index_names
 
 
-def test_schema_parity_primary_keys_foreign_keys_and_indexes(p5_connection) -> None:
+def test_schema_parity_primary_keys_foreign_keys_and_indexes(
+    isolated_constraint_connection,
+) -> None:
     """Verify key identity constraints and the complete explicit index inventory."""
 
-    _require_head(p5_connection)
-    inspector = inspect(p5_connection)
+    inspector = inspect(isolated_constraint_connection)
     assert inspector.get_pk_constraint("paper_positions")["constrained_columns"] == [
         "account_id",
         "instrument_id",
@@ -235,7 +236,7 @@ def test_schema_parity_primary_keys_foreign_keys_and_indexes(p5_connection) -> N
     }
     expected_indexes = set(MIGRATION_INDEXES["0010"])
     assert expected_indexes <= actual_indexes
-    partial_predicate = p5_connection.execute(
+    partial_predicate = isolated_constraint_connection.execute(
         text(
             "SELECT pg_get_expr(i.indpred, i.indrelid) "
             "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
@@ -249,7 +250,6 @@ def test_schema_parity_primary_keys_foreign_keys_and_indexes(p5_connection) -> N
 def test_account_and_numeric_constraints_return_postgresql_evidence(p5_connection) -> None:
     """Exercise account checks and the real NUMERIC(38,10) boundary."""
 
-    _require_head(p5_connection)
     assert_integrity_failure(
         p5_connection,
         "INSERT INTO paper_accounts VALUES "
@@ -278,7 +278,6 @@ def test_account_and_numeric_constraints_return_postgresql_evidence(p5_connectio
 def test_numeric_special_values_are_rejected(p5_connection, special_value: Decimal) -> None:
     """Database checks must not admit PostgreSQL NUMERIC special values."""
 
-    _require_head(p5_connection)
     with pytest.raises(SQLAlchemyError):
         with p5_connection.begin_nested():
             _insert_account(p5_connection, "numeric-special", cash_balance=special_value)
@@ -287,7 +286,6 @@ def test_numeric_special_values_are_rejected(p5_connection, special_value: Decim
 def test_order_acceptance_pair_and_market_only_constraints(p5_connection) -> None:
     """Acceptance metadata and the market-only order boundary are database checks."""
 
-    _require_head(p5_connection)
     _insert_account(p5_connection)
     p5_connection.execute(
         text(
@@ -331,7 +329,6 @@ def test_order_acceptance_pair_and_market_only_constraints(p5_connection) -> Non
 def test_nullable_composite_fk_and_cross_account_references(p5_connection) -> None:
     """Nullable child identities retain direct account scope and reject mismatches."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     _insert_account(p5_connection, "acct-2")
     p5_connection.execute(
@@ -356,7 +353,6 @@ def test_nullable_composite_fk_and_cross_account_references(p5_connection) -> No
 def test_reservation_constraints_and_unknown_retention(p5_connection) -> None:
     """Reservation bounds reject invalid rows while UNKNOWN may retain resources."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     p5_connection.execute(
         text(
@@ -387,7 +383,6 @@ def test_reservation_constraints_and_unknown_retention(p5_connection) -> None:
 def test_position_cost_basis_and_opening_cash_account_isolation(p5_connection) -> None:
     """Projection cost basis and account-scoped Opening Cash are constrained."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     _insert_account(p5_connection, "acct-2")
     p5_connection.execute(
@@ -475,7 +470,6 @@ def _insert_fill(connection, fill_id: str = "fill-1", **overrides: object) -> No
 def test_fill_and_ledger_identity_constraints(p5_connection) -> None:
     """Fill uniqueness, causal timestamps and Ledger identity are enforced."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     _insert_fill(p5_connection)
     assert_integrity_failure(
@@ -530,7 +524,6 @@ def test_fill_and_ledger_identity_constraints(p5_connection) -> None:
 def test_risk_decision_and_attempt_evidence_constraints(p5_connection) -> None:
     """Rejected risk rows and pre-submit attempt evidence fail closed correctly."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     p5_connection.execute(
         text(
@@ -585,7 +578,6 @@ def test_risk_decision_and_attempt_evidence_constraints(p5_connection) -> None:
 def test_runtime_checkpoint_history_and_watermark_constraints(p5_connection) -> None:
     """Checkpoint history uses history_sequence and rejects reversed watermarks."""
 
-    _require_head(p5_connection)
     _seed_core(p5_connection)
     values = {
         "id": "checkpoint-1",
@@ -636,7 +628,6 @@ def test_runtime_checkpoint_history_and_watermark_constraints(p5_connection) -> 
 def test_transaction_rollback_and_savepoint_isolate_constraint_failure(p5_connection) -> None:
     """A failed DML statement does not retain prior work or poison a savepoint."""
 
-    _require_head(p5_connection)
     _insert_account(p5_connection, "rollback-account")
     assert p5_connection.execute(
         text("SELECT count(*) FROM paper_accounts WHERE account_id = 'rollback-account'")
@@ -659,7 +650,6 @@ def test_transaction_rollback_and_savepoint_isolate_constraint_failure(p5_connec
 def test_ddl_savepoint_rollback_leaves_no_probe_table(p5_connection) -> None:
     """Controlled PostgreSQL DDL rollback leaves no temporary schema object."""
 
-    _require_head(p5_connection)
     with pytest.raises(RuntimeError, match="controlled DDL failure"):
         with p5_connection.begin_nested():
             p5_connection.execute(

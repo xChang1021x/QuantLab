@@ -5,7 +5,9 @@ from __future__ import annotations
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from sqlalchemy import text as sql_text
 from sqlalchemy.engine import make_url
+from sqlalchemy.schema import DefaultClause
 
 from tests.integration import p5_postgresql_support as support
 
@@ -105,6 +107,17 @@ def test_container_guard_fails_closed(mutation, message: str) -> None:
         )
 
 
+def test_container_guard_requires_complete_id() -> None:
+    with pytest.raises(support.HarnessSecurityError, match="ID"):
+        support.validate_container_identity(
+            _container_payload(),
+            container_name="quantlab-p5-migration-test-abc",
+            container_id="container-full",
+            resource_id="resource-abc",
+            expected_host_port=55432,
+        )
+
+
 def test_database_identity_guard_checks_user_database_version_and_topology() -> None:
     support.validate_identity_values(
         (
@@ -172,6 +185,7 @@ def test_upgrade_dispatch_owns_transaction_and_revision(monkeypatch) -> None:
     transaction.__exit__.return_value = False
     config = Mock()
     monkeypatch.setattr(support, "_verify_identity", Mock())
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     monkeypatch.setattr(support, "alembic_config", Mock(return_value=config))
     with patch.object(support.command, "upgrade") as upgrade:
         support.run_upgrade(engine, "0007_fills_risk_events")
@@ -189,6 +203,7 @@ def test_downgrade_dispatch_requires_authorization_and_uses_downgrade(monkeypatc
     transaction.__enter__.return_value = connection
     config = Mock()
     monkeypatch.setattr(support, "_verify_identity", Mock())
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     monkeypatch.setattr(support, "alembic_config", Mock(return_value=config))
     with patch.object(support.command, "upgrade") as upgrade, patch.object(
         support.command, "downgrade"
@@ -208,6 +223,7 @@ def test_upgrade_propagates_error_and_rolls_back_transaction(monkeypatch) -> Non
     transaction.__enter__.return_value = connection
     transaction.__exit__.return_value = False
     monkeypatch.setattr(support, "_verify_identity", Mock())
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     monkeypatch.setattr(support, "alembic_config", Mock(return_value=Mock()))
     failure = RuntimeError("migration failed")
     with patch.object(support.command, "upgrade", side_effect=failure):
@@ -229,6 +245,7 @@ def test_identity_failure_prevents_upgrade_dispatch(monkeypatch) -> None:
         "_verify_identity",
         Mock(side_effect=support.HarnessSecurityError("identity mismatch")),
     )
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     with patch.object(support.command, "upgrade") as upgrade:
         with pytest.raises(support.HarnessSecurityError):
             support.run_upgrade(engine, "head")
@@ -245,7 +262,73 @@ def test_failed_identity_prevents_cleanup_dispatch(monkeypatch) -> None:
         "_verify_identity",
         Mock(side_effect=support.HarnessSecurityError("identity mismatch")),
     )
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     with patch.object(support, "run_downgrade") as downgrade:
         with pytest.raises(support.HarnessSecurityError):
             support.reset_to_baseline(engine)
     downgrade.assert_not_called()
+
+
+def test_runtime_identity_failure_prevents_upgrade_dispatch(monkeypatch) -> None:
+    monkeypatch.setattr(
+        support,
+        "_verify_runtime_target",
+        Mock(side_effect=support.HarnessSecurityError("container identity mismatch")),
+    )
+    engine = Mock()
+    with patch.object(support.command, "upgrade") as upgrade:
+        with pytest.raises(support.HarnessSecurityError):
+            support.run_upgrade(engine, "head")
+    engine.begin.assert_not_called()
+    upgrade.assert_not_called()
+
+
+def test_runtime_identity_failure_prevents_downgrade_dispatch(monkeypatch) -> None:
+    monkeypatch.setattr(
+        support,
+        "_verify_runtime_target",
+        Mock(side_effect=support.HarnessSecurityError("container identity mismatch")),
+    )
+    engine = Mock()
+    with patch.object(support.command, "downgrade") as downgrade:
+        with pytest.raises(support.HarnessSecurityError):
+            support.run_downgrade(engine, "0001_baseline")
+    engine.begin.assert_not_called()
+    downgrade.assert_not_called()
+
+
+def test_runtime_identity_failure_prevents_reset_dispatch(monkeypatch) -> None:
+    monkeypatch.setattr(
+        support,
+        "_verify_runtime_target",
+        Mock(side_effect=support.HarnessSecurityError("container identity mismatch")),
+    )
+    engine = Mock()
+    with patch.object(support, "run_downgrade") as downgrade:
+        with pytest.raises(support.HarnessSecurityError):
+            support.reset_to_baseline(engine)
+    engine.connect.assert_not_called()
+    downgrade.assert_not_called()
+
+
+def test_head_requirement_is_fail_closed() -> None:
+    connection = Mock()
+    with patch.object(support, "current_revision", return_value="0001_baseline"):
+        with pytest.raises(support.HarnessSecurityError, match="head"):
+            support.require_migration_head(connection)
+
+
+def test_schema_expression_normalization_handles_defaults_and_casts() -> None:
+    assert support.normalize_sql_expression("CHECK ((currency = 'USD'::bpchar))") == (
+        "(currency = 'usd')"
+    )
+    assert support.normalize_default_clause(DefaultClause(sql_text("0::bigint"))) == "0"
+    assert support.normalize_default_clause(None) is None
+
+
+def test_schema_comparison_reports_semantic_drift() -> None:
+    actual = {"paper": {"columns": [{"name": "cash", "type": "numeric"}]}}
+    expected = {"paper": {"columns": [{"name": "cash", "type": "text"}]}}
+    differences = support.compare_schema_descriptions(actual, expected)
+    assert differences
+    assert "type" in differences[0]

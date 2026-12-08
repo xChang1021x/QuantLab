@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -17,7 +18,7 @@ from sqlalchemy import Connection, Engine, create_engine, inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.app.db.models.migration_plan import MIGRATION_TABLES
+from backend.app.db.models.migration_plan import MIGRATION_INDEXES, MIGRATION_TABLES
 
 ROOT = Path(__file__).parents[2]
 TEST_DATABASE_ENV = "QUANTLAB_P5_TEST_DATABASE_URL"
@@ -97,7 +98,7 @@ def validate_container_identity(
     """Validate Docker identity, label, state and loopback port mapping."""
 
     actual_id = str(payload.get("Id", ""))
-    if not actual_id or not actual_id.startswith(container_id):
+    if not actual_id or actual_id != container_id:
         raise HarnessSecurityError("Docker container ID does not match the owned resource")
     actual_name = str(payload.get("Name", "")).lstrip("/")
     if actual_name != container_name:
@@ -199,6 +200,12 @@ def _verify_environment(environment_name: str = TEST_DATABASE_ENV) -> URL:
     return url
 
 
+def _verify_runtime_target(environment_name: str = TEST_DATABASE_ENV) -> URL:
+    """Revalidate the complete Docker and PostgreSQL target before destructive DDL."""
+
+    return _verify_environment(environment_name)
+
+
 def _verify_identity(
     connection: Connection,
     *,
@@ -255,6 +262,7 @@ def verified_test_engine() -> Iterator[Engine]:
 def reset_to_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV) -> None:
     """Safely return an owned database to the empty baseline, or fail closed."""
 
+    _verify_runtime_target(environment_name)
     with engine.connect() as connection:
         _verify_identity(connection, environment_name=environment_name)
         current = current_revision(connection)
@@ -268,6 +276,13 @@ def reset_to_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV)
             raise HarnessSecurityError("database did not reach the verified baseline")
         if public_tables(connection):
             raise HarnessSecurityError("business tables remain at the verified baseline")
+
+
+def require_migration_head(connection: Connection) -> None:
+    """Fail closed when a head-prepared fixture does not actually reach head."""
+
+    if current_revision(connection) != "0010_operational_indexes":
+        raise HarnessSecurityError("head fixture did not reach the approved migration head")
 
 
 @pytest.fixture(scope="module")
@@ -289,8 +304,7 @@ def migrated_head_database(verified_test_engine: Engine) -> Iterator[Engine]:
     run_upgrade(verified_test_engine, "head")
     with verified_test_engine.connect() as connection:
         _verify_identity(connection)
-        if current_revision(connection) != "0010_operational_indexes":
-            raise HarnessSecurityError("head fixture did not reach the approved migration head")
+        require_migration_head(connection)
     try:
         yield verified_test_engine
     finally:
@@ -342,7 +356,7 @@ def run_upgrade(
 ) -> None:
     """Run an Alembic upgrade in an explicitly owned transaction."""
 
-    require_destructive_authorization()
+    _verify_runtime_target(environment_name)
     with engine.begin() as connection:
         _verify_identity(connection, environment_name=environment_name)
         command.upgrade(alembic_config(connection), revision)
@@ -353,7 +367,7 @@ def run_downgrade(
 ) -> None:
     """Run an Alembic downgrade in an explicitly owned transaction."""
 
-    require_destructive_authorization()
+    _verify_runtime_target(environment_name)
     with engine.begin() as connection:
         _verify_identity(connection, environment_name=environment_name)
         command.downgrade(alembic_config(connection), revision)
@@ -383,33 +397,228 @@ def public_tables(connection: Connection) -> set[str]:
     )
 
 
-def schema_fingerprint(connection: Connection) -> str:
-    """Return a normalized fingerprint of live tables, keys, checks and indexes."""
+def normalize_sql_expression(expression: object | None) -> str | None:
+    """Normalize PostgreSQL/SQLAlchemy expressions for semantic comparisons."""
+
+    if expression is None:
+        return None
+    normalized = re.sub(r"\s+", " ", str(expression).strip()).lower()
+    normalized = re.sub(r"\s*::\s*[a-z_][a-z0-9_]*(?:\s*\[\])?", "", normalized)
+    normalized = re.sub(r"\bcheck\s*\(", "", normalized)
+    if normalized.endswith(")"):
+        normalized = normalized[:-1].rstrip()
+    return normalized
+
+
+def normalize_default_clause(default: object | None) -> str | None:
+    """Normalize SQLAlchemy DefaultClause and Inspector default values alike."""
+
+    if default is None:
+        return None
+    return normalize_sql_expression(getattr(default, "arg", default))
+
+
+def _type_description(column_type: object) -> dict[str, object | None]:
+    return {
+        "type": re.sub(r"\s+", "", str(column_type).upper()),
+        "precision": getattr(column_type, "precision", None),
+        "scale": getattr(column_type, "scale", None),
+        "length": getattr(column_type, "length", None),
+    }
+
+
+def _normalized_index_details(connection: Connection, table_name: str) -> list[dict[str, object]]:
+    """Read PostgreSQL index keys, direction, uniqueness and predicates."""
+
+    rows = connection.execute(
+        text(
+            "SELECT idx.relname AS name, i.indisunique, "
+            "pg_get_expr(i.indpred, i.indrelid) AS predicate, "
+            "array_agg(pg_get_indexdef(i.indexrelid, key_no, true) "
+            "ORDER BY key_no) AS keys "
+            "FROM pg_index i "
+            "JOIN pg_class idx ON idx.oid = i.indexrelid "
+            "JOIN pg_class tbl ON tbl.oid = i.indrelid "
+            "JOIN pg_namespace ns ON ns.oid = tbl.relnamespace "
+            "CROSS JOIN LATERAL generate_series(1, i.indnkeyatts) AS keys(key_no) "
+            "WHERE ns.nspname = 'public' AND tbl.relname = :table_name "
+            "GROUP BY idx.relname, i.indisunique, i.indpred, i.indrelid"
+        ),
+        {"table_name": table_name},
+    ).mappings()
+    return [
+        {
+            "name": row["name"],
+            "keys": [normalize_sql_expression(key) for key in (row["keys"] or [])],
+            "unique": bool(row["indisunique"]),
+            "predicate": normalize_sql_expression(row["predicate"]),
+        }
+        for row in rows
+        if row["name"] in MIGRATION_INDEXES["0010"]
+    ]
+
+
+def normalized_schema_description(connection: Connection) -> dict[str, object]:
+    """Return a complete normalized description of the live PostgreSQL schema."""
 
     inspector = inspect(connection)
-    inventory: dict[str, Any] = {}
+    inventory: dict[str, object] = {}
     for table_name in sorted(public_tables(connection)):
         columns = []
         for column in inspector.get_columns(table_name, schema="public"):
-            column_type = column["type"]
             columns.append(
                 {
                     "name": column["name"],
-                    "type": str(column_type),
-                    "nullable": column["nullable"],
-                    "default": str(column.get("default")),
-                    "precision": getattr(column_type, "precision", None),
-                    "scale": getattr(column_type, "scale", None),
+                    "type": _type_description(column["type"]),
+                    "nullable": bool(column["nullable"]),
+                    "default": normalize_default_clause(column.get("default")),
+                }
+            )
+        pk = inspector.get_pk_constraint(table_name, schema="public")
+        foreign_keys = [
+            {
+                "name": foreign_key.get("name"),
+                "local_columns": tuple(foreign_key.get("constrained_columns") or ()),
+                "target_table": foreign_key.get("referred_table"),
+                "target_columns": tuple(foreign_key.get("referred_columns") or ()),
+                "on_delete": (foreign_key.get("options") or {}).get("ondelete"),
+                "on_update": (foreign_key.get("options") or {}).get("onupdate"),
+            }
+            for foreign_key in inspector.get_foreign_keys(table_name, schema="public")
+        ]
+        uniques = [
+            {
+                "name": constraint.get("name"),
+                "columns": tuple(constraint.get("column_names") or ()),
+            }
+            for constraint in inspector.get_unique_constraints(table_name, schema="public")
+        ]
+        checks = [
+            {
+                "name": constraint.get("name"),
+                "expression": normalize_sql_expression(constraint.get("sqltext")),
+            }
+            for constraint in inspector.get_check_constraints(table_name, schema="public")
+        ]
+        inventory[table_name] = {
+            "columns": sorted(columns, key=lambda item: str(item["name"])),
+            "primary_key": {
+                "name": pk.get("name"),
+                "columns": tuple(pk.get("constrained_columns") or ()),
+            },
+            "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
+            "unique_constraints": sorted(uniques, key=lambda item: str(item["name"])),
+            "check_constraints": sorted(checks, key=lambda item: str(item["name"])),
+            "indexes": sorted(
+                _normalized_index_details(connection, table_name),
+                key=lambda item: str(item["name"]),
+            ),
+        }
+    return inventory
+
+
+def normalized_orm_schema_description() -> dict[str, object]:
+    """Return the same normalized shape from the authoritative ORM metadata."""
+
+    import backend.app.db.models  # noqa: F401  # register all model tables
+    from backend.app.db.base import Base
+
+    inventory: dict[str, object] = {}
+    for table_name in sorted(Base.metadata.tables):
+        table = Base.metadata.tables[table_name]
+        columns = [
+            {
+                "name": column.name,
+                "type": _type_description(column.type),
+                "nullable": bool(column.nullable),
+                "default": normalize_default_clause(column.server_default),
+            }
+            for column in table.columns
+        ]
+        foreign_keys = [
+            {
+                "name": constraint.name,
+                "local_columns": tuple(element.parent.name for element in constraint.elements),
+                "target_table": constraint.elements[0].target_fullname.split(".")[-2],
+                "target_columns": tuple(
+                    element.target_fullname.split(".")[-1] for element in constraint.elements
+                ),
+                "on_delete": constraint.elements[0].ondelete,
+                "on_update": constraint.elements[0].onupdate,
+            }
+            for constraint in table.foreign_key_constraints
+        ]
+        uniques = [
+            {
+                "name": constraint.name,
+                "columns": tuple(column.name for column in constraint.columns),
+            }
+            for constraint in table.constraints
+            if constraint.__class__.__name__ == "UniqueConstraint"
+        ]
+        checks = [
+            {
+                "name": constraint.name,
+                "expression": normalize_sql_expression(constraint.sqltext),
+            }
+            for constraint in table.constraints
+            if constraint.__class__.__name__ == "CheckConstraint"
+        ]
+        indexes = []
+        for index in table.indexes:
+            postgresql_options = index.dialect_options.get("postgresql", {})
+            indexes.append(
+                {
+                    "name": index.name,
+                    "keys": [
+                        normalize_sql_expression(getattr(expression, "name", expression))
+                        for expression in index.expressions
+                    ],
+                    "unique": bool(index.unique),
+                    "predicate": normalize_sql_expression(postgresql_options.get("where")),
                 }
             )
         inventory[table_name] = {
-            "columns": columns,
-            "pk": inspector.get_pk_constraint(table_name, schema="public"),
-            "foreign_keys": inspector.get_foreign_keys(table_name, schema="public"),
-            "unique": inspector.get_unique_constraints(table_name, schema="public"),
-            "checks": inspector.get_check_constraints(table_name, schema="public"),
-            "indexes": inspector.get_indexes(table_name, schema="public"),
+            "columns": sorted(columns, key=lambda item: str(item["name"])),
+            "primary_key": {
+                "name": table.primary_key.name,
+                "columns": tuple(column.name for column in table.primary_key.columns),
+            },
+            "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
+            "unique_constraints": sorted(uniques, key=lambda item: str(item["name"])),
+            "check_constraints": sorted(checks, key=lambda item: str(item["name"])),
+            "indexes": sorted(indexes, key=lambda item: str(item["name"])),
         }
+    return inventory
+
+
+def compare_schema_descriptions(
+    actual: Mapping[str, object], expected: Mapping[str, object]
+) -> list[str]:
+    """Return semantic schema differences instead of comparing constraint names only."""
+
+    differences: list[str] = []
+
+    def compare(actual_value: object, expected_value: object, path: str) -> None:
+        if isinstance(actual_value, Mapping) and isinstance(expected_value, Mapping):
+            for key in sorted(set(actual_value) | set(expected_value), key=str):
+                if key not in actual_value:
+                    differences.append(f"{path}.{key}: missing actual value")
+                elif key not in expected_value:
+                    differences.append(f"{path}.{key}: unexpected actual value")
+                else:
+                    compare(actual_value[key], expected_value[key], f"{path}.{key}")
+        elif actual_value != expected_value:
+            differences.append(f"{path}: actual={actual_value!r}, expected={expected_value!r}")
+
+    compare(actual, expected, "schema")
+    return differences
+
+
+def schema_fingerprint(connection: Connection) -> str:
+    """Return a SHA-256 fingerprint of the normalized live schema."""
+
+    inventory = normalized_schema_description(connection)
     encoded = json.dumps(inventory, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 

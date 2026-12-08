@@ -1039,3 +1039,19 @@ unavailable. PostgreSQL Integration remains `NOT_VERIFIED`.
 P5-05-04-02-B Actual PostgreSQL Verification is not started. P5-05-05
 Persistence Repository is not started. Durable Account Transaction Integration
 is `NOT_VERIFIED`. Live Trading remains `DISABLED`.
+
+## P5-05-04-02-A Final Harness Review Fixes
+
+R19–R22 are complete for the offline scope. Migration-time Docker identity is
+revalidated before upgrade, downgrade and reset; Schema fixtures fail closed on
+head mismatch; ORM/PostgreSQL schema parity has semantic normalization for
+types, defaults, constraints and explicit indexes; and the verification script
+performs ownership-checked, exit-code-checked, post-removal cleanup. Added
+offline tests cover migration blocking, fixture head failure, schema drift
+normalization and cleanup failure modes.
+
+No Docker container, PostgreSQL database, migration, Volume, `.env`, historical
+Migration or P4 code was changed. P5-05-04-02-A is
+`COMPLETED_FOR_OFFLINE_SCOPE`; P5-05-04-02-B is `NOT_STARTED`;
+PostgreSQL Integration is `NOT_VERIFIED`; P5-05-04 is `NOT_CLOSED`;
+P5-05-05 is `NOT_STARTED`; Live Trading remains `DISABLED`.

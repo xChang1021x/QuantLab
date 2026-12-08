@@ -478,3 +478,16 @@ The following implementation and verification gates remain open:
 - [x] The automation script is implemented but not executed in this package.
 - [ ] Actual PostgreSQL 17 migration, schema, constraint, NUMERIC, rollback,
   downgrade and re-upgrade evidence remains `NOT_VERIFIED`.
+
+## P5-05-04-02-A final Harness review
+
+- [x] Every upgrade, downgrade and baseline reset revalidates the full owned
+  Docker identity and PostgreSQL URL target before Alembic.
+- [x] Head-prepared Schema fixtures fail closed on an unexpected revision;
+  only missing opt-in PostgreSQL configuration is skipped.
+- [x] ORM/PostgreSQL parity normalization covers defaults, types, precision,
+  nullability, PK/FK actions, unique/check expressions, and explicit index
+  keys/order/direction/uniqueness/predicates.
+- [x] Cleanup verifies ownership, remove exit status and post-removal absence;
+  it never removes Volumes or uses Docker Prune.
+- [ ] Actual PostgreSQL 17 verification remains `NOT_VERIFIED`.
