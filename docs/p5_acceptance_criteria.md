@@ -459,3 +459,22 @@ The following implementation and verification gates remain open:
   evidence are `NOT_VERIFIED`.
 - [ ] PostgreSQL repository, durable ledger/account transactions, append-only
   database enforcement and UNKNOWN recovery remain outside this package.
+
+## P5-05-04-02-A Harness Review Fixes
+
+- [x] Database target identity checks compare URL, expected database/user,
+  PostgreSQL 17 topology, Docker container ID, random resource ID, labels,
+  running state and loopback port mapping.
+- [x] URL redirection parameters are rejected and no default business database
+  fallback exists.
+- [x] Upgrade and downgrade dispatch are separate; cleanup uses explicit
+  downgrade and fails closed on identity or version ambiguity.
+- [x] Alembic receives a caller-owned `engine.begin()` Connection with clear
+  commit/rollback ownership and fresh post-command verification connections.
+- [x] Lifecycle fixtures independently prepare baseline, head, constraints and
+  direct-upgrade databases without collection-order dependence.
+- [x] Offline unit tests cover Harness security, dispatch, transaction entry,
+  failed identity and secret-safe failure paths.
+- [x] The automation script is implemented but not executed in this package.
+- [ ] Actual PostgreSQL 17 migration, schema, constraint, NUMERIC, rollback,
+  downgrade and re-upgrade evidence remains `NOT_VERIFIED`.

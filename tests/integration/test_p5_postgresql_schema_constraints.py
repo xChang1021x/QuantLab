@@ -138,6 +138,80 @@ def test_schema_parity_tables_columns_and_numeric_precision(p5_connection) -> No
                 assert column["type"].scale == 10
 
 
+def test_schema_parity_constraints_and_defaults(p5_connection) -> None:
+    """Compare live identity, nullability, FK, unique, check and index names."""
+
+    _require_head(p5_connection)
+    inspector = inspect(p5_connection)
+    for table_name, expected_table in Base.metadata.tables.items():
+        actual_columns = {
+            column["name"]: column
+            for column in inspector.get_columns(table_name, schema="public")
+        }
+        for expected_column in expected_table.columns:
+            actual_column = actual_columns[expected_column.name]
+            assert actual_column["nullable"] is expected_column.nullable
+            assert str(actual_column["default"]) == str(expected_column.server_default)
+
+        expected_primary_key = [column.name for column in expected_table.primary_key.columns]
+        assert inspector.get_pk_constraint(table_name, schema="public")[
+            "constrained_columns"
+        ] == expected_primary_key
+
+        expected_foreign_keys = {
+            (
+                constraint.name,
+                tuple(element.parent.name for element in constraint.elements),
+                tuple(element.target_fullname for element in constraint.elements),
+            )
+            for constraint in expected_table.foreign_key_constraints
+        }
+        actual_foreign_keys = {
+            (
+                foreign_key["name"],
+                tuple(foreign_key["constrained_columns"]),
+                tuple(
+                    f"{foreign_key['referred_table']}.{column}"
+                    for column in foreign_key["referred_columns"]
+                ),
+            )
+            for foreign_key in inspector.get_foreign_keys(table_name, schema="public")
+        }
+        assert actual_foreign_keys == expected_foreign_keys
+
+        expected_unique_names = {
+            constraint.name
+            for constraint in expected_table.constraints
+            if constraint.__class__.__name__ == "UniqueConstraint" and constraint.name
+        }
+        actual_unique_names = {
+            constraint["name"]
+            for constraint in inspector.get_unique_constraints(table_name, schema="public")
+            if constraint["name"]
+        }
+        assert actual_unique_names == expected_unique_names
+
+        expected_check_names = {
+            constraint.name
+            for constraint in expected_table.constraints
+            if constraint.__class__.__name__ == "CheckConstraint" and constraint.name
+        }
+        actual_check_names = {
+            constraint["name"]
+            for constraint in inspector.get_check_constraints(table_name, schema="public")
+            if constraint["name"]
+        }
+        assert actual_check_names == expected_check_names
+
+        expected_index_names = {index.name for index in expected_table.indexes if index.name}
+        actual_index_names = {
+            index["name"]
+            for index in inspector.get_indexes(table_name, schema="public")
+            if index["name"]
+        }
+        assert expected_index_names <= actual_index_names
+
+
 def test_schema_parity_primary_keys_foreign_keys_and_indexes(p5_connection) -> None:
     """Verify key identity constraints and the complete explicit index inventory."""
 
@@ -254,6 +328,31 @@ def test_order_acceptance_pair_and_market_only_constraints(p5_connection) -> Non
     )
 
 
+def test_nullable_composite_fk_and_cross_account_references(p5_connection) -> None:
+    """Nullable child identities retain direct account scope and reject mismatches."""
+
+    _require_head(p5_connection)
+    _seed_core(p5_connection)
+    _insert_account(p5_connection, "acct-2")
+    p5_connection.execute(
+        text(
+            "INSERT INTO paper_command_records VALUES "
+            "('acct-2', 'cmd-null-order', 'digest-null', 'cancel', NULL, NULL, 'rejected', "
+            "'none', :created, NULL, 0)"
+        ),
+        {"created": NOW},
+    )
+    assert_integrity_failure(
+        p5_connection,
+        "INSERT INTO paper_orders VALUES "
+        "('order-cross-account', 'acct-2', 'cmd-cross', 'client-cross', 'run-1', 'inst-1', "
+        "'buy', 'market', 1, :created, NULL, NULL, 'created', 0, :created)",
+        {"created": NOW},
+        "fk_paper_orders_account_strategy_run",
+        sqlstate="23503",
+    )
+
+
 def test_reservation_constraints_and_unknown_retention(p5_connection) -> None:
     """Reservation bounds reject invalid rows while UNKNOWN may retain resources."""
 
@@ -282,6 +381,44 @@ def test_reservation_constraints_and_unknown_retention(p5_connection) -> None:
         "'active', :now, NULL, 0)",
         {"now": NOW},
         "ck_cash_reservations_remaining_bounds",
+    )
+
+
+def test_position_cost_basis_and_opening_cash_account_isolation(p5_connection) -> None:
+    """Projection cost basis and account-scoped Opening Cash are constrained."""
+
+    _require_head(p5_connection)
+    _seed_core(p5_connection)
+    _insert_account(p5_connection, "acct-2")
+    p5_connection.execute(
+        text(
+            "INSERT INTO paper_positions VALUES "
+            "('acct-1', 'inst-1', 10, 2, 1000, 1, :now)"
+        ),
+        {"now": NOW},
+    )
+    p5_connection.execute(
+        text(
+            "INSERT INTO paper_ledger_entries VALUES "
+            "('opening-acct-1', 'acct-1', 'opening_cash', NULL, NULL, NULL, NULL, 0, 1000, "
+            "0, 0, 0, NULL, 'decimal-v1', :now, :now, 0, 1, 'opening-acct-1')"
+        ),
+        {"now": NOW},
+    )
+    p5_connection.execute(
+        text(
+            "INSERT INTO paper_ledger_entries VALUES "
+            "('opening-acct-2', 'acct-2', 'opening_cash', NULL, NULL, NULL, NULL, 0, 1000, "
+            "0, 0, 0, NULL, 'decimal-v1', :now, :now, 0, 1, 'opening-acct-2')"
+        ),
+        {"now": NOW},
+    )
+    assert_integrity_failure(
+        p5_connection,
+        "INSERT INTO paper_positions VALUES "
+        "('acct-1', 'inst-1', 0, 0, 1, 1, :now)",
+        {"now": NOW},
+        "ck_positions_zero_quantity_zero_basis",
     )
 
 
@@ -362,6 +499,23 @@ def test_fill_and_ledger_identity_constraints(p5_connection) -> None:
         ),
         {"now": NOW},
     )
+    p5_connection.execute(
+        text(
+            "INSERT INTO paper_ledger_entries VALUES "
+            "('ledger-buy-1', 'acct-1', 'buy', 'fill-1', 'order-1', 'run-1', 'inst-1', "
+            "10, -1001, 0, 0, 1001, NULL, 'decimal-v1', :now, :now, 1, 2, 'buy-1')"
+        ),
+        {"now": NOW},
+    )
+    assert_integrity_failure(
+        p5_connection,
+        "INSERT INTO paper_ledger_entries VALUES "
+        "('ledger-buy-2', 'acct-1', 'buy', 'fill-1', 'order-1', 'run-1', 'inst-1', "
+        "10, -1001, 0, 0, 1001, NULL, 'decimal-v1', :now, :now, 1, 3, 'buy-2')",
+        {"now": NOW},
+        "uq_ledger_one_effect_per_fill",
+        sqlstate="23505",
+    )
     assert_integrity_failure(
         p5_connection,
         "INSERT INTO paper_ledger_entries VALUES "
@@ -413,6 +567,19 @@ def test_risk_decision_and_attempt_evidence_constraints(p5_connection) -> None:
         {"now": NOW},
         "ck_attempt_events_candidate_before_submit",
     )
+    for payload_expression in ("NULL", "'null'::jsonb", "'{}'::jsonb"):
+        assert_integrity_failure(
+            p5_connection,
+            "INSERT INTO paper_command_attempt_events VALUES "
+            "('attempt-json', 'attempt-1', 0, 'acct-1', 'cmd-attempt', 'order-1', "
+            "'candidate-1', NULL, 'digest-1', "
+            f"{payload_expression}, 'payload-v1', 'policy-v1', "
+            "'{\"id\":\"slippage\"}'::jsonb, '{\"id\":\"commission\"}'::jsonb, "
+            "'decimal-v1', 'event-1', 'session-1', :now, NULL, 'submitted', NULL, NULL, "
+            "NULL, :now, :now, '{}'::jsonb)",
+            {"now": NOW},
+            "ck_attempt_events_candidate_before_submit",
+        )
 
 
 def test_runtime_checkpoint_history_and_watermark_constraints(p5_connection) -> None:
@@ -435,6 +602,15 @@ def test_runtime_checkpoint_history_and_watermark_constraints(p5_connection) -> 
             "'context-1', 0, :now)"
         ),
         values,
+    )
+    p5_connection.execute(
+        text(
+            "INSERT INTO strategy_runtime_checkpoints VALUES "
+            "('checkpoint-2', 'acct-1', 'run-1', 'strategy-v1', 'contract-v1', 2, 'event-1', "
+            "'provider', 'inst-1', 'event-1', 2, :available, :processing, 'session-1', "
+            "'context-2', 0, :now)"
+        ),
+        {"available": NOW, "processing": NOW, "now": NOW},
     )
     assert_integrity_failure(
         p5_connection,
@@ -478,3 +654,18 @@ def test_transaction_rollback_and_savepoint_isolate_constraint_failure(p5_connec
     assert p5_connection.execute(
         text("SELECT count(*) FROM paper_accounts WHERE account_id = 'rollback-account'")
     ).scalar_one() == 0
+
+
+def test_ddl_savepoint_rollback_leaves_no_probe_table(p5_connection) -> None:
+    """Controlled PostgreSQL DDL rollback leaves no temporary schema object."""
+
+    _require_head(p5_connection)
+    with pytest.raises(RuntimeError, match="controlled DDL failure"):
+        with p5_connection.begin_nested():
+            p5_connection.execute(
+                text("CREATE TABLE p5_ddl_rollback_probe (probe_id integer NOT NULL)")
+            )
+            raise RuntimeError("controlled DDL failure")
+    assert p5_connection.execute(
+        text("SELECT to_regclass('public.p5_ddl_rollback_probe')")
+    ).scalar_one() is None

@@ -97,7 +97,8 @@ P5-05-04-02 adds an opt-in, identity-guarded Harness and SQLAlchemy Connection
 injection for online Alembic commands. The current run could not connect to
 Docker Desktop's Linux Engine, so no online migration was attempted. Evidence
 and rerun instructions are recorded in
-`docs/p5_postgresql_migration_verification.md`.
+`docs/p5_postgresql_migration_verification.md`; the final Harness fixes are
+recorded in `docs/p5_postgresql_harness_review_fixes.md`.
 
 ## P5-05-04-02 plan
 

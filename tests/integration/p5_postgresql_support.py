@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -19,11 +21,20 @@ from backend.app.db.models.migration_plan import MIGRATION_TABLES
 
 ROOT = Path(__file__).parents[2]
 TEST_DATABASE_ENV = "QUANTLAB_P5_TEST_DATABASE_URL"
+DIRECT_DATABASE_ENV = "QUANTLAB_P5_TEST_DIRECT_DATABASE_URL"
 TEST_SCOPE_ENV = "QUANTLAB_P5_TEST_SCOPE"
 TEST_CONTAINER_ENV = "QUANTLAB_P5_TEST_CONTAINER_NAME"
+TEST_CONTAINER_ID_ENV = "QUANTLAB_P5_TEST_CONTAINER_ID"
+TEST_RESOURCE_ID_ENV = "QUANTLAB_P5_TEST_RESOURCE_ID"
+TEST_DATABASE_NAME_ENV = "QUANTLAB_P5_TEST_DATABASE_NAME"
+TEST_DATABASE_USER_ENV = "QUANTLAB_P5_TEST_DATABASE_USER"
+DIRECT_DATABASE_NAME_ENV = "QUANTLAB_P5_TEST_DIRECT_DATABASE_NAME"
 ALLOW_DESTRUCTIVE_ENV = "QUANTLAB_P5_ALLOW_DESTRUCTIVE_MIGRATION_TESTS"
 EXPECTED_SCOPE = "p5-05-04-02"
 DATABASE_PREFIX = "quantlab_p5_migration_test_"
+DISALLOWED_URL_QUERY_KEYS = frozenset(
+    {"database", "dbname", "host", "hostaddr", "port", "service", "user"}
+)
 MUST_TABLES = frozenset(
     table
     for revision, tables in MIGRATION_TABLES.items()
@@ -32,85 +43,190 @@ MUST_TABLES = frozenset(
 )
 
 
-def _required_url() -> URL:
-    raw_url = os.environ.get(TEST_DATABASE_ENV)
+class HarnessSecurityError(RuntimeError):
+    """Raised when a PostgreSQL test target cannot be proven safe."""
+
+
+def require_destructive_authorization() -> None:
+    """Require an explicit process-local authorization for all write tests."""
+
+    if os.environ.get(ALLOW_DESTRUCTIVE_ENV) != "1":
+        raise HarnessSecurityError(
+            f"{ALLOW_DESTRUCTIVE_ENV}=1 is required for PostgreSQL write tests"
+        )
+
+
+def _required_url(environment_name: str = TEST_DATABASE_ENV) -> URL:
+    raw_url = os.environ.get(environment_name)
     if not raw_url:
-        pytest.skip(f"{TEST_DATABASE_ENV} is not set; PostgreSQL integration is NOT_VERIFIED")
+        pytest.skip(f"{environment_name} is not set; PostgreSQL integration is NOT_VERIFIED")
     return make_url(raw_url)
 
 
-def _verify_docker_resource() -> None:
-    container_name = os.environ.get(TEST_CONTAINER_ENV)
-    if not container_name:
-        pytest.fail(
-            f"{TEST_CONTAINER_ENV} is required to prove ownership of the destructive test target"
-        )
+def validate_url_target(
+    url: URL,
+    *,
+    expected_database: str,
+    expected_user: str,
+    expected_host_port: int,
+) -> None:
+    """Reject URL targets that can escape the owned loopback database."""
 
+    if url.host not in {"127.0.0.1", "localhost"}:
+        raise HarnessSecurityError("P5 integration tests require a loopback database host")
+    if url.port != expected_host_port:
+        raise HarnessSecurityError("database URL port does not match the owned Docker mapping")
+    if url.database != expected_database or not expected_database.startswith(DATABASE_PREFIX):
+        raise HarnessSecurityError("database URL does not match the expected dedicated database")
+    if url.username != expected_user:
+        raise HarnessSecurityError("database URL user does not match the expected test user")
+    query_keys = {key.lower() for key in url.query}
+    redirected_keys = query_keys & DISALLOWED_URL_QUERY_KEYS
+    if redirected_keys:
+        raise HarnessSecurityError("database URL contains an unapproved target-redirection option")
+
+
+def validate_container_identity(
+    payload: Mapping[str, Any],
+    *,
+    container_name: str,
+    container_id: str,
+    resource_id: str,
+    expected_host_port: int,
+) -> None:
+    """Validate Docker identity, label, state and loopback port mapping."""
+
+    actual_id = str(payload.get("Id", ""))
+    if not actual_id or not actual_id.startswith(container_id):
+        raise HarnessSecurityError("Docker container ID does not match the owned resource")
+    actual_name = str(payload.get("Name", "")).lstrip("/")
+    if actual_name != container_name:
+        raise HarnessSecurityError("Docker container name does not match the declared resource")
+    labels = payload.get("Config", {}).get("Labels", {})
+    if labels.get("quantlab.test_scope") != EXPECTED_SCOPE:
+        raise HarnessSecurityError("Docker container scope label does not match this task")
+    if labels.get("quantlab.test_resource_id") != resource_id:
+        raise HarnessSecurityError("Docker container resource identity does not match")
+    if payload.get("State", {}).get("Running") is not True:
+        raise HarnessSecurityError("declared Docker container is not running")
+
+    port_bindings = payload.get("NetworkSettings", {}).get("Ports", {}).get("5432/tcp") or []
+    matching_bindings = {
+        (binding.get("HostIp"), int(binding.get("HostPort", "0")))
+        for binding in port_bindings
+    }
+    if ("127.0.0.1", expected_host_port) not in matching_bindings:
+        raise HarnessSecurityError("PostgreSQL port mapping is not the owned loopback mapping")
+
+
+def inspect_owned_container() -> None:
+    """Inspect the declared container without printing Docker output or secrets."""
+
+    container_name = os.environ.get(TEST_CONTAINER_ENV)
+    container_id = os.environ.get(TEST_CONTAINER_ID_ENV)
+    resource_id = os.environ.get(TEST_RESOURCE_ID_ENV)
+    if not container_name or not container_id or not resource_id:
+        raise HarnessSecurityError("container name, container ID and resource ID are required")
     try:
         result = subprocess.run(
-            [
-                "docker",
-                "inspect",
-                "--format",
-                "{{index .Config.Labels \"quantlab.test_scope\"}}|{{.State.Running}}",
-                container_name,
-            ],
+            ["docker", "inspect", "--format", "{{json .}}", container_name],
             check=False,
             capture_output=True,
             text=True,
             timeout=5,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        pytest.fail(f"Docker resource ownership could not be verified: {type(exc).__name__}")
-
+        raise HarnessSecurityError("Docker resource ownership could not be verified") from exc
     if result.returncode != 0:
-        pytest.fail("The declared P5 test container could not be inspected")
-    scope, running = result.stdout.strip().split("|", maxsplit=1)
-    if scope != EXPECTED_SCOPE or running != "true":
-        pytest.fail("The declared PostgreSQL container is not the owned running P5 test resource")
+        raise HarnessSecurityError("the declared P5 test container could not be inspected")
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise HarnessSecurityError("Docker inspect returned invalid identity data") from exc
+    expected_port = int(os.environ["QUANTLAB_P5_TEST_HOST_PORT"])
+    validate_container_identity(
+        payload,
+        container_name=container_name,
+        container_id=container_id,
+        resource_id=resource_id,
+        expected_host_port=expected_port,
+    )
 
 
-def _verify_scope(url: URL) -> None:
+def validate_identity_values(
+    row: tuple[Any, ...], *, expected_database: str, expected_user: str
+) -> None:
+    """Validate database identity returned by PostgreSQL itself."""
+
+    database_name, current_user, server_version, server_address, server_port = row
+    if database_name != expected_database:
+        raise HarnessSecurityError("current_database() does not match the expected database")
+    if current_user != expected_user:
+        raise HarnessSecurityError("current_user does not match the expected test user")
+    if not str(server_version).startswith("PostgreSQL 17."):
+        raise HarnessSecurityError("PostgreSQL major version is not exactly 17")
+    if not server_address or int(server_port) != 5432:
+        raise HarnessSecurityError("PostgreSQL server topology does not match the container")
+
+
+def _expected_database(environment_name: str) -> str:
+    if environment_name == DIRECT_DATABASE_ENV:
+        value = os.environ.get(DIRECT_DATABASE_NAME_ENV)
+    else:
+        value = os.environ.get(TEST_DATABASE_NAME_ENV)
+    if not value:
+        raise HarnessSecurityError("expected dedicated database name is not configured")
+    return value
+
+
+def _verify_environment(environment_name: str = TEST_DATABASE_ENV) -> URL:
+    url = _required_url(environment_name)
+    require_destructive_authorization()
     if os.environ.get(TEST_SCOPE_ENV) != EXPECTED_SCOPE:
-        pytest.fail(f"{TEST_SCOPE_ENV} must equal {EXPECTED_SCOPE!r}")
-    if url.host not in {"127.0.0.1", "localhost"}:
-        pytest.fail("P5 integration tests require a loopback database host")
-    if not url.database or not url.database.startswith(DATABASE_PREFIX):
-        pytest.fail("P5 integration tests require a dedicated database name")
-    if url.database == "quantlab":
-        pytest.fail("The default QuantLab database is not an allowed P5 test target")
-    _verify_docker_resource()
+        raise HarnessSecurityError(f"{TEST_SCOPE_ENV} must equal {EXPECTED_SCOPE!r}")
+    expected_database = _expected_database(environment_name)
+    expected_user = os.environ.get(TEST_DATABASE_USER_ENV)
+    host_port = os.environ.get("QUANTLAB_P5_TEST_HOST_PORT")
+    if not expected_user or not host_port:
+        raise HarnessSecurityError("expected test user and host port are required")
+    validate_url_target(
+        url,
+        expected_database=expected_database,
+        expected_user=expected_user,
+        expected_host_port=int(host_port),
+    )
+    inspect_owned_container()
+    return url
 
 
-def _verify_identity(connection: Connection, *, require_empty: bool = False) -> None:
+def _verify_identity(
+    connection: Connection,
+    *,
+    require_empty: bool = False,
+    environment_name: str = TEST_DATABASE_ENV,
+) -> None:
+    expected_database = _expected_database(environment_name)
+    expected_user = os.environ.get(TEST_DATABASE_USER_ENV)
+    if not expected_database or not expected_user:
+        raise HarnessSecurityError("database identity expectations are not configured")
     row = connection.execute(
         text(
             "SELECT current_database(), current_user, version(), "
             "inet_server_addr()::text, inet_server_port()"
         )
     ).one()
-    database_name, _user, server_version, _server_address, _server_port = row
-    if not str(database_name).startswith(DATABASE_PREFIX):
-        raise AssertionError("connected database is outside the dedicated P5 test namespace")
-    if not str(server_version).startswith("PostgreSQL 17"):
-        raise AssertionError(f"expected PostgreSQL 17, got {server_version!s}")
+    validate_identity_values(
+        tuple(row), expected_database=expected_database, expected_user=expected_user
+    )
 
     if require_empty:
-        business_tables = set(
-            connection.execute(
-                text(
-                    "SELECT table_name FROM information_schema.tables "
-                    "WHERE table_schema = 'public' AND table_name <> 'alembic_version'"
-                )
-            ).scalars()
-        )
+        business_tables = public_tables(connection)
         if business_tables:
-            raise AssertionError(f"test database is not empty: {sorted(business_tables)!r}")
+            raise HarnessSecurityError(f"test database is not empty: {sorted(business_tables)!r}")
 
 
-def _engine_from_environment() -> Engine:
-    url = _required_url()
-    _verify_scope(url)
+def _engine_from_environment(environment_name: str = TEST_DATABASE_ENV) -> Engine:
+    url = _verify_environment(environment_name)
     engine = create_engine(
         url,
         pool_pre_ping=True,
@@ -118,7 +234,7 @@ def _engine_from_environment() -> Engine:
     )
     try:
         with engine.connect() as connection:
-            _verify_identity(connection)
+            _verify_identity(connection, environment_name=environment_name)
     except SQLAlchemyError:
         engine.dispose()
         raise
@@ -126,7 +242,7 @@ def _engine_from_environment() -> Engine:
 
 
 @pytest.fixture(scope="session")
-def p5_test_engine() -> Iterator[Engine]:
+def verified_test_engine() -> Iterator[Engine]:
     """Provide only the explicitly declared, owned PostgreSQL test database."""
 
     engine = _engine_from_environment()
@@ -136,34 +252,69 @@ def p5_test_engine() -> Iterator[Engine]:
         engine.dispose()
 
 
-@pytest.fixture(scope="session")
-def p5_migration_engine(p5_test_engine: Engine) -> Iterator[Engine]:
-    """Provide a fresh database and clean it back to baseline after the suite."""
+def reset_to_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV) -> None:
+    """Safely return an owned database to the empty baseline, or fail closed."""
 
-    if os.environ.get(ALLOW_DESTRUCTIVE_ENV) != "1":
-        pytest.skip(
-            f"{ALLOW_DESTRUCTIVE_ENV}=1 is required for upgrade/downgrade integration tests"
-        )
-    with p5_test_engine.connect() as connection:
-        _verify_identity(connection, require_empty=True)
+    with engine.connect() as connection:
+        _verify_identity(connection, environment_name=environment_name)
+        current = current_revision(connection)
+    if current is None:
+        run_upgrade(engine, "0001_baseline", environment_name=environment_name)
+    elif current != "0001_baseline":
+        run_downgrade(engine, "0001_baseline", environment_name=environment_name)
+    with engine.connect() as connection:
+        _verify_identity(connection, environment_name=environment_name)
+        if current_revision(connection) != "0001_baseline":
+            raise HarnessSecurityError("database did not reach the verified baseline")
+        if public_tables(connection):
+            raise HarnessSecurityError("business tables remain at the verified baseline")
+
+
+@pytest.fixture(scope="module")
+def empty_migration_database(verified_test_engine: Engine) -> Iterator[Engine]:
+    """Prepare an independent baseline database for lifecycle tests."""
+
+    reset_to_baseline(verified_test_engine)
     try:
-        yield p5_test_engine
+        yield verified_test_engine
     finally:
-        with p5_test_engine.connect() as connection:
-            _verify_identity(connection)
-            current = current_revision(connection)
-        if current and current != "0001_baseline":
-            run_migration(p5_test_engine, "0001_baseline")
-        with p5_test_engine.connect() as connection:
-            _verify_identity(connection)
-            _verify_no_business_tables(connection)
+        reset_to_baseline(verified_test_engine)
+
+
+@pytest.fixture(scope="module")
+def migrated_head_database(verified_test_engine: Engine) -> Iterator[Engine]:
+    """Prepare an independent head database for schema and constraint tests."""
+
+    reset_to_baseline(verified_test_engine)
+    run_upgrade(verified_test_engine, "head")
+    with verified_test_engine.connect() as connection:
+        _verify_identity(connection)
+        if current_revision(connection) != "0010_operational_indexes":
+            raise HarnessSecurityError("head fixture did not reach the approved migration head")
+    try:
+        yield verified_test_engine
+    finally:
+        reset_to_baseline(verified_test_engine)
+
+
+@pytest.fixture(scope="module")
+def direct_upgrade_database() -> Iterator[Engine]:
+    """Prepare an independently declared database for direct head upgrade."""
+
+    engine = _engine_from_environment(DIRECT_DATABASE_ENV)
+    reset_to_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
+    try:
+        yield engine
+    finally:
+        reset_to_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
+        engine.dispose()
 
 
 @pytest.fixture
-def p5_connection(p5_test_engine: Engine) -> Iterator[Connection]:
-    """Provide an isolated transaction for one constraint test."""
+def isolated_constraint_connection(migrated_head_database: Engine) -> Iterator[Connection]:
+    """Provide an isolated transaction on a fixture-prepared head database."""
 
-    with p5_test_engine.connect() as connection:
+    with migrated_head_database.connect() as connection:
         transaction = connection.begin()
         try:
             yield connection
@@ -171,28 +322,52 @@ def p5_connection(p5_test_engine: Engine) -> Iterator[Connection]:
             transaction.rollback()
 
 
+@pytest.fixture
+def p5_connection(isolated_constraint_connection: Connection) -> Iterator[Connection]:
+    """Backward-compatible name for the independently prepared constraint connection."""
+
+    yield isolated_constraint_connection
+
+
 def alembic_config(connection: Connection) -> Config:
-    """Build an Alembic config using an already verified SQLAlchemy connection."""
+    """Build Alembic config using an already verified SQLAlchemy connection."""
 
     config = Config(str(ROOT / "alembic.ini"))
     config.attributes["connection"] = connection
     return config
 
 
-def run_migration(engine: Engine, revision: str) -> None:
-    """Run one online Alembic command against the verified test engine."""
+def run_upgrade(
+    engine: Engine, revision: str, *, environment_name: str = TEST_DATABASE_ENV
+) -> None:
+    """Run an Alembic upgrade in an explicitly owned transaction."""
 
-    with engine.connect() as connection:
-        _verify_identity(connection)
+    require_destructive_authorization()
+    with engine.begin() as connection:
+        _verify_identity(connection, environment_name=environment_name)
         command.upgrade(alembic_config(connection), revision)
 
 
+def run_downgrade(
+    engine: Engine, revision: str, *, environment_name: str = TEST_DATABASE_ENV
+) -> None:
+    """Run an Alembic downgrade in an explicitly owned transaction."""
+
+    require_destructive_authorization()
+    with engine.begin() as connection:
+        _verify_identity(connection, environment_name=environment_name)
+        command.downgrade(alembic_config(connection), revision)
+
+
 def current_revision(connection: Connection) -> str | None:
-    """Return the single Alembic version recorded by the test database."""
+    """Return one Alembic version, rejecting an ambiguous version table."""
 
     if not inspect(connection).has_table("alembic_version"):
         return None
-    return connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+    versions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+    if len(versions) > 1:
+        raise HarnessSecurityError("Alembic version state is ambiguous")
+    return versions[0] if versions else None
 
 
 def public_tables(connection: Connection) -> set[str]:
@@ -208,10 +383,35 @@ def public_tables(connection: Connection) -> set[str]:
     )
 
 
-def _verify_no_business_tables(connection: Connection) -> None:
-    unexpected = public_tables(connection)
-    if unexpected:
-        raise AssertionError(f"business tables remain after downgrade: {sorted(unexpected)!r}")
+def schema_fingerprint(connection: Connection) -> str:
+    """Return a normalized fingerprint of live tables, keys, checks and indexes."""
+
+    inspector = inspect(connection)
+    inventory: dict[str, Any] = {}
+    for table_name in sorted(public_tables(connection)):
+        columns = []
+        for column in inspector.get_columns(table_name, schema="public"):
+            column_type = column["type"]
+            columns.append(
+                {
+                    "name": column["name"],
+                    "type": str(column_type),
+                    "nullable": column["nullable"],
+                    "default": str(column.get("default")),
+                    "precision": getattr(column_type, "precision", None),
+                    "scale": getattr(column_type, "scale", None),
+                }
+            )
+        inventory[table_name] = {
+            "columns": columns,
+            "pk": inspector.get_pk_constraint(table_name, schema="public"),
+            "foreign_keys": inspector.get_foreign_keys(table_name, schema="public"),
+            "unique": inspector.get_unique_constraints(table_name, schema="public"),
+            "checks": inspector.get_check_constraints(table_name, schema="public"),
+            "indexes": inspector.get_indexes(table_name, schema="public"),
+        }
+    encoded = json.dumps(inventory, sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def assert_integrity_failure(
@@ -221,7 +421,7 @@ def assert_integrity_failure(
     constraint_name: str,
     sqlstate: str = "23514",
 ) -> None:
-    """Assert one PostgreSQL constraint failure without poisoning the outer transaction."""
+    """Assert one PostgreSQL constraint failure without poisoning the transaction."""
 
     with pytest.raises(SQLAlchemyError) as caught:
         with connection.begin_nested():

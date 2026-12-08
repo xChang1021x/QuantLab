@@ -223,3 +223,13 @@ temporary database and an explicit destructive-test flag. Docker Desktop's
 Linux Engine was unavailable during this run, so PostgreSQL integration is
 `NOT_VERIFIED`; no container or database was created or modified. P5-05-05
 remains not started.
+
+## P5-05-04-02-A Harness review fixes completed
+
+R13–R18 are complete for the offline scope: target identity and redirection
+guards, explicit upgrade/downgrade dispatch, caller-owned transactions,
+independent lifecycle fixtures, fingerprint/lifecycle coverage, constraint
+evidence and Decimal NUMERIC boundary tests. The executable resource script is
+implemented but was not run because Docker Engine is unavailable. Actual
+PostgreSQL evidence remains `NOT_VERIFIED`; P5-05-04-02-B is the next
+authorized execution package and P5-05-05 remains not started.

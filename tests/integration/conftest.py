@@ -7,9 +7,12 @@ from sqlalchemy.orm import Session
 
 from backend.app.db.session import SessionLocal, check_database_connection
 from tests.integration.p5_postgresql_support import (
+    direct_upgrade_database,  # noqa: F401
+    empty_migration_database,  # noqa: F401
+    isolated_constraint_connection,  # noqa: F401
+    migrated_head_database,  # noqa: F401
     p5_connection,  # noqa: F401
-    p5_migration_engine,  # noqa: F401
-    p5_test_engine,  # noqa: F401
+    verified_test_engine,  # noqa: F401
 )
 
 

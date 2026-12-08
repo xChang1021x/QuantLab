@@ -11,7 +11,9 @@ from tests.integration.p5_postgresql_support import (
     _verify_identity,
     current_revision,
     public_tables,
-    run_migration,
+    run_downgrade,
+    run_upgrade,
+    schema_fingerprint,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.p5_migration]
@@ -40,44 +42,71 @@ def _tables_through(revision: str) -> set[str]:
     }
 
 
-def test_postgresql_upgrade_revision_by_revision(p5_migration_engine) -> None:
+def test_postgresql_upgrade_downgrade_and_reupgrade(empty_migration_database) -> None:
     """Upgrade a verified empty database one approved revision at a time."""
 
-    with p5_migration_engine.connect() as connection:
+    with empty_migration_database.connect() as connection:
         _verify_identity(connection, require_empty=True)
-        assert current_revision(connection) is None
+        assert current_revision(connection) == "0001_baseline"
 
-    for revision in REVISION_CHAIN:
-        run_migration(p5_migration_engine, revision)
-        with p5_migration_engine.connect() as connection:
+    for revision in REVISION_CHAIN[1:]:
+        run_upgrade(empty_migration_database, revision)
+        with empty_migration_database.connect() as connection:
             _verify_identity(connection)
             assert current_revision(connection) == revision
             assert public_tables(connection) == _tables_through(revision)
 
-    with p5_migration_engine.connect() as connection:
+    with empty_migration_database.connect() as connection:
         assert public_tables(connection) == MUST_TABLES
+        first_fingerprint = schema_fingerprint(connection)
         assert connection.execute(
             text(
                 "SELECT to_regclass('public.market_data_subscriptions') IS NULL"
             )
         ).scalar_one()
 
+    for revision in reversed(REVISION_CHAIN[1:-1]):
+        run_downgrade(empty_migration_database, revision)
+        with empty_migration_database.connect() as connection:
+            assert current_revision(connection) == revision
+            assert public_tables(connection) == _tables_through(revision)
 
-def test_postgresql_alembic_version_is_single_head(p5_test_engine) -> None:
+    run_downgrade(empty_migration_database, "0001_baseline")
+    with empty_migration_database.connect() as connection:
+        _verify_identity(connection)
+        assert current_revision(connection) == "0001_baseline"
+        assert public_tables(connection) == set()
+
+    run_upgrade(empty_migration_database, "head")
+    with empty_migration_database.connect() as connection:
+        assert current_revision(connection) == "0010_operational_indexes"
+        assert schema_fingerprint(connection) == first_fingerprint
+
+
+def test_postgresql_alembic_version_is_single_head(migrated_head_database) -> None:
     """The live test database exposes exactly one final Alembic version."""
 
-    with p5_test_engine.connect() as connection:
+    with migrated_head_database.connect() as connection:
         _verify_identity(connection)
-        if current_revision(connection) != "0010_operational_indexes":
-            pytest.skip("Run the revision-by-revision migration test first")
+        assert current_revision(connection) == "0010_operational_indexes"
         versions = connection.execute(text("SELECT version_num FROM alembic_version")).all()
         assert versions == [("0010_operational_indexes",)]
 
 
-def test_postgresql_downgrade_cleanup_is_owned_by_fixture(p5_migration_engine) -> None:
-    """The fixture cleanup contract is explicit and leaves no business tables."""
+def test_postgresql_direct_upgrade_matches_lifecycle(
+    migrated_head_database, direct_upgrade_database
+) -> None:
+    """A separately declared empty database reaches the same schema fingerprint."""
 
-    with p5_migration_engine.connect() as connection:
-        if current_revision(connection) != "0010_operational_indexes":
-            pytest.skip("Upgrade test did not reach the migration head")
-        assert public_tables(connection) == MUST_TABLES
+    with migrated_head_database.connect() as lifecycle_connection:
+        lifecycle_fingerprint = schema_fingerprint(lifecycle_connection)
+    run_upgrade(
+        direct_upgrade_database,
+        "head",
+        environment_name="QUANTLAB_P5_TEST_DIRECT_DATABASE_URL",
+    )
+    with direct_upgrade_database.connect() as direct_connection:
+        _verify_identity(direct_connection, environment_name="QUANTLAB_P5_TEST_DIRECT_DATABASE_URL")
+        assert current_revision(direct_connection) == "0010_operational_indexes"
+        assert public_tables(direct_connection) == MUST_TABLES
+        assert schema_fingerprint(direct_connection) == lifecycle_fingerprint

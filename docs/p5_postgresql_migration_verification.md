@@ -16,6 +16,11 @@ The harness requires all of the following before it will write to a database:
 - `QUANTLAB_P5_TEST_CONTAINER_NAME`, whose Docker label
   `quantlab.test_scope` must equal `p5-05-04-02` and whose state must be
   running.
+- `QUANTLAB_P5_TEST_CONTAINER_ID` and `QUANTLAB_P5_TEST_RESOURCE_ID`, both
+  matching the inspected container and its random resource label.
+- `QUANTLAB_P5_TEST_DATABASE_NAME`, `QUANTLAB_P5_TEST_DATABASE_USER` and
+  `QUANTLAB_P5_TEST_HOST_PORT`, matching the live connection and Docker port
+  mapping.
 - A loopback host and database name beginning with
   `quantlab_p5_migration_test_`.
 - `QUANTLAB_P5_ALLOW_DESTRUCTIVE_MIGRATION_TESTS=1` for upgrade/downgrade
@@ -93,6 +98,11 @@ The pending database evidence includes:
 
 No result in these categories is marked passed.
 
+The Harness also has an independent direct-upgrade fixture. It requires a
+separate `QUANTLAB_P5_TEST_DIRECT_DATABASE_URL` and matching
+`QUANTLAB_P5_TEST_DIRECT_DATABASE_NAME`; without that second identity it is
+skipped rather than reusing the lifecycle database.
+
 ## Transaction and append-only scope
 
 The current Harness verifies PostgreSQL migration/schema behavior only. It does
@@ -127,9 +137,14 @@ with a process-local password and URL; do not write them to `.env` or Git:
 ```powershell
 $env:QUANTLAB_P5_TEST_SCOPE = "p5-05-04-02"
 $env:QUANTLAB_P5_TEST_CONTAINER_NAME = "quantlab-p5-migration-test-<unique-suffix>"
+$env:QUANTLAB_P5_TEST_CONTAINER_ID = "<container-id-prefix>"
+$env:QUANTLAB_P5_TEST_RESOURCE_ID = "p5-<random-resource-id>"
+$env:QUANTLAB_P5_TEST_HOST_PORT = "<loopback-port>"
+$env:QUANTLAB_P5_TEST_DATABASE_NAME = "quantlab_p5_migration_test_<suffix>"
+$env:QUANTLAB_P5_TEST_DATABASE_USER = "<test-user>"
 $env:QUANTLAB_P5_ALLOW_DESTRUCTIVE_MIGRATION_TESTS = "1"
 $env:QUANTLAB_P5_TEST_DATABASE_URL = "postgresql+psycopg://<user>:<password>@127.0.0.1:<port>/quantlab_p5_migration_test_<suffix>"
-.venv\Scripts\python.exe -m pytest -m "p5_migration or p5_schema" -q
+.venv\Scripts\python.exe scripts\run_p5_postgresql_migration_verification.py
 ```
 
 The final report must separately record migration, schema, constraint,
@@ -141,6 +156,9 @@ No temporary resource was created in this run, so no resource was removed.
 When the test is run, the session fixture downgrades only the verified owned
 database to `0001_baseline`, checks that no business tables remain, disposes
 connections, and leaves existing QuantLab containers and Volumes untouched.
+
+Cleanup uses an explicit Alembic downgrade command, never an upgrade command,
+and refuses to clean an ambiguous or identity-mismatched target.
 
 ## Remaining blockers
 

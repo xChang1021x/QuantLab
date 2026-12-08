@@ -3,7 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading.
-- Current task: P5-05-04-02 PostgreSQL Migration Integration Harness implemented;
+- Current task: P5-05-04-02-A PostgreSQL Integration Harness review fixes
+  implemented;
   actual PostgreSQL verification is `NOT_VERIFIED` because Docker Engine is
   unavailable.
 - Completed: P5-05-01 Persistence Design Review; P5-05-02 Technical Decision
@@ -1023,3 +1024,18 @@ database, Volume, `.env` or business PostgreSQL configuration was modified.
 
 P5-05-05 Persistence Repository is not started. Durable Account Transaction
 Integration is `NOT_VERIFIED`. Live Trading remains `DISABLED`.
+
+## P5-05-04-02-A Harness Review Fixes
+
+R13–R18 were completed for the offline scope. The Harness now verifies the
+actual owned Docker identity and loopback port mapping, rejects target-
+redirection URL options, separates upgrade from downgrade, owns online
+transactions explicitly, prepares independent migration/head/constraint/direct
+fixtures, compares normalized schema fingerprints, and includes the requested
+constraint and Decimal boundary paths. The temporary-resource automation
+script is implemented but was not executed because Docker Engine is
+unavailable. PostgreSQL Integration remains `NOT_VERIFIED`.
+
+P5-05-04-02-B Actual PostgreSQL Verification is not started. P5-05-05
+Persistence Repository is not started. Durable Account Transaction Integration
+is `NOT_VERIFIED`. Live Trading remains `DISABLED`.
