@@ -491,3 +491,16 @@ The following implementation and verification gates remain open:
 - [x] Cleanup verifies ownership, remove exit status and post-removal absence;
   it never removes Volumes or uses Docker Prune.
 - [ ] Actual PostgreSQL 17 verification remains `NOT_VERIFIED`.
+
+## P5-05-04-02-B actual integration gate
+
+- [ ] Docker Engine is available and the isolated PostgreSQL 17 resource can
+  be created.
+- [ ] Online migrations, downgrade/re-upgrade, direct upgrade, Schema parity,
+  SQLSTATE, NUMERIC and transaction evidence are collected.
+- [ ] Verified temporary-resource cleanup completes successfully.
+- [ ] The earlier offline-only attempt was `NOT_VERIFIED`; no Skip was counted
+  as Passed. The retry reached PostgreSQL and is recorded as `FAILED` below.
+- [ ] Current actual attempt is `FAILED` at `0005 → 0006` because the
+  historical `alembic_version.version_num VARCHAR(32)` cannot store the
+  approved revision identifier; no downstream evidence is claimed.

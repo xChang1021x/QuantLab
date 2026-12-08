@@ -1055,3 +1055,17 @@ Migration or P4 code was changed. P5-05-04-02-A is
 `COMPLETED_FOR_OFFLINE_SCOPE`; P5-05-04-02-B is `NOT_STARTED`;
 PostgreSQL Integration is `NOT_VERIFIED`; P5-05-04 is `NOT_CLOSED`;
 P5-05-05 is `NOT_STARTED`; Live Trading remains `DISABLED`.
+
+## P5-05-04-02-B Actual PostgreSQL Verification attempt
+
+The actual integration Harness ran after Docker Engine became available. The
+temporary PostgreSQL 17 resource was verified and cleaned successfully, but the
+online migration failed at `0005 → 0006`: PostgreSQL returned SQLSTATE `22001`
+(`StringDataRightTruncation`) because the existing `alembic_version.version_num
+VARCHAR(32)` cannot store `0006_commands_history_reservations`. This is a real
+historical Migration/baseline defect. No historical Migration was modified;
+later schema, numeric, transaction and parity evidence is not claimed. Full
+evidence is in `docs/p5_postgresql_actual_verification_report.md`.
+
+P5-05-04-02-B is `FAILED`; P5-05-04 is `NOT_CLOSED`; P5-05-05 is
+`NOT_STARTED`; Live Trading remains `DISABLED`.

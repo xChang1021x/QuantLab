@@ -179,3 +179,13 @@ the remove exit code, and proves the container is absent afterward.
 
 These are offline-scope changes only. No Docker container or PostgreSQL
 migration was run for this review.
+
+## P5-05-04-02-B actual verification attempt
+
+The retry reached real PostgreSQL 17, but the online migration failed at
+`0005 → 0006` with SQLSTATE `22001`: the historical
+`alembic_version.version_num VARCHAR(32)` cannot store
+`0006_commands_history_reservations`. The temporary resource was cleaned by
+the verified Harness. No historical Migration was changed. Therefore
+P5-05-04-02-B is `FAILED` and P5-05-04 remains `NOT_CLOSED`. See
+`docs/p5_postgresql_actual_verification_report.md` for the evidence boundary.

@@ -1,0 +1,72 @@
+# P5-05-04-02-B PostgreSQL 17 Actual Integration Verification
+
+Status: `FAILED` — real PostgreSQL verification reached the migration chain and
+found a historical schema defect.
+
+## Environment
+
+| Item | Result |
+| --- | --- |
+| Branch | `codex/p5-01-paper-trading-architecture` |
+| Baseline | `2ebae93` |
+| Docker CLI | Available, version `27.2.0` |
+| Docker Engine | Available, Server `27.2.0` |
+| PostgreSQL 17 | Container verified; migration reached revision `0006` |
+| Python | `3.12.6` |
+| SQLAlchemy | `2.1.9` |
+| Alembic | `1.20.1` |
+| Psycopg | `3.3.9` |
+| Test database identity | Random dedicated identity verified by Harness; credentials omitted |
+| Temporary container | Created and successfully cleaned by Harness |
+| Volume | No temporary Volume created or modified |
+
+The temporary resource was isolated by the Harness. No business `.env`, Docker
+Compose resource, existing business container, formal database role or existing
+Volume was accessed.
+
+## Migration, schema, numeric and transaction evidence
+
+Online evidence is `FAILED` at the first complete migration blocker:
+
+- `0001` through `0005`: applied successfully in the lifecycle database.
+- `0005` → `0006`: failed with PostgreSQL `StringDataRightTruncation`, SQLSTATE
+  `22001`, because `alembic_version.version_num VARCHAR(32)` cannot store the
+  33-character revision `0006_commands_history_reservations`.
+- Revisions `0006` through `0010`: not completed.
+- Downgrade `0010` to `0001`: not run.
+- Re-upgrade and Schema Fingerprint comparison: not run.
+- Direct Upgrade database: not created.
+- ORM/PostgreSQL parity and 22-table inspection: not run.
+- PostgreSQL constraints, SQLSTATE and savepoint evidence: not run.
+- NUMERIC(38,10), NUMERIC(12,6), overflow, special-value and rounding behavior:
+  not run.
+- Commit, rollback and DDL rollback against PostgreSQL: not run.
+
+Offline tests and metadata checks do not replace this evidence. This is a
+historical Migration/baseline defect; this task did not modify it.
+
+## Cleanup
+
+The Harness performed ownership-checked cleanup after the failed test run. A
+post-run Docker inspection found no temporary `quantlab-p5-migration-test-*`
+container. No Docker prune, database deletion or Volume operation was executed.
+
+## Resume gate
+
+After the historical Migration/baseline defect is reviewed and a separately
+approved fix is prepared, rerun the existing opt-in entry point:
+
+```powershell
+.venv\Scripts\python.exe scripts\run_p5_postgresql_migration_verification.py
+```
+
+The script must create only its random, labeled, loopback-only temporary
+PostgreSQL 17 resource and must complete ownership-checked cleanup before this
+package can be marked complete.
+
+Final state for this attempt:
+
+- P5-05-04-02-B: `FAILED`
+- P5-05-04: `NOT_CLOSED`
+- P5-05-05: `NOT_STARTED`
+- Live Trading: `DISABLED`
