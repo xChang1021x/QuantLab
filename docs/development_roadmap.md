@@ -121,8 +121,15 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-03 | Quote-driven Paper Trading Engine | Pure-Python execution boundary complete; durable settlement remains P5-05 |
 | P5-04 | Shared paper account and risk controls | Pure-Python boundary complete; durable persistence is P5-05 |
 | P5-05-01 | PostgreSQL persistence design review | Complete as documentation; awaiting human approval |
-| P5-05-02 | PostgreSQL models and ordered Alembic migrations | Pending P5-05-01 approval |
-| P5-05-03 | Durable ledger transactions and recovery reconciliation | Pending P5-05-02 |
+| P5-05-02 | Technical decision approval and schema/precision freeze | Pending human approval |
+| P5-05-03 | SQLAlchemy domain models and mappings | Pending P5-05-02 |
+| P5-05-04 | Ordered Alembic migrations | Pending P5-05-03 |
+| P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
+| P5-05-06 | Durable ledger and normalized projections | Pending P5-05-05 |
+| P5-05-07 | Atomic account transactions | Pending P5-05-06 |
+| P5-05-08 | UNKNOWN reconciliation and State-only recovery | Pending P5-05-07 |
+| P5-05-09 | PostgreSQL integration and concurrency tests | Pending P5-05-08 |
+| P5-05-10 | Final persistence acceptance | Pending P5-05-09 |
 | P5-06 | Continuous strategy runtime and recovery | Planned |
 | P5-07 | API, WebSocket and paper workbench | Planned |
 | P5-08 | End-to-end Paper Trading acceptance | Planned |
@@ -154,11 +161,11 @@ session infrastructure. P5-03-01 completed immutable Paper Order, status-event
 and cancellation-command contracts without execution behavior. P5-03-02
 completed the pure-Python Order Manager and Account Writer submission boundary
 with risk injection, accepted-sequence ordering, idempotency, append-only
-status history, cancellation and explicit commit uncertainty. It does not
-implement quote-driven execution, fills, reservations, accounting or
-persistence. P5-03 is next after human review; TD-P5-013 API contract review
-is still required before API implementation, while TD-P5-016/017 remain
-deferred.
+status history, cancellation and explicit commit uncertainty. At that
+historical checkpoint it did not implement quote-driven execution, fills,
+reservations, accounting or persistence. The later P5-03 packages completed
+the pure-Python execution boundary; TD-P5-013 API contract review is still
+required before API implementation, while TD-P5-016/017 remain deferred.
 P5-03-03 completed the pure-Python quote qualification and candidate pricing
 policy; it does not submit orders, create fills or mutate account state.
 P5-03-04 completed the immutable PaperFill Candidate/PaperFill contract and

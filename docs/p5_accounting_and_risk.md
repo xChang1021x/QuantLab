@@ -18,9 +18,9 @@ real broker buying-power model.
 The account distinguishes:
 
 ```text
-cash_balance       = settled/ledger cash projection
-reserved_cash      = accepted buy obligations not yet consumed
-available_cash     = cash_balance - reserved_cash
+cash_balance        = settled/ledger cash projection
+total_reserved_cash = sum(active buy reservations)
+available_cash      = cash_balance - total_reserved_cash
 buying_power       = explicit paper policy, never called broker buying power
 
 position_quantity  = ledger quantity
@@ -66,11 +66,12 @@ For a BUY, the approved reservation is:
 ```text
 reserved_cash = quantity × Ask × (1 + 10 bps) + maximum_commission
 maximum_commission = 0 USD in v1
-available_cash = cash_balance - reserved_cash
+total_reserved_cash = sum(active cash reservations)
+available_cash = cash_balance - total_reserved_cash
 ```
 
-Invariant: the sum of active cash reservations never exceeds available cash;
-reservation and order acceptance occur in one atomic account decision. An
+Invariant: `total_reserved_cash <= cash_balance`; reservation and order
+acceptance occur in one atomic account decision. An
 unlimited-liquidity quote never bypasses this constraint.
 
 For a SELL, the approved reservation is:

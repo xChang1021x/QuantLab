@@ -119,6 +119,12 @@ reapplies commission/slippage or releases an uncertain reservation. The
 process-local `SharedPaperAccountWriter` remains non-durable until P5-05
 implements and verifies this PostgreSQL boundary.
 
+The expanded transaction specification in
+`docs/p5_transaction_design.md` also covers Fill submission unknowns, Kill
+Switch races and projection rebuild. Recovery must account for durable command
+records and execution-attempt identity in addition to order, Fill, ledger,
+reservation and account-version evidence.
+
 Pending cancellation is process-local and only changes an order from
 `PENDING` to `CANCELLED`; it does not release a reservation because no
 reservation exists in P5-03-02. No recovery claim should be made from these

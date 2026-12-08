@@ -126,10 +126,14 @@ integration tests. No database write is part of P5-01-01.
 
 The detailed implementation plan is in
 `docs/p5_persistence_implementation_plan.md`. It is the current P5-05 logical
-schema review and does not authorize model or migration creation. The 17
-reviewed candidate entities are classified there as required, with their
+schema review and does not authorize model or migration creation. The expanded
+22 candidate entities are classified across the design documents with their
 identities, foreign keys, uniqueness/check constraints, indexes, append/update
 policy, Python correspondence and retention policy.
+
+The complete expanded catalog is in `docs/p5_persistence_schema_design.md`,
+and the A–G transaction boundaries, idempotency matrix and recovery ordering
+are in `docs/p5_transaction_design.md`.
 
 The durable source of truth remains the append-only Fill-linked ledger.
 `paper_account_snapshots`, `paper_accounts` and reservation projections are
@@ -146,7 +150,8 @@ human approval gates. The empty `0001_baseline` is preserved; the first
 business migration must be additive and Alembic-managed.
 
 The earlier candidate list also mentions `market_data_subscriptions` and
-`trading_sessions`. They remain possible provider/session infrastructure
-entities from the broader P5 design, but are not part of the 17-entity
-P5-05-01 paper-account persistence baseline unless a later review assigns them
-a concrete owner and migration responsibility.
+`trading_sessions`. In the expanded review, `trading_sessions` is retained as
+a required immutable session-evidence entity because regular-session and
+early-close decisions must remain auditable. `market_data_subscriptions` is
+deferred infrastructure: no P5-05-02 model depends on it until a later review
+assigns it a concrete provider-runtime owner and migration responsibility.

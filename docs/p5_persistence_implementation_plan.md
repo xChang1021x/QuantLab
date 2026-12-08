@@ -33,6 +33,25 @@ State-only Recovery.
 No Python business code, SQLAlchemy model, migration, `.env`, Docker Volume or
 database data was changed by P5-05-01.
 
+## 1.1 P5-03/P5-04 acceptance gap review
+
+The current pure-Python boundary is not equivalent to durable acceptance:
+
+| Review item | Status | Finding / P5-05 prerequisite |
+| --- | --- | --- |
+| Order, Fill and projection lifecycle | `PARTIALLY_IMPLEMENTED` | `SharedPaperAccountWriter.submit_fill()` mutates the in-memory cash/position projection but deliberately leaves the order `PENDING`; a later in-memory cancel can therefore observe a pending order after financial effects. Durable Fill must atomically append Fill, ledger, reservation consumption, projection and `FILLED`. |
+| SELL cash and commission | `NOT_IMPLEMENTED` | The current in-memory SELL branch reduces position and attribution but does not credit sale proceeds or debit commission in `next_cash`. This blocks durable Fill integration until explicitly fixed. |
+| Fill account gates | `PARTIALLY_IMPLEMENTED` | `submit_fill()` rechecks order, identity and reservation, but does not recheck enabled/halted/Kill Switch state. P5-05 must define the authoritative transaction-time execution gate. |
+| UNKNOWN / identity-conflict financial blocking | `PARTIALLY_IMPLEMENTED` | The Coordinator blocks unresolved attempt results, but the shared writer has no durable attempt/reconciliation store and `submit_fill()` does not itself resolve an execution attempt. Durable Account Writer must fail closed on unresolved attempt identity. |
+| Minimum risk connection | `PARTIALLY_IMPLEMENTED` | `MinimumRiskChecker` is independently testable. `SharedPaperAccountWriter` accepts an externally supplied approved `RiskDecision` and validates audit identity, but does not invoke the checker with a live account/session/quote context. P5-05 must persist and transactionally bind the decision to the accepted command. |
+| In-memory atomicity | `PARTIALLY_IMPLEMENTED` | Prepare-then-commit protects most Fill failures, but a failure after projection assignment and before reservation transition could leave partial state. Durable transaction must make all effects one database commit. |
+| Quote recovery and execution qualification | `VERIFIED` at Coordinator boundary | Coordinator checks ACTIVE provider snapshots, acceptance-time causality, quality and session rules. Durable persistence must store the evidence and must not treat historical quality as a current execution grant. |
+| Durable ledger / restart recovery | `NOT_IMPLEMENTED` | No business SQLAlchemy model, repository, ledger, restart replay or reconciliation adapter exists. |
+
+These are implementation prerequisites, not silently repaired in this
+documentation-only task. P5-05-02 must either implement the explicit fixes in
+its scope or block durable Fill work until they are resolved.
+
 ## 2. Entity disposition
 
 The following is the proposed P5-05 logical model. `Required` means required by
@@ -371,3 +390,76 @@ following against PostgreSQL, and preserve all P4/P5 regression suites:
 - unknown commit reconciliation never duplicates financial effects;
 - State-only Replay rebuilds the same projection without re-execution;
 - all audit tables are append-only and projection mismatch pauses the account.
+
+## 11. Expanded review artifacts and Decimal examples
+
+The expanded schema and transaction details are separated into:
+
+- `docs/p5_persistence_schema_design.md` — 22 candidate entities, including
+  command records, normalized position projections, trading sessions and
+  subscription disposition;
+- `docs/p5_transaction_design.md` — identity matrix and transactions A–G,
+  including rejection and projection rebuild.
+
+The following independent examples validate the proposed `NUMERIC(38,10)`
+candidate without freezing it:
+
+1. BUY reservation: `quantity = 10`, `Ask = 100.00`, `10 bps`, maximum
+   commission `1.00`. Execution price is `100.100`; reserved cash is
+   `10 × 100.100 + 1.00 = 1002.000`. Available cash is
+   `cash_balance - total_reserved_cash`, never `cash_balance - available_cash`.
+2. Moving average: buy 100 at `100.00` with commission `1.00`, then 50 at
+   `101.00` with commission `0.50`. Cost basis is
+   `100 × 100 + 1 + 50 × 101 + 0.50 = 15051.50`; quantity is 150 and the
+   exact average is `100.343333333333...`. Ten-place illustrative storage is
+   `100.3433333333`, subject to the pending quantization decision.
+3. SELL PnL: sell 25 at `102.00` with commission `0.25` using the exact average
+   above. Net proceeds are `2549.75`; realized PnL is
+   `25 × (102 - 100.343333333333...) - 0.25 = 41.4166666666...`, illustrated
+   at ten places as `41.4166666667`. Intermediate values are not rounded.
+
+These examples are documentation checks only. Before implementation, the
+approved policy must define Decimal context, persistence quantization,
+PostgreSQL implicit cast/scale behavior and rejection of overflow. Python and
+database round trips must compare canonical Decimal values, not binary floats.
+
+## 12. P5-03/P5-04 actual code findings carried into persistence work
+
+The implementation review identified these blocking or cautionary items; this
+task records them without changing Python:
+
+- `SharedPaperAccountWriter.submit_fill()` currently mutates an in-memory
+  projection while leaving the order `PENDING`; a later cancellation can
+  therefore be inconsistent with the financial effect.
+- Its SELL branch currently does not add sale proceeds to cash or subtract the
+  commission from cash. Durable settlement must not copy this behavior.
+- Fill submission rechecks order/identity/reservation but not account enabled,
+  halted or Kill Switch state.
+- Coordinator attempt blocking is not a durable Account Writer reconciliation
+  store; unresolved UNKNOWN/IDENTITY_CONFLICT must be a transaction-time
+  failure-closed condition.
+- MinimumRiskChecker is independently testable but is not invoked by the
+  Shared Writer with a live context; an externally supplied APPROVED decision
+  is only identity/audit-validated today.
+- In-memory prepare-then-commit is not equivalent to database atomicity; a
+  failure after projection assignment must be impossible to expose in the
+  durable transaction.
+
+P5-05-02 must either implement and test these preconditions or explicitly
+block the affected durable work. They must not be silently marked as P5-04
+complete.
+
+## 13. P5-05 work package split
+
+| Package | Input dependency | Scope | Acceptance / human gate | Explicitly prohibited |
+| --- | --- | --- | --- | --- |
+| P5-05-01 | P5-04 pure boundary | Persistence design review and gap audit. | This document set reviewed; no code. | Models, DDL, DML. |
+| P5-05-02 | Approved P5-05-01 | Technical decision approval and precision/schema freeze. | Owner approves precision, ledger, names, retention, isolation, retries and migration policy. | Auto-approving proposed decisions. |
+| P5-05-03 | P5-05-02 | SQLAlchemy domain models and immutable/ projection mappings. | Model constraints match schema design and import without side effects. | Migration execution, live database writes. |
+| P5-05-04 | P5-05-03 | Alembic revisions from `0001_baseline`. | Fresh upgrade/downgrade tests in disposable PostgreSQL database. | Volume deletion, destructive production downgrade. |
+| P5-05-05 | P5-05-04 | Repositories and command/identity queries. | Cross-process idempotency and append-only constraints verified. | API or broker integration. |
+| P5-05-06 | P5-05-05 | Durable ledger, Fill and normalized projections. | Opening facts, BUY/SELL/fee/PnL replay and integrity checks pass. | Copying current SELL cash bug. |
+| P5-05-07 | P5-05-06 | Atomic Account Writer transactions A–E. | Lock/version/race tests and durable FILLED boundary pass. | Waiting for provider inside transaction. |
+| P5-05-08 | P5-05-07 | UNKNOWN reconciliation and State-only recovery F–G. | Restart, lost response, mismatch and paused-resume tests pass. | New Fill IDs or automatic replay side effects. |
+| P5-05-09 | P5-05-08 | PostgreSQL integration and concurrency suite. | Multi-connection BUY/SELL/Fill/Cancel/Kill Switch tests pass. | Expanding skip scope or claiming unavailable DB evidence. |
+| P5-05-10 | P5-05-09 | Final P5-05 acceptance. | Full regression, migration, recovery and human safety review. | Auto-starting Live Trading or API deployment. |

@@ -892,9 +892,14 @@ records with the dependency boundary:
   the shared writer remains process-local and non-durable.
 - P5-03 quote/order/coordinator behavior is implemented at the pure-Python
   boundary, but durable Fill settlement and `FILLED` remain P5-05 work.
-- Added `docs/p5_persistence_implementation_plan.md` covering all 17 candidate
-  entities, constraints, indexes, retention, precision proposal, ledger,
+- Added `docs/p5_persistence_implementation_plan.md` and the companion schema /
+  transaction plans covering all 22 candidate entities, constraints, indexes,
+  retention, precision proposal, ledger,
   locking, transaction sequences, unknown-commit recovery and Alembic order.
+- Recorded P5-03/P5-04 implementation gaps: pending-order mutation after an
+  in-memory Fill, missing SELL cash/commission update, missing Fill-time account
+  gates, externally supplied minimum-risk approval, and the limits of
+  process-local atomicity.
 - Updated database, recovery, acceptance, development-plan and roadmap records.
 - Preserved approved TD-P5 decisions; no new TD-P5 decision was added.
 

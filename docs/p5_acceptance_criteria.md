@@ -234,7 +234,7 @@ implementation; they are not yet implementation evidence:
 
 - [ ] The empty `0001_baseline` remains unchanged and the business schema is
   added only through ordered Alembic revisions.
-- [ ] All 17 reviewed entities have explicit identity, foreign-key,
+- [ ] All 22 reviewed entities have explicit identity, foreign-key,
   uniqueness, check, index and retention policies.
 - [ ] PostgreSQL `NUMERIC` precision/scale, final quantization and overflow
   handling are approved before models are created.
@@ -248,6 +248,22 @@ implementation; they are not yet implementation evidence:
   State-only Replay never re-executes historical effects.
 - [ ] PostgreSQL migration, concurrency, restart and reconciliation tests pass
   without deleting the existing Volume or data.
+
+## P5-03/P5-04 implementation gap gate
+
+The following are not marked complete by the pure-Python tests and must be
+resolved or explicitly accepted before durable Fill integration:
+
+- [ ] A Fill cannot leave financial effects in memory while the order remains
+  cancellable `PENDING`.
+- [ ] SELL settlement credits proceeds and deducts commission exactly once.
+- [ ] Fill submission rechecks account enabled/halted and Kill Switch state.
+- [ ] Unresolved UNKNOWN/IDENTITY_CONFLICT execution attempts block the
+  durable Account Writer.
+- [ ] MinimumRiskChecker is transactionally bound to the live account/session/
+  quote context rather than trusting an external APPROVED object alone.
+- [ ] Fill, reservation, projection and order lifecycle mutation are atomic
+  across failure and restart boundaries.
 
 ## P5-03-05-03 final review fixes
 

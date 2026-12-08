@@ -30,8 +30,15 @@ live trading.
 | P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Pure-Python execution boundary complete; durable settlement remains P5-05. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Pure-Python boundary complete; durable implementation is P5-05. |
 | P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; human approval required before models/migrations. |
-| P5-05-02 | P5-05-01 | SQLAlchemy models, repositories and ordered Alembic migrations | Pending approval; fresh migration, constraints and compatibility tests pass. |
-| P5-05-03 | P5-05-02 | Durable account transactions, ledger and recovery reconciliation | Pending; PostgreSQL concurrency, atomic Fill and State-only Replay tests pass. |
+| P5-05-02 | P5-05-01 | Technical decision approval and precision/schema freeze | Pending human approval; no automatic approval. |
+| P5-05-03 | P5-05-02 | SQLAlchemy domain models and mappings | Pending; model constraints/import checks pass without side effects. |
+| P5-05-04 | P5-05-03 | Ordered Alembic migrations | Pending; fresh upgrade/downgrade tests pass without destructive operations. |
+| P5-05-05 | P5-05-04 | Persistence repositories and identity queries | Pending; cross-process idempotency tests pass. |
+| P5-05-06 | P5-05-05 | Durable ledger, Fill and normalized projections | Pending; replay and integrity tests pass. |
+| P5-05-07 | P5-05-06 | Atomic Account Writer transactions | Pending; lock/version/race and durable FILLED tests pass. |
+| P5-05-08 | P5-05-07 | UNKNOWN reconciliation and State-only recovery | Pending; restart/lost-response/mismatch tests pass. |
+| P5-05-09 | P5-05-08 | PostgreSQL integration and concurrency tests | Pending; multi-connection scenarios pass. |
+| P5-05-10 | P5-05-09 | Final persistence acceptance | Pending human safety and regression review. |
 | P5-06 | P5-02/P5-04/P5-05 | Strategy runtime, multi-run isolation, checkpoints and recovery | Restart, exception isolation and P4 regression suites pass. |
 | P5-07 | P5-05/P5-06 | REST, WebSocket and React paper workbench | API/UI contract, reconnect and paper-mode labeling tests pass. |
 | P5-08 | All prior packages | Long-running, failure, recovery, audit, backup and P4 regression acceptance | Human acceptance; live trading remains disabled. |
@@ -39,10 +46,11 @@ live trading.
 ## P5-01-03 completed skeleton
 
 The implemented pure-core package is documented in
-`docs/p5_engineering_skeleton.md`. It contains only immutable contracts,
-Protocol ports, validation helpers, error categories and a logging boundary.
-There is no Fake Provider, event loop, execution state, reservation, ledger,
-repository, migration or API. Backend repositories and migrations wait for
+`docs/p5_engineering_skeleton.md`. At the P5-01-03 baseline it contained only
+immutable contracts, Protocol ports, validation helpers, error categories and
+a logging boundary; later P5-02 through P5-04 packages added the deterministic
+Fake Provider, execution boundary, reservations and pure-Python risk/account
+state. Backend repositories, durable ledgers and migrations still wait for
 P5-05.
 
 ## Independent acceptance scenarios
