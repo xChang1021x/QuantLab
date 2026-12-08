@@ -564,6 +564,15 @@ def test_migration_nullable_contract_matches_reviewed_fields() -> None:
     assert re.search(r"^\s*executed_at\s+", attempt, re.MULTILINE)
 
 
+def test_revision_identifiers_fit_alembic_version_column() -> None:
+    """Every persisted revision ID fits the stock VARCHAR(32) version column."""
+
+    revisions = {item.revision: item for item in _script().walk_revisions()}
+    assert revisions["0006_p5_commands"].revision == "0006_p5_commands"
+    assert revisions["0007_fills_risk_events"].down_revision == "0006_p5_commands"
+    assert all(len(revision) <= 32 for revision in revisions)
+
+
 def test_migration_source_does_not_import_current_orm_or_create_metadata() -> None:
     """Historical migrations are explicit and independent of mutable metadata."""
 
