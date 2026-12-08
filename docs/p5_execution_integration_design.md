@@ -391,3 +391,27 @@ This design does not add limit orders, partial fills, stops, broker adapters,
 real credentials, PostgreSQL tables, Alembic migrations, REST/WebSocket
 routes, frontend behavior, live trading, or changes to P4 backtesting
 semantics.
+
+## P5-03-05-03 implementation status
+
+The pure-Python P5-04 boundary is available through
+`SharedPaperAccountWriter`, which implements the existing account execution
+port without changing the coordinator's responsibility. The coordinator
+selects and validates the quote and produces the immutable candidate; the
+shared account writer rechecks the current pending order, account/strategy
+identity, active reservation and current cash/position before applying its
+in-memory projection.
+
+The writer uses one account-level `asyncio.Lock` for process-local
+serialization and assigns accepted sequences through its composed order
+writer. It supports cash and position reservations, strategy attribution,
+minimum risk decisions and the approved Kill Switch behavior. It returns
+explicit committed, duplicate, not-committed, unknown and identity-conflict
+port results. A `COMMITTED` result at this stage means only that the in-memory
+account projection accepted the candidate; it does not mark the PaperOrder
+`FILLED` and is not a durable financial fact.
+
+P5-05 remains responsible for PostgreSQL row locking/version checks, the
+append-only ledger, persistent Fill and status records, unknown database commit
+reconciliation and the atomic durable transition to `FILLED`. The process-local
+lock must not be described as cross-process protection.

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from quant_core.paper.account import AccountCommandResult
 from quant_core.paper.account_writer import CommitOutcome, ReconciliationPhase
+from quant_core.paper.execution import ExecutionDecision
 from quant_core.paper.orders import CancelPaperOrderCommand, PaperOrderIntent
 from quant_core.paper.protocols import AccountWriter, RiskCheck
 from quant_core.paper.risk import RiskDecision, RiskDecisionStatus, RiskEvaluationContext
@@ -43,16 +44,26 @@ class PaperOrderManager:
         processing_time: datetime,
         commit_outcome: CommitOutcome = CommitOutcome.DEFINITELY_COMMITTED,
         reconciliation_phase: ReconciliationPhase = ReconciliationPhase.BEFORE_ACCEPTANCE,
+        execution_decision: ExecutionDecision | None = None,
     ) -> AccountCommandResult:
         """Evaluate risk and submit one intent through the account writer."""
 
         validate_utc_datetime(processing_time, "processing_time")
+        if execution_decision is None:
+            return await self._account_writer.submit_order(
+                intent,
+                risk_evaluator=lambda: self._evaluate_risk(intent, processing_time),
+                accepted_at=processing_time,
+                commit_outcome=commit_outcome,
+                reconciliation_phase=reconciliation_phase,
+            )
         return await self._account_writer.submit_order(
             intent,
             risk_evaluator=lambda: self._evaluate_risk(intent, processing_time),
             accepted_at=processing_time,
             commit_outcome=commit_outcome,
             reconciliation_phase=reconciliation_phase,
+            execution_decision=execution_decision,
         )
 
     async def cancel_order(

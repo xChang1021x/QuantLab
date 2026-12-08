@@ -62,6 +62,7 @@ class AccountWriter(Protocol):
         accepted_at: datetime | None = None,
         commit_outcome: CommitOutcome = CommitOutcome.DEFINITELY_COMMITTED,
         reconciliation_phase: ReconciliationPhase = ReconciliationPhase.BEFORE_ACCEPTANCE,
+        execution_decision: ExecutionDecision | None = None,
     ) -> AccountCommandResult:
         """Submit an intent to a future account writer."""
 

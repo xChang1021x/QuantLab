@@ -201,3 +201,28 @@ runs.
 - [ ] Long-running Paper Trading acceptance passes without real broker access.
 - [ ] Backup/restore and PostgreSQL integration are verified.
 - [ ] Human approval confirms no live order path exists.
+
+## P5-03-05-03 shared-account acceptance
+
+The following pure-Python boundary criteria are implemented and covered by
+unit tests:
+
+- one positive-balance USD long-only account exposes cash, reserved cash and
+  available cash separately;
+- BUY reservations include the validated execution price and configured
+  maximum commission, compete atomically and release on cancel;
+- SELL reservations include account and strategy available quantities and
+  prevent cross-strategy selling;
+- attribution totals equal account positions and duplicate Fill requests do
+  not duplicate financial effects;
+- complete audited minimum-risk approvals are required; missing or failed
+  risk inputs fail closed;
+- Kill Switch blocks new orders, cancels pending orders, releases reservations
+  and requires manual state recheck to resume;
+- in-memory update failures do not publish partial account state;
+- the account execution port remains distinct from durable settlement and does
+  not mark an order `FILLED`.
+
+The following remain unverified until P5-05: PostgreSQL concurrency, durable
+append-only ledger atomicity, restart recovery and unknown database commit
+reconciliation.

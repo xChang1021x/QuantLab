@@ -4,12 +4,20 @@ This package intentionally contains ports and immutable boundary types only.
 It does not connect to a provider, broker, database, or web framework.
 """
 
-from quant_core.paper.account import AccountCommandResult, AccountCommandStatus
+from quant_core.paper.account import (
+    AccountCommandResult,
+    AccountCommandStatus,
+    AccountPositionSnapshot,
+    PaperAccountSnapshot,
+    StrategyPositionSnapshot,
+)
 from quant_core.paper.account_writer import (
     CommitOutcome,
     InMemoryAccountWriter,
     ReconciliationPhase,
+    SharedPaperAccountWriter,
 )
+from quant_core.paper.attribution import StrategyAttributionBook
 from quant_core.paper.clock import ClockObservation, DeterministicPaperClock, PaperClock
 from quant_core.paper.errors import (
     ContractViolation,
@@ -55,6 +63,7 @@ from quant_core.paper.fills import (
     generate_paper_fill_id,
     paper_fill_candidate_from_execution,
 )
+from quant_core.paper.kill_switch import KillSwitchController, KillSwitchState
 from quant_core.paper.logging import (
     AuditLogRecord,
     build_audit_record,
@@ -99,7 +108,19 @@ from quant_core.paper.recovery import (
     RecoveryStatus,
     RuntimeCheckpoint,
 )
-from quant_core.paper.risk import RiskDecision, RiskDecisionStatus, RiskEvaluationContext
+from quant_core.paper.reservations import (
+    Reservation,
+    ReservationBook,
+    ReservationKind,
+    ReservationStatus,
+)
+from quant_core.paper.risk import (
+    MinimumRiskChecker,
+    MinimumRiskLimits,
+    RiskDecision,
+    RiskDecisionStatus,
+    RiskEvaluationContext,
+)
 from quant_core.paper.session import (
     ExplicitExchangeCalendar,
     SessionEventAssessment,
@@ -127,6 +148,7 @@ from quant_core.paper.types import (
 __all__ = [
     "AccountCommandResult",
     "AccountCommandStatus",
+    "AccountPositionSnapshot",
     "CommitOutcome",
     "AccountId",
     "AccountWriter",
@@ -168,6 +190,16 @@ __all__ = [
     "IdentityConflictError",
     "InvalidStateError",
     "InMemoryAccountWriter",
+    "SharedPaperAccountWriter",
+    "PaperAccountSnapshot",
+    "StrategyPositionSnapshot",
+    "StrategyAttributionBook",
+    "Reservation",
+    "ReservationBook",
+    "ReservationKind",
+    "ReservationStatus",
+    "KillSwitchController",
+    "KillSwitchState",
     "InMemoryExecutionAttemptStore",
     "MarketDataProvider",
     "MarketDataConnectionState",
@@ -202,6 +234,8 @@ __all__ = [
     "RecoveryResult",
     "RecoveryStatus",
     "RiskCheck",
+    "MinimumRiskChecker",
+    "MinimumRiskLimits",
     "RiskDecision",
     "RiskDecisionStatus",
     "RiskEvaluationContext",

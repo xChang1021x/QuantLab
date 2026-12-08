@@ -167,3 +167,40 @@ The writer serializes account commands and assigns the accepted sequence after
 risk approval, but this is process-local state and not the durable financial
 source of truth. It must not be interpreted as a substitute for the approved
 PostgreSQL append-only ledger or its transaction boundary.
+
+## P5-03-05-03 pure-Python implementation boundary
+
+The first shared-account boundary is implemented by `SharedPaperAccountWriter`
+and the focused `reservations.py`, `attribution.py`, `risk.py` and
+`kill_switch.py` modules. It provides one explicit USD account, long-only
+positions, account-level `asyncio.Lock` serialization, accepted-sequence order
+submission, cash reservations for BUY orders and position reservations for SELL
+orders. Reservation amounts use the already validated execution price plus the
+configured maximum commission; slippage and commission are not recalculated by
+the account writer.
+
+The account-level position is the financial projection and strategy positions
+are an ownership projection. A SELL can consume only the requesting strategy's
+available attribution. Account and attribution totals are checked in immutable
+snapshots. Duplicate command and Fill identities are idempotent; conflicting
+identities fail closed. Failed Fill preparation uses a prepare-then-commit
+update, so injected exceptions do not publish partial cash, position or
+attribution changes.
+
+`MinimumRiskChecker` requires explicit quantity/notional limits and checks the
+approved minimum gates: account, strategy, session, quote, connection,
+instrument/side, duplicate identities, Kill Switch, available cash/position and
+configured limits. Approved decisions must carry complete immutable audit
+metadata and receive a deterministic identity. This is a minimum pre-trade
+boundary, not the complete P6 risk system.
+
+`KillSwitchController` blocks new orders, cancels pending orders and releases
+reservations without force liquidation. Unknown state remains stopped and
+resume requires manual confirmation plus a caller-supplied state recheck.
+
+This implementation is process-local only. It does not provide PostgreSQL
+locks, durable ledger facts, restart recovery, or a safe durable
+`PENDING -> FILLED` transaction. The coordinator remains the execution
+orchestration boundary and P5-05 must atomically commit Fill, ledger,
+reservation release and order lifecycle state before a durable Fill claim is
+made.

@@ -833,3 +833,31 @@ reported as `NOT_VERIFIED` when PostgreSQL is unavailable.
   PostgreSQL integration tests skipped as NOT_VERIFIED`; Ruff passed; Mypy
   passed with no issues in 74 source files; cross-process reproducibility
   passed; `git diff --check` passed.
+
+## P5-03-05-03 shared account and minimum risk
+
+Implemented the pure-Python shared USD paper-account boundary:
+
+- added immutable account, position, reservation and strategy-attribution
+  projections with Decimal validation;
+- added serialized cash and position reservations, FIFO accepted-order
+  integration, duplicate identity handling and cross-strategy SELL protection;
+- added explicit minimum-risk checks with complete deterministic audit
+  metadata and fail-closed behavior;
+- added account-level Kill Switch activation, pending-order cancellation,
+  reservation release and manual state recheck recovery;
+- added prepare-then-commit in-memory Fill projection updates and duplicate
+  Fill protection without marking an order `FILLED`;
+- retained the existing PaperExecutionCoordinator and AccountExecutionPort
+  boundary; no P4 code, database model, migration, `.env`, provider, broker or
+  live-trading path was changed.
+
+This package is process-local. PostgreSQL row locks/version checks, the
+append-only durable ledger, restart recovery, unknown database commit handling
+and the durable `PENDING -> FILLED` transition remain P5-05 gates.
+
+Validation for this package: full Pytest `321 passed, 2 PostgreSQL integration
+tests skipped as NOT_VERIFIED because PostgreSQL was unavailable`; Ruff passed;
+Mypy passed with no issues in 77 source files; the cross-process P4
+reproducibility script passed with no failures; `git diff --check` passed. The
+existing FastAPI/httpx deprecation warning remains non-fatal.

@@ -26,7 +26,7 @@ live trading.
 | P5-03-04 | P5-03-03 | Paper Fill contracts and idempotency | Complete; immutable candidate/fact conversion, deterministic identity and process-local duplicate/conflict tests. |
 | P5-03-05-01 | P5-03-04 | Execution integration design and transaction-boundary review | Complete; actual component audit, responsibility matrix, atomic commit target, failure/recovery rules and implementation split documented without Python changes. |
 | P5-03-05-02 | P5-03-05-01 | Pure-Python execution coordinator boundary | Complete; accepted FIFO orders, quality-gated snapshots, existing policy, Fill contracts and Account Execution Port are connected without account mutation. |
-| P5-03-05-03 | P5-03-05-02 | Shared-account execution boundary | Next after human review; P5-04 reservations, attribution, minimum risk and Kill Switch. |
+| P5-03-05-03 | P5-03-05-02 | Shared-account execution boundary | Complete for the pure-Python account/risk boundary; durable transaction remains P5-05. |
 | P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next; Ask/Bid, freshness, reservation and ledger tests. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
 | P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
@@ -148,3 +148,14 @@ The corresponding acceptance scenarios are unit-tested, but this does not
 approve P5-04 account reservations or P5-05 durable transactions. The next
 implementation must keep the account port as the single writer boundary and
 re-read current order/account/strategy/version state inside its transaction.
+
+## P5-03-05-03 completion
+
+Completed the process-local shared USD account boundary: cash and position
+reservations, strategy virtual attribution, explicit minimum risk checks,
+account-level serialization, Kill Switch cancellation/release, Fill
+idempotency and atomic prepare-then-commit projection updates. This package
+does not add database models, migrations, durable ledger writes, restart
+recovery or an order `FILLED` transition. P5-05 must replace the in-memory
+writer boundary with the approved PostgreSQL transaction before durable paper
+execution is enabled.
