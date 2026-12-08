@@ -117,6 +117,10 @@ only local fail-closed stopping; durable activation must be verified later.
 9. `0010`: dependent indexes, partial unique indexes and validated operational
    constraints.
 
+P5-05-04-01 implements this ownership plan as explicit Alembic revisions only.
+The existing baseline is unchanged; upgrade and downgrade were validated in
+offline SQL mode. No PostgreSQL migration was executed.
+
 `market_data_subscriptions` remains `DEFERRED`. `0001_baseline` is unchanged.
 Downgrade testing is limited to isolated disposable databases.
 

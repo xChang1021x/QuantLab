@@ -152,3 +152,7 @@ decisions carry command/requested-order/input-snapshot/session/policy evidence.
 Paper orders remain market-only with no unapproved TIF/GTC semantics; Fill
 timestamps preserve quote availability and acceptance causality. The original
 10 tests remain and the R5–R12 static review tests are now included.
+
+P5-05-04-01 now provides the explicit Alembic revisions through
+`0010_operational_indexes`. Offline validation is documented in
+`docs/p5_alembic_migration.md`; this does not constitute PostgreSQL execution.

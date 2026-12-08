@@ -217,3 +217,10 @@ order / risk, reservations, Fill and attempt evidence, ledger and projections,
 then recovery/event constraints. `market_data_subscriptions` remains deferred
 and is not a prerequisite for P5-05. The empty `0001_baseline` remains
 unchanged.
+
+## P5-05-04-01 migration implementation
+
+The explicit Alembic chain is recorded in `docs/p5_alembic_migration.md`.
+Revision 0009 includes the corrected Attempt evidence and RuntimeCheckpoint
+history fields; 0010 owns the operational indexes and Opening Cash partial
+unique index. Offline SQL is validated without connecting to PostgreSQL.

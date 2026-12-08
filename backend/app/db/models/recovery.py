@@ -92,13 +92,14 @@ class StrategyRuntimeCheckpoint(Base):
         ),
         UniqueConstraint(
             "strategy_run_id",
-            "checkpoint_version",
-            name="uq_runtime_checkpoints_run_version",
+            "history_sequence",
+            name="uq_runtime_checkpoints_run_history",
         ),
         CheckConstraint(
             "length(trim(checkpoint_version)) > 0", name="ck_runtime_checkpoint_version"
         ),
         CheckConstraint("source_sequence >= 0", name="ck_runtime_checkpoint_sequence"),
+        CheckConstraint("history_sequence >= 0", name="ck_runtime_checkpoint_history_sequence"),
         CheckConstraint("account_version >= 0", name="ck_runtime_checkpoint_account_version"),
         CheckConstraint(
             "available_watermark <= processing_watermark",
@@ -116,6 +117,11 @@ class StrategyRuntimeCheckpoint(Base):
         non_empty_check("checkpoint_id", "ck_runtime_checkpoint_id_nonempty"),
         Index("ix_runtime_checkpoints_run_version", "strategy_run_id", "checkpoint_version"),
         Index(
+            "ix_runtime_checkpoints_run_history",
+            "strategy_run_id",
+            "history_sequence",
+        ),
+        Index(
             "ix_runtime_checkpoints_source_sequence",
             "source_sequence",
             "available_watermark",
@@ -127,6 +133,7 @@ class StrategyRuntimeCheckpoint(Base):
     strategy_run_id: Mapped[str] = mapped_column(Text, nullable=False)
     strategy_version: Mapped[str] = mapped_column(Text, nullable=False)
     checkpoint_version: Mapped[str] = mapped_column(Text, nullable=False)
+    history_sequence: Mapped[int] = mapped_column(BigInteger, nullable=False)
     last_event_id: Mapped[str] = mapped_column(Text, nullable=False)
     last_event_source: Mapped[str] = mapped_column(Text, nullable=False)
     last_event_instrument_id: Mapped[str] = mapped_column(Text, nullable=False)

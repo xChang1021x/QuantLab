@@ -364,6 +364,10 @@ current graph has no deferred foreign keys: the Attempt Event Ledger FK is in
 constraints and indexes are part of the migration and are tested against a
 fresh PostgreSQL database and the existing empty baseline.
 
+P5-05-04-01 implements the listed chain as explicit revisions through 0010
+and validates upgrade/downgrade SQL offline. PostgreSQL execution, actual
+schema introspection and migration rollback remain P5-05-04-02 work.
+
 Downgrade is allowed only in disposable migration-test databases unless a
 separate destructive-operation approval exists. Production-like downgrade
 must be expand/contract and preserve append-only facts; it must never delete

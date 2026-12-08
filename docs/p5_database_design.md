@@ -193,6 +193,10 @@ is deferred. The model intentionally excludes `time_in_force`/GTC semantics
 from v1 PaperOrder, and runtime/database enforcement is still a future
 Alembic/Repository gate.
 
+P5-05-04-01 adds explicit Alembic ownership for the reviewed schema and keeps
+the append-only database permission boundary unimplemented. Offline SQL
+generation is not PostgreSQL upgrade evidence.
+
 ## Final TD-P5-041 transaction correction
 
 The earlier high-level transaction list is refined for execution attempts:

@@ -70,7 +70,8 @@ class RiskDecision(Base):
         ),
         CheckConstraint(
             "status <> 'approved' OR "
-            "(input_snapshot IS NOT NULL AND input_event_id IS NOT NULL "
+            "(session_id IS NOT NULL AND input_snapshot IS NOT NULL "
+            "AND input_event_id IS NOT NULL "
             "AND quote_id IS NOT NULL AND quantity IS NOT NULL "
             "AND execution_price IS NOT NULL AND notional IS NOT NULL)",
             name="ck_risk_decisions_approved_input_complete",
@@ -87,7 +88,7 @@ class RiskDecision(Base):
     order_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     strategy_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     account_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    session_id: Mapped[str] = mapped_column(Text, nullable=False)
+    session_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     rule_id: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     reason_code: Mapped[str] = mapped_column(Text, nullable=False)

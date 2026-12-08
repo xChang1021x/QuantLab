@@ -209,3 +209,9 @@ keys, ledger/projection constraints, risk input evidence, market-only order
 contract and Fill/reservation causality are covered by metadata tests and
 `docs/p5_sqlalchemy_model_review_fixes.md`. This does not start P5-05-04;
 Alembic and PostgreSQL validation remain the next separately authorized gate.
+
+## P5-05-04-01 completed
+
+Explicit Alembic revisions through `0010_operational_indexes` and offline
+schema tests are complete. P5-05-04-02 is not started; it requires a user-
+authorized isolated PostgreSQL test database and identity/empty-state checks.

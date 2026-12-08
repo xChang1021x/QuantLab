@@ -429,3 +429,17 @@ The following implementation and verification gates remain open:
   evidence, constraints and partial-index compilation.
 - [ ] Alembic execution, PostgreSQL enforcement, Repository transactions,
   append-only permissions and durable UNKNOWN recovery remain NOT_VERIFIED.
+
+## P5-05-04-01 Alembic Migration and Offline Validation
+
+- [x] The unchanged `0001_baseline` is followed by one linear head through
+  explicit revisions `0002`–`0010`.
+- [x] All 22 MUST tables and the reviewed operational indexes are owned once;
+  `market_data_subscriptions` remains absent.
+- [x] Offline upgrade and downgrade SQL generate successfully without a
+  PostgreSQL connection, database write, role change or destructive DDL.
+- [x] Static migration tests verify table/column coverage, types, FK ordering,
+  identity/unique/check constraints, Opening Cash partial uniqueness and
+  reverse downgrade order.
+- [ ] PostgreSQL execution, actual schema introspection, append-only grants,
+  Repository validation and transaction behavior remain NOT_VERIFIED.

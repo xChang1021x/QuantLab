@@ -16,6 +16,7 @@ from backend.app.db.models.financial import (
 from backend.app.db.models.market import MarketDataEvent
 from backend.app.db.models.migration_plan import (
     DEFERRED_FOREIGN_KEYS,
+    MIGRATION_INDEXES,
     MIGRATION_TABLES,
     revision_for_table,
 )
@@ -28,6 +29,7 @@ from backend.app.db.models.risk import RiskDecision, RiskEvent, SystemEvent
 __all__ = [
     "Instrument",
     "DEFERRED_FOREIGN_KEYS",
+    "MIGRATION_INDEXES",
     "MIGRATION_TABLES",
     "MarketDataEvent",
     "PaperAccount",

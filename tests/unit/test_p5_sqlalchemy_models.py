@@ -477,3 +477,49 @@ def test_postgresql_partial_index_compiles_without_connecting() -> None:
     for table in Base.metadata.tables.values():
         for index in table.indexes:
             assert str(CreateIndex(index).compile(dialect=pg_dialect))
+
+
+def test_risk_rejections_can_be_audited_without_a_session() -> None:
+    """Only approved risk decisions require a verified trading session."""
+
+    risk = Base.metadata.tables["risk_decisions"]
+    assert risk.c.session_id.nullable is True
+    assert "session_id is not null" in _constraint_text(
+        "risk_decisions", "ck_risk_decisions_approved_input_complete"
+    )
+
+
+def test_runtime_checkpoint_version_is_not_a_history_uniqueness_key() -> None:
+    """One contract version can produce multiple ordered checkpoint rows."""
+
+    checkpoint = Base.metadata.tables["strategy_runtime_checkpoints"]
+    unique_sets = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in checkpoint.constraints
+        if isinstance(constraint, UniqueConstraint)
+    }
+    assert ("strategy_run_id", "history_sequence") in unique_sets
+    assert ("strategy_run_id", "checkpoint_version") not in unique_sets
+    assert checkpoint.c.history_sequence.nullable is False
+
+
+def test_attempt_evidence_rejects_json_null_and_empty_policy_objects() -> None:
+    """Submission evidence must contain object payloads, not JSON null/empty objects."""
+
+    candidate = _constraint_text(
+        "paper_command_attempt_events", "ck_attempt_events_candidate_before_submit"
+    )
+    assert "jsonb_typeof(candidate_payload) = 'object'" in candidate
+    assert "candidate_payload <> '{}'::jsonb" in candidate
+    assert "market_event_id is not null" in candidate
+    assert "session_id is not null" in candidate
+    for constraint_name in (
+        "ck_attempt_events_slippage_identity_object",
+        "ck_attempt_events_commission_identity_object",
+    ):
+        text = _constraint_text("paper_command_attempt_events", constraint_name)
+        assert "jsonb_typeof" in text
+        assert "<> '{}'::jsonb" in text
+    assert "fill_id = candidate_fill_id" in _constraint_text(
+        "paper_command_attempt_events", "ck_attempt_events_committed_evidence"
+    )

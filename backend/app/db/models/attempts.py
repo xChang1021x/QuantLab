@@ -92,16 +92,22 @@ class PaperCommandAttemptEvent(Base):
         CheckConstraint(
             "attempt_phase NOT IN ('submitted', 'commit_unknown', 'committed') OR "
             "(candidate_fill_id IS NOT NULL AND candidate_digest IS NOT NULL "
-            "AND candidate_payload IS NOT NULL AND candidate_payload_schema_version IS NOT NULL "
+            "AND candidate_payload IS NOT NULL "
+            "AND jsonb_typeof(candidate_payload) = 'object' "
+            "AND candidate_payload <> '{}'::jsonb "
+            "AND candidate_payload_schema_version IS NOT NULL "
             "AND execution_policy_version IS NOT NULL AND slippage_model_identity IS NOT NULL "
             "AND commission_model_identity IS NOT NULL "
-            "AND accounting_precision_policy_version IS NOT NULL)",
+            "AND accounting_precision_policy_version IS NOT NULL "
+            "AND market_event_id IS NOT NULL AND session_id IS NOT NULL "
+            "AND accepted_at IS NOT NULL)",
             name="ck_attempt_events_candidate_before_submit",
         ),
         CheckConstraint(
             "attempt_phase <> 'committed' OR "
             "(fill_id IS NOT NULL AND ledger_entry_id IS NOT NULL "
-            "AND account_version IS NOT NULL AND commit_evidence IS NOT NULL)",
+            "AND fill_id = candidate_fill_id AND account_version IS NOT NULL "
+            "AND commit_evidence IS NOT NULL AND executed_at IS NOT NULL)",
             name="ck_attempt_events_committed_evidence",
         ),
         CheckConstraint(
@@ -112,6 +118,22 @@ class PaperCommandAttemptEvent(Base):
             "candidate_payload_schema_version IS NULL OR "
             "length(trim(candidate_payload_schema_version)) > 0",
             name="ck_attempt_events_payload_schema_version",
+        ),
+        CheckConstraint(
+            "slippage_model_identity IS NULL OR "
+            "(jsonb_typeof(slippage_model_identity) = 'object' "
+            "AND slippage_model_identity <> '{}'::jsonb)",
+            name="ck_attempt_events_slippage_identity_object",
+        ),
+        CheckConstraint(
+            "commission_model_identity IS NULL OR "
+            "(jsonb_typeof(commission_model_identity) = 'object' "
+            "AND commission_model_identity <> '{}'::jsonb)",
+            name="ck_attempt_events_commission_identity_object",
+        ),
+        CheckConstraint(
+            "accepted_at IS NULL OR executed_at IS NULL OR accepted_at <= executed_at",
+            name="ck_attempt_events_time_causality",
         ),
         non_empty_check("attempt_event_id", "ck_attempt_events_id_nonempty"),
         non_empty_check("execution_attempt_id", "ck_attempt_events_attempt_id_nonempty"),
@@ -139,9 +161,7 @@ class PaperCommandAttemptEvent(Base):
     commission_model_identity: Mapped[dict[str, object] | None] = mapped_column(
         JSONB, nullable=True
     )
-    accounting_precision_policy_version: Mapped[str | None] = mapped_column(
-        Text, nullable=True
-    )
+    accounting_precision_policy_version: Mapped[str | None] = mapped_column(Text, nullable=True)
     market_event_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     session_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     accepted_at: Mapped[datetime | None] = mapped_column(utc_datetime(), nullable=True)

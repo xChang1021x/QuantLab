@@ -995,3 +995,15 @@ with the R5–R12 static tests added.
 This is metadata-only evidence. Alembic is not started, PostgreSQL integration
 is `NOT_VERIFIED`, durable repositories/transactions and recovery are not
 implemented, and Live Trading remains `DISABLED`.
+
+## P5-05-04-01 Alembic Migration Implementation and Offline Validation
+
+Completed explicit revisions `0002` through `0010` while preserving the empty
+`0001_baseline`. The chain has one head, all 22 MUST tables are represented,
+and offline upgrade/downgrade SQL plus migration/schema tests pass. The
+RiskDecision session-nullability and RuntimeCheckpoint history-order fixes are
+included. No online migration or PostgreSQL connection was used for this
+package; PostgreSQL Integration remains `NOT_VERIFIED`.
+
+P5-05-04-02 PostgreSQL Migration Integration is not started. P5-05-05
+Persistence Repository is not started. Live Trading remains `DISABLED`.
