@@ -39,18 +39,20 @@ The corrected dependency order is:
   -> 0002 instruments / strategies / trading_sessions
   -> 0003 paper_accounts
   -> 0004 strategy_runs / market_data_events
-  -> 0005 commands / orders / status / risk
-  -> 0006 reservations
-  -> 0007 fills / attempt events
+  -> 0005 paper_orders
+  -> 0006 commands / status / reservations
+  -> 0007 fills / risk / system evidence
   -> 0008 ledger / projections / snapshots
-  -> 0009 recovery and runtime checkpoints / audit facts
+  -> 0009 attempt events / recovery and runtime checkpoints
   -> 0010 operational indexes and validated constraints
 ```
 
 The ORM has no circular foreign-key dependency. `PaperCommandRecord.order_id`
 is nullable so rejected commands do not require a fictitious accepted order.
 Attempt events reference the command and optionally the order/ledger; a
-`SUBMITTED` event does not require a Fill or Ledger row.
+`SUBMITTED` event does not require a Fill or Ledger row. The Ledger FK is
+created in `0009`, after `paper_ledger_entries` is created in `0008`; no current
+FK is deferred.
 
 ### R2 — Attempt Event identity
 
@@ -131,3 +133,22 @@ PostgreSQL DDL compilation is static evidence only. PostgreSQL integration,
 Alembic upgrade/downgrade, repository behavior, append-only permissions,
 concurrency and durable UNKNOWN recovery remain `NOT_VERIFIED` and belong to
 P5-05-04 onward.
+
+## Final review fixes R5–R12
+
+The follow-up review is recorded in `docs/p5_sqlalchemy_model_review_fixes.md`.
+The migration ownership registry now places command records before risk
+decisions, keeps the Attempt Event Ledger reference after the Ledger table,
+and verifies that every current FK parent precedes its child without a
+deferred FK. Attempt events retain the complete candidate payload and phase-
+specific commit evidence. Runtime checkpoints map source event identity,
+internal market-event identity, instrument, session, strategy version,
+available/processing watermarks and context hash.
+
+All account-owned entities now have direct account scope, nullable global
+events fail closed, and row-level constraints cover opening cash, signed BUY /
+SELL quantities, cost-basis cleanup and reservation terminal states. Risk
+decisions carry command/requested-order/input-snapshot/session/policy evidence.
+Paper orders remain market-only with no unapproved TIF/GTC semantics; Fill
+timestamps preserve quote availability and acceptance causality. The original
+10 tests remain and the R5–R12 static review tests are now included.

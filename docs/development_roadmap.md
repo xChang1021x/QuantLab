@@ -122,7 +122,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-04 | Shared paper account and risk controls | Pure-Python boundary complete; durable persistence is P5-05 |
 | P5-05-01 | PostgreSQL persistence design review | Complete as documentation; implementation blockers remain |
 | P5-05-02 | Technical decision approval and schema/precision freeze | Complete; TD-P5-034 through TD-P5-041 APPROVED; implementation not started |
-| P5-05-03 | SQLAlchemy domain models and mappings | Static ORM scope complete; Alembic and PostgreSQL verification remain |
+| P5-05-03 | SQLAlchemy domain models and mappings | Static ORM plus R5–R12 review fixes complete; Alembic and PostgreSQL verification remain |
 | P5-05-04 | Ordered Alembic migrations | Pending P5-05-03 |
 | P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
 | P5-05-06 | Durable ledger and normalized projections | Pending P5-05-05 |

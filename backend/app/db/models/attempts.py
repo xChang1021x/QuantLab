@@ -28,9 +28,23 @@ class PaperCommandAttemptEvent(Base):
     __tablename__ = "paper_command_attempt_events"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"],
+            ["paper_accounts.account_id"],
+            name="fk_attempt_events_account",
+        ),
+        ForeignKeyConstraint(
             ["account_id", "command_id"],
             ["paper_command_records.account_id", "paper_command_records.command_id"],
             name="fk_attempt_events_command",
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "command_id", "execution_attempt_id"],
+            [
+                "paper_command_records.account_id",
+                "paper_command_records.command_id",
+                "paper_command_records.execution_attempt_id",
+            ],
+            name="fk_attempt_events_attempt_owner",
         ),
         ForeignKeyConstraint(
             ["account_id", "order_id"],
@@ -41,6 +55,21 @@ class PaperCommandAttemptEvent(Base):
             ["account_id", "ledger_entry_id"],
             ["paper_ledger_entries.account_id", "paper_ledger_entries.ledger_entry_id"],
             name="fk_attempt_events_ledger",
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "fill_id"],
+            ["paper_fills.account_id", "paper_fills.fill_id"],
+            name="fk_attempt_events_fill",
+        ),
+        ForeignKeyConstraint(
+            ["market_event_id"],
+            ["market_data_events.market_event_id"],
+            name="fk_attempt_events_market_event",
+        ),
+        ForeignKeyConstraint(
+            ["session_id"],
+            ["trading_sessions.session_id"],
+            name="fk_attempt_events_session",
         ),
         UniqueConstraint(
             "execution_attempt_id",
@@ -60,9 +89,36 @@ class PaperCommandAttemptEvent(Base):
         CheckConstraint(
             "account_version IS NULL OR account_version >= 0", name="ck_attempt_events_version"
         ),
+        CheckConstraint(
+            "attempt_phase NOT IN ('submitted', 'commit_unknown', 'committed') OR "
+            "(candidate_fill_id IS NOT NULL AND candidate_digest IS NOT NULL "
+            "AND candidate_payload IS NOT NULL AND candidate_payload_schema_version IS NOT NULL "
+            "AND execution_policy_version IS NOT NULL AND slippage_model_identity IS NOT NULL "
+            "AND commission_model_identity IS NOT NULL "
+            "AND accounting_precision_policy_version IS NOT NULL)",
+            name="ck_attempt_events_candidate_before_submit",
+        ),
+        CheckConstraint(
+            "attempt_phase <> 'committed' OR "
+            "(fill_id IS NOT NULL AND ledger_entry_id IS NOT NULL "
+            "AND account_version IS NOT NULL AND commit_evidence IS NOT NULL)",
+            name="ck_attempt_events_committed_evidence",
+        ),
+        CheckConstraint(
+            "attempt_phase <> 'not_committed' OR (fill_id IS NULL AND ledger_entry_id IS NULL)",
+            name="ck_attempt_events_not_committed_no_financial_ref",
+        ),
+        CheckConstraint(
+            "candidate_payload_schema_version IS NULL OR "
+            "length(trim(candidate_payload_schema_version)) > 0",
+            name="ck_attempt_events_payload_schema_version",
+        ),
         non_empty_check("attempt_event_id", "ck_attempt_events_id_nonempty"),
         non_empty_check("execution_attempt_id", "ck_attempt_events_attempt_id_nonempty"),
-        non_empty_check("candidate_digest", "ck_attempt_events_digest_nonempty"),
+        CheckConstraint(
+            "candidate_digest IS NULL OR length(trim(candidate_digest)) > 0",
+            name="ck_attempt_events_digest_nonempty",
+        ),
         Index("ix_attempt_events_account_attempt", "account_id", "execution_attempt_id"),
         Index("ix_attempt_events_command_time", "account_id", "command_id", "recorded_at"),
     )
@@ -74,7 +130,22 @@ class PaperCommandAttemptEvent(Base):
     command_id: Mapped[str] = mapped_column(Text, nullable=False)
     order_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     candidate_fill_id: Mapped[str | None] = mapped_column(Text, nullable=True)
-    candidate_digest: Mapped[str] = mapped_column(Text, nullable=False)
+    fill_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    candidate_digest: Mapped[str | None] = mapped_column(Text, nullable=True)
+    candidate_payload: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    candidate_payload_schema_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    execution_policy_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    slippage_model_identity: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    commission_model_identity: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB, nullable=True
+    )
+    accounting_precision_policy_version: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+    market_event_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    session_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(utc_datetime(), nullable=True)
+    executed_at: Mapped[datetime | None] = mapped_column(utc_datetime(), nullable=True)
     attempt_phase: Mapped[str] = mapped_column(Text, nullable=False)
     commit_evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
     account_version: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

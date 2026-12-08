@@ -25,6 +25,11 @@ class PaperCashReservation(Base):
     __tablename__ = "paper_cash_reservations"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"],
+            ["paper_accounts.account_id"],
+            name="fk_cash_reservations_account",
+        ),
+        ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],
             name="fk_cash_reservations_account_order",
@@ -43,6 +48,16 @@ class PaperCashReservation(Base):
         CheckConstraint(
             "status IN ('active', 'released', 'consumed', 'reconciliation_required')",
             name="ck_cash_reservations_status",
+        ),
+        CheckConstraint(
+            "((status IN ('active', 'reconciliation_required') AND terminal_at IS NULL) OR "
+            "(status IN ('released', 'consumed') AND terminal_at IS NOT NULL))",
+            name="ck_cash_reservations_terminal_pair",
+        ),
+        CheckConstraint(
+            "(status IN ('active', 'reconciliation_required') AND remaining_amount > 0) OR "
+            "(status IN ('released', 'consumed') AND remaining_amount = 0)",
+            name="ck_cash_reservations_remaining_by_status",
         ),
         CheckConstraint("version >= 0", name="ck_cash_reservations_version_nonnegative"),
         non_empty_check("reservation_id", "ck_cash_reservations_id_nonempty"),
@@ -67,6 +82,11 @@ class PaperPositionReservation(Base):
     __tablename__ = "paper_position_reservations"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"],
+            ["paper_accounts.account_id"],
+            name="fk_position_reservations_account",
+        ),
+        ForeignKeyConstraint(
             ["instrument_id"],
             ["instruments.instrument_id"],
             name="fk_position_reservations_instrument",
@@ -90,6 +110,16 @@ class PaperPositionReservation(Base):
         CheckConstraint(
             "status IN ('active', 'released', 'consumed', 'reconciliation_required')",
             name="ck_position_reservations_status",
+        ),
+        CheckConstraint(
+            "((status IN ('active', 'reconciliation_required') AND terminal_at IS NULL) OR "
+            "(status IN ('released', 'consumed') AND terminal_at IS NOT NULL))",
+            name="ck_position_reservations_terminal_pair",
+        ),
+        CheckConstraint(
+            "(status IN ('active', 'reconciliation_required') AND remaining_quantity > 0) OR "
+            "(status IN ('released', 'consumed') AND remaining_quantity = 0)",
+            name="ck_position_reservations_remaining_by_status",
         ),
         CheckConstraint("version >= 0", name="ck_position_reservations_version_nonnegative"),
         non_empty_check("reservation_id", "ck_position_reservations_id_nonempty"),

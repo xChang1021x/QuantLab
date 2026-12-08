@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +26,9 @@ class PaperFill(Base):
 
     __tablename__ = "paper_fills"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_paper_fills_account"
+        ),
         ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],
@@ -50,8 +54,18 @@ class PaperFill(Base):
         CheckConstraint("execution_price > 0", name="ck_paper_fills_execution_price_positive"),
         CheckConstraint("commission >= 0", name="ck_paper_fills_commission_nonnegative"),
         CheckConstraint("commission_currency = 'USD'", name="ck_paper_fills_usd_commission"),
+        CheckConstraint("side IN ('buy', 'sell')", name="ck_paper_fills_side"),
         CheckConstraint(
-            "executed_at >= quote_available_at", name="ck_paper_fills_execution_after_quote"
+            "quote_event_time <= quote_available_at",
+            name="ck_paper_fills_quote_event_before_available",
+        ),
+        CheckConstraint(
+            "quote_available_at <= accepted_at",
+            name="ck_paper_fills_quote_available_before_acceptance",
+        ),
+        CheckConstraint(
+            "accepted_at <= executed_at",
+            name="ck_paper_fills_acceptance_before_execution",
         ),
         non_empty_check("fill_id", "ck_paper_fills_id_nonempty"),
         Index("ix_paper_fills_account_executed", "account_id", "executed_at"),
@@ -64,18 +78,22 @@ class PaperFill(Base):
     strategy_run_id: Mapped[str] = mapped_column(Text, nullable=False)
     instrument_id: Mapped[str] = mapped_column(Text, nullable=False)
     market_event_id: Mapped[str] = mapped_column(Text, nullable=False)
+    quote_source: Mapped[str] = mapped_column(Text, nullable=False)
+    quote_payload_identity: Mapped[str] = mapped_column(Text, nullable=False)
     quote_id: Mapped[str] = mapped_column(Text, nullable=False)
     quote_event_time: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     quote_available_at: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     reference_price: Mapped[Decimal] = mapped_column(financial_numeric(), nullable=False)
     execution_price: Mapped[Decimal] = mapped_column(financial_numeric(), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(financial_numeric(), nullable=False)
+    side: Mapped[str] = mapped_column(Text, nullable=False)
     commission: Mapped[Decimal] = mapped_column(financial_numeric(), nullable=False)
     commission_currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
     slippage_model_identity: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     commission_model_identity: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     execution_policy_version: Mapped[str] = mapped_column(Text, nullable=False)
     accounting_precision_policy_version: Mapped[str] = mapped_column(Text, nullable=False)
+    accepted_at: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     executed_at: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     candidate_digest: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -85,6 +103,9 @@ class PaperLedgerEntry(Base):
 
     __tablename__ = "paper_ledger_entries"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_ledger_account"
+        ),
         ForeignKeyConstraint(
             ["account_id", "fill_id"],
             ["paper_fills.account_id", "paper_fills.fill_id"],
@@ -107,6 +128,12 @@ class PaperLedgerEntry(Base):
         UniqueConstraint("account_id", "ledger_entry_id", name="uq_ledger_account_entry"),
         UniqueConstraint("account_id", "ledger_sequence", name="uq_ledger_account_sequence"),
         UniqueConstraint("account_id", "idempotency_key", name="uq_ledger_account_idempotency"),
+        Index(
+            "uq_ledger_one_opening_cash_per_account",
+            "account_id",
+            unique=True,
+            postgresql_where=text("entry_type = 'opening_cash'"),
+        ),
         CheckConstraint(
             "entry_type IN ('opening_cash', 'opening_position', 'buy', 'sell')",
             name="ck_ledger_entry_type",
@@ -118,6 +145,26 @@ class PaperLedgerEntry(Base):
             "quantity_delta <> 0 OR cash_delta <> 0 OR fee_delta <> 0 OR "
             "realized_pnl_delta <> 0 OR cost_basis_delta <> 0",
             name="ck_ledger_not_all_zero",
+        ),
+        CheckConstraint(
+            "(entry_type IN ('buy', 'sell') AND fill_id IS NOT NULL "
+            "AND order_id IS NOT NULL AND strategy_run_id IS NOT NULL "
+            "AND instrument_id IS NOT NULL) OR "
+            "(entry_type = 'opening_cash' AND fill_id IS NULL AND order_id IS NULL "
+            "AND strategy_run_id IS NULL AND instrument_id IS NULL "
+            "AND quantity_delta = 0 AND cost_basis_delta = 0 "
+            "AND fee_delta = 0 AND realized_pnl_delta = 0 AND cash_delta > 0) OR "
+            "(entry_type = 'opening_position' AND fill_id IS NULL AND order_id IS NULL "
+            "AND strategy_run_id IS NOT NULL AND instrument_id IS NOT NULL "
+            "AND quantity_delta > 0 AND cost_basis_delta >= 0 "
+            "AND cash_delta = 0 AND fee_delta = 0 AND realized_pnl_delta = 0)",
+            name="ck_ledger_entry_identity_by_type",
+        ),
+        CheckConstraint(
+            "entry_type <> 'buy' OR quantity_delta > 0", name="ck_ledger_buy_quantity_positive"
+        ),
+        CheckConstraint(
+            "entry_type <> 'sell' OR quantity_delta < 0", name="ck_ledger_sell_quantity_negative"
         ),
         non_empty_check("ledger_entry_id", "ck_ledger_id_nonempty"),
         Index("ix_ledger_account_sequence", "account_id", "ledger_sequence"),
@@ -158,6 +205,10 @@ class PaperAccountSnapshot(Base):
         CheckConstraint("ledger_sequence >= 0", name="ck_snapshots_ledger_sequence_nonnegative"),
         CheckConstraint("cash_balance >= 0", name="ck_snapshots_cash_nonnegative"),
         CheckConstraint("total_reserved_cash >= 0", name="ck_snapshots_reserved_cash_nonnegative"),
+        CheckConstraint(
+            "total_reserved_cash <= cash_balance",
+            name="ck_snapshots_reserved_cash_lte_cash",
+        ),
         non_empty_check("snapshot_id", "ck_snapshots_id_nonempty"),
         Index("ix_snapshots_account_version_time", "account_id", "account_version", "created_at"),
     )
@@ -188,6 +239,10 @@ class PaperPosition(Base):
         CheckConstraint("quantity >= 0", name="ck_positions_quantity_nonnegative"),
         CheckConstraint("reserved_quantity >= 0", name="ck_positions_reserved_nonnegative"),
         CheckConstraint("reserved_quantity <= quantity", name="ck_positions_reserved_lte_quantity"),
+        CheckConstraint("cost_basis >= 0", name="ck_positions_cost_basis_nonnegative"),
+        CheckConstraint(
+            "quantity <> 0 OR cost_basis = 0", name="ck_positions_zero_quantity_zero_basis"
+        ),
         CheckConstraint("account_version >= 0", name="ck_positions_version_nonnegative"),
         Index("ix_positions_account_version", "account_id", "account_version"),
     )
@@ -225,6 +280,11 @@ class PaperStrategyPosition(Base):
         ),
         CheckConstraint(
             "reserved_quantity <= quantity", name="ck_strategy_positions_reserved_lte_quantity"
+        ),
+        CheckConstraint("cost_basis >= 0", name="ck_strategy_positions_cost_basis_nonnegative"),
+        CheckConstraint(
+            "quantity <> 0 OR cost_basis = 0",
+            name="ck_strategy_positions_zero_quantity_zero_basis",
         ),
         CheckConstraint("account_version >= 0", name="ck_strategy_positions_version_nonnegative"),
         Index("ix_strategy_positions_account_instrument", "account_id", "instrument_id"),

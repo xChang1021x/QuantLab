@@ -68,21 +68,22 @@ are not a substitute for the identity columns listed here.
 | `market_data_events` | `market_event_id: TEXT/N`; `source: TEXT/N`; `source_event_id: TEXT/N`; `instrument_id: TEXT/N/FK`; `event_type: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `received_at: TIMESTAMPTZ/N`; `available_at: TIMESTAMPTZ/N`; `source_sequence: BIGINT/N`; `payload_identity: TEXT/N`; `price_type: TEXT/N`; `payload: JSONB/N`. |
 | `market_data_subscriptions` (DEFERRED) | `subscription_id: TEXT/N`; `provider: TEXT/N`; `instrument_id: TEXT/N/FK`; `timeframe: TEXT/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `updated_at: TIMESTAMPTZ/N`. |
 | `paper_accounts` | `account_id: TEXT/N`; `currency: CHAR(3)/N`; `cash_balance: NUMERIC(38,10)/N`; `enabled: BOOLEAN/N`; `halted: BOOLEAN/N`; `kill_switch_state: TEXT/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `created_at: TIMESTAMPTZ/N`; `updated_at: TIMESTAMPTZ/N`. |
-| `paper_orders` | `order_id: TEXT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `client_order_id: TEXT/N`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `side: TEXT/N`; `order_type: TEXT/N`; `quantity: NUMERIC(38,10)/N`; `time_in_force: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `accepted_at: TIMESTAMPTZ/Y`; `accepted_sequence: BIGINT/Y`; `status: TEXT/N`; `status_version: BIGINT/N`. |
+| `paper_orders` | `order_id: TEXT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `client_order_id: TEXT/N`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `side: TEXT/N`; `order_type: TEXT/N`; `quantity: NUMERIC(38,10)/N`; `created_at: TIMESTAMPTZ/N`; `accepted_at: TIMESTAMPTZ/Y`; `accepted_sequence: BIGINT/Y`; `status: TEXT/N`; `status_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. No TIF/GTC column is introduced in v1. |
 | `paper_order_status_history` | `status_event_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `command_id: TEXT/N`; `previous_status: TEXT/Y`; `new_status: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `reason_code: TEXT/N`; `diagnostic: JSONB/N`. |
-| `paper_fills` | `fill_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `market_event_id: TEXT/N/FK`; `quote_id: TEXT/N`; `quote_event_time: TIMESTAMPTZ/N`; `quote_available_at: TIMESTAMPTZ/N`; `reference_price: NUMERIC(38,10)/N`; `execution_price: NUMERIC(38,10)/N`; `quantity: NUMERIC(38,10)/N`; `commission: NUMERIC(38,10)/N`; `commission_currency: CHAR(3)/N`; `slippage_model_identity: JSONB/N`; `commission_model_identity: JSONB/N`; `execution_policy_version: TEXT/N`; `accounting_precision_policy_version: TEXT/N`; `executed_at: TIMESTAMPTZ/N`; `candidate_digest: TEXT/N`. |
+| `paper_fills` | `fill_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `market_event_id: TEXT/N/FK`; `quote_source: TEXT/N`; `quote_payload_identity: TEXT/N`; `quote_id: TEXT/N`; `quote_event_time: TIMESTAMPTZ/N`; `quote_available_at: TIMESTAMPTZ/N`; `reference_price: NUMERIC(38,10)/N`; `execution_price: NUMERIC(38,10)/N`; `quantity: NUMERIC(38,10)/N`; `side: TEXT/N`; `commission: NUMERIC(38,10)/N`; `commission_currency: CHAR(3)/N`; `slippage_model_identity: JSONB/N`; `commission_model_identity: JSONB/N`; `execution_policy_version: TEXT/N`; `accounting_precision_policy_version: TEXT/N`; `accepted_at: TIMESTAMPTZ/N`; `executed_at: TIMESTAMPTZ/N`; `candidate_digest: TEXT/N`. |
 | `paper_cash_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `original_amount: NUMERIC(38,10)/N`; `remaining_amount: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
 | `paper_position_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `original_quantity: NUMERIC(38,10)/N`; `remaining_quantity: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
-| `paper_command_records` | `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `content_digest: TEXT/N`; `command_type: TEXT/N`; `order_id: TEXT/Y/FK`; `first_result: TEXT/N`; `reconciliation_state: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `completed_at: TIMESTAMPTZ/Y`; `record_version: BIGINT/N`. |
+| `paper_command_records` | `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `content_digest: TEXT/N`; `command_type: TEXT/N`; `order_id: TEXT/Y/FK`; `execution_attempt_id: TEXT/Y`; `first_result: TEXT/N`; `reconciliation_state: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `completed_at: TIMESTAMPTZ/Y`; `record_version: BIGINT/N`. |
+| `paper_command_attempt_events` | `attempt_event_id: TEXT/N`; `execution_attempt_id: TEXT/N`; `attempt_event_sequence: BIGINT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N/FK`; `order_id: TEXT/Y/FK`; `candidate_fill_id: TEXT/Y`; `fill_id: TEXT/Y/FK`; `candidate_digest: TEXT/Y`; `candidate_payload: JSONB/Y`; `candidate_payload_schema_version: TEXT/Y`; `execution_policy_version: TEXT/Y`; `slippage_model_identity: JSONB/Y`; `commission_model_identity: JSONB/Y`; `accounting_precision_policy_version: TEXT/Y`; `market_event_id: TEXT/Y/FK`; `session_id: TEXT/Y/FK`; `accepted_at: TIMESTAMPTZ/Y`; `executed_at: TIMESTAMPTZ/Y`; `attempt_phase: TEXT/N`; `commit_evidence: JSONB/Y`; `account_version: BIGINT/Y`; `ledger_entry_id: TEXT/Y/FK`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `diagnostic: JSONB/N`. |
 | `paper_ledger_entries` | `ledger_entry_id: TEXT/N`; `account_id: TEXT/N/FK`; `entry_type: TEXT/N`; `fill_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `quantity_delta: NUMERIC(38,10)/N`; `cash_delta: NUMERIC(38,10)/N`; `fee_delta: NUMERIC(38,10)/N`; `realized_pnl_delta: NUMERIC(38,10)/N`; `cost_basis_delta: NUMERIC(38,10)/N`; `sold_cost_basis: NUMERIC(38,10)/Y`; `accounting_precision_policy_version: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `idempotency_key: TEXT/N`. |
 | `paper_account_snapshots` | `snapshot_id: TEXT/N`; `account_id: TEXT/N/FK`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `cash_balance: NUMERIC(38,10)/N`; `total_reserved_cash: NUMERIC(38,10)/N`; `position_digest: TEXT/N`; `strategy_attribution_digest: TEXT/N`; `snapshot_hash: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
 | `paper_positions` | `account_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. Average Cost is derived as Cost Basis / Quantity and is not stored. |
 | `paper_strategy_positions` | `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. Average Cost is derived and is not stored. |
-| `risk_decisions` | `decision_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `rule_id: TEXT/N`; `status: TEXT/N`; `reason_code: TEXT/N`; `input_snapshot_id: TEXT/Y`; `input_event_id: TEXT/Y/FK`; `quantity: NUMERIC(38,10)/Y`; `execution_price: NUMERIC(38,10)/Y`; `quote_id: TEXT/Y`; `decision_digest: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`. |
+| `risk_decisions` | `decision_id: TEXT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N/FK`; `requested_order_identity: JSONB/N`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `account_version: BIGINT/N`; `session_id: TEXT/N/FK`; `rule_id: TEXT/N`; `status: TEXT/N`; `reason_code: TEXT/N`; `input_snapshot_id: TEXT/Y`; `input_snapshot: JSONB/Y`; `input_event_id: TEXT/Y/FK`; `quantity: NUMERIC(38,10)/Y`; `execution_price: NUMERIC(38,10)/Y`; `notional: NUMERIC(38,10)/Y`; `quote_id: TEXT/Y`; `risk_policy_version: TEXT/N`; `processing_time: TIMESTAMPTZ/N`; `decision_digest: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`. |
 | `risk_events` | `risk_event_id: TEXT/N`; `account_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_type: TEXT/N`; `result: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `source: TEXT/N`; `diagnostic: JSONB/N`. |
 | `system_events` | `system_event_id: TEXT/N`; `source: TEXT/N`; `event_type: TEXT/N`; `account_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_time: TIMESTAMPTZ/N`; `source_sequence: BIGINT/Y`; `payload_identity: TEXT/N`; `payload: JSONB/N`; `diagnostic: JSONB/N`. |
 | `recovery_checkpoints` | `recovery_checkpoint_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/Y/FK`; `phase: TEXT/N`; `status: TEXT/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `verified: BOOLEAN/N`; `verification_digest: TEXT/Y`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `diagnostic: JSONB/N`. |
-| `strategy_runtime_checkpoints` | `checkpoint_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `checkpoint_version: BIGINT/N`; `last_event_id: TEXT/Y/FK`; `source_sequence: BIGINT/N`; `available_at: TIMESTAMPTZ/N`; `session_id: TEXT/Y/FK`; `context_hash: TEXT/N`; `account_version: BIGINT/N`; `recorded_at: TIMESTAMPTZ/N`. |
+| `strategy_runtime_checkpoints` | `checkpoint_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `strategy_version: TEXT/N`; `checkpoint_version: TEXT/N`; `last_event_id: TEXT/N` (source identity); `last_event_source: TEXT/N`; `last_event_instrument_id: TEXT/N/FK`; `last_market_event_id: TEXT/N/FK` (database identity); `source_sequence: BIGINT/N`; `available_watermark: TIMESTAMPTZ/N`; `processing_watermark: TIMESTAMPTZ/N`; `session_id: TEXT/N/FK`; `context_hash: TEXT/N`; `account_version: BIGINT/N`; `recorded_at: TIMESTAMPTZ/N`. |
 
 ## ER diagram
 
@@ -156,7 +157,9 @@ following fields before financial submission is allowed:
 | `execution_attempt_id` | `TEXT`, globally unique | Stable attempt identity. |
 | `account_id`, `command_id`, `order_id` | `TEXT`, NOT NULL, composite FKs | Original account command boundary. |
 | `candidate_fill_id` | `TEXT`, nullable until candidate exists | Original deterministic Fill identity. |
-| `candidate_digest` | `TEXT`, NOT NULL | Canonical candidate content identity. |
+| `candidate_digest` | `TEXT`, nullable until candidate exists | Canonical candidate content identity. |
+| `candidate_payload`, `candidate_payload_schema_version` | `JSONB` / `TEXT`, required before submission | Complete versioned Candidate payload and representation contract. |
+| `execution_policy_version`, `slippage_model_identity`, `commission_model_identity`, `accounting_precision_policy_version` | versioned TEXT/JSONB, required before submission | Exact cost and execution semantics used by the candidate. |
 | `attempt_phase` | constrained enum/text, NOT NULL | Created, validated, submitted, unknown, committed, not committed or conflict. |
 | `commit_evidence` | versioned JSONB/text, nullable | Durable evidence of commit outcome; absence is not proof of non-commit. |
 | `account_version`, `ledger_entry_id` | nullable until committed | Version and financial effect evidence. |
@@ -186,6 +189,25 @@ Attempt Evidence before Transaction B begins. Transaction B owns the atomic
 PaperFill, ledger, cash, position, attribution, Reservation consumption,
 `FILLED`, `COMMITTED` event and conditional gate transition. The account gate
 may clear only when no other unresolved Attempt Evidence remains.
+
+## P5-05-03 final ORM review amendments
+
+The static ORM review confirms the corrected dependency topology: command
+records and reservations precede risk/system evidence, fills precede ledger
+and projections, and Attempt Event history follows the ledger. No current FK
+is deferred. Attempt submission phases require the complete candidate payload
+and policy/model identities; committed phases additionally require Fill,
+Ledger, Account Version and commit evidence.
+
+Runtime checkpoints retain provider/source event identity, internal market-event
+identity, instrument, strategy version, session, context hash and ordered
+available/processing watermarks. Account-owned rows have direct account FKs;
+nullable global risk/system events fail closed. RiskDecision stores command,
+requested-order, account-version, session, quote, input snapshot/event,
+notional, policy and processing-time evidence. PaperOrder remains market-only
+without a `time_in_force`/GTC field, and Fill/reservation timestamp and
+terminal-state checks are represented in metadata. See
+`docs/p5_sqlalchemy_model_review_fixes.md` for the R5–R12 evidence matrix.
 
 ## Migration ownership amendments
 

@@ -409,3 +409,10 @@ serialization failures. `55P03`, `57014` and connection loss do not prove
 rollback; they require reconciliation. PostgreSQL contention tests remain an
 implementation verification gate and may not silently alter the frozen
 parameters.
+
+The P5-05-03 static ORM review adds no new transaction semantics. Its schema
+evidence records the candidate payload before submission, binds RiskDecision
+input to the original command/order/account/session/quote, and places direct
+account FKs plus row-level ledger/reservation/Fill causality checks at the
+database boundary. Account-wide FIFO, locks, atomic commit, UNKNOWN recovery
+and append-only permissions remain unimplemented and unverified.

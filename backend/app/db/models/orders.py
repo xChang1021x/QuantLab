@@ -25,6 +25,9 @@ class PaperOrder(Base):
     __tablename__ = "paper_orders"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_paper_orders_account"
+        ),
+        ForeignKeyConstraint(
             ["instrument_id"], ["instruments.instrument_id"], name="fk_paper_orders_instrument"
         ),
         ForeignKeyConstraint(
@@ -40,7 +43,6 @@ class PaperOrder(Base):
         ),
         CheckConstraint("quantity > 0", name="ck_paper_orders_quantity_positive"),
         CheckConstraint("order_type = 'market'", name="ck_paper_orders_market_only"),
-        CheckConstraint("time_in_force = 'gtc'", name="ck_paper_orders_full_fill_tif"),
         CheckConstraint(
             "side IN ('buy', 'sell')",
             name="ck_paper_orders_side",
@@ -54,8 +56,30 @@ class PaperOrder(Base):
         CheckConstraint(
             "(accepted_at IS NULL AND accepted_sequence IS NULL) OR "
             "(accepted_at IS NOT NULL AND accepted_sequence IS NOT NULL AND "
-            "accepted_sequence >= 0)",
+            "accepted_sequence > 0)",
             name="ck_paper_orders_acceptance_pair",
+        ),
+        CheckConstraint(
+            "accepted_at IS NULL OR accepted_at >= created_at",
+            name="ck_paper_orders_acceptance_after_creation",
+        ),
+        CheckConstraint(
+            "updated_at >= created_at",
+            name="ck_paper_orders_update_after_creation",
+        ),
+        CheckConstraint(
+            "accepted_at IS NULL OR updated_at >= accepted_at",
+            name="ck_paper_orders_update_after_acceptance",
+        ),
+        CheckConstraint(
+            "status NOT IN ('accepted', 'pending', 'filled', 'cancelled', 'expired') OR "
+            "(accepted_at IS NOT NULL AND accepted_sequence IS NOT NULL)",
+            name="ck_paper_orders_accepted_status_metadata",
+        ),
+        CheckConstraint(
+            "status NOT IN ('created', 'risk_check') OR "
+            "(accepted_at IS NULL AND accepted_sequence IS NULL)",
+            name="ck_paper_orders_pre_acceptance_metadata",
         ),
         CheckConstraint("status_version >= 0", name="ck_paper_orders_status_version_nonnegative"),
         non_empty_check("order_id", "ck_paper_orders_id_nonempty"),
@@ -74,7 +98,6 @@ class PaperOrder(Base):
     side: Mapped[str] = mapped_column(Text, nullable=False)
     order_type: Mapped[str] = mapped_column(Text, nullable=False)
     quantity: Mapped[Decimal] = mapped_column(financial_numeric(), nullable=False)
-    time_in_force: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     accepted_at: Mapped[datetime | None] = mapped_column(utc_datetime(), nullable=True)
     accepted_sequence: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -88,6 +111,11 @@ class PaperOrderStatusHistory(Base):
 
     __tablename__ = "paper_order_status_history"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id"],
+            ["paper_accounts.account_id"],
+            name="fk_status_history_account",
+        ),
         ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],

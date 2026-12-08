@@ -184,6 +184,15 @@ of 80. PostgreSQL implicit rounding, universal rounding, destructive
 downgrade and data deletion remain forbidden. Implementation must verify the
 frozen rules without changing them.
 
+## P5-05-03 static ORM review amendment
+
+The static ORM review now reflects the corrected migration topology: command
+records and reservations precede risk/system evidence, fills precede ledger
+and projections, and Attempt Event history follows the ledger. No current FK
+is deferred. The model intentionally excludes `time_in_force`/GTC semantics
+from v1 PaperOrder, and runtime/database enforcement is still a future
+Alembic/Repository gate.
+
 ## Final TD-P5-041 transaction correction
 
 The earlier high-level transaction list is refined for execution attempts:

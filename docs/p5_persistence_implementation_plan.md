@@ -350,15 +350,17 @@ The existing `0001_baseline` remains unchanged. The proposed expansion is:
 | `0002_reference_sessions` | instruments, strategies, trading_sessions | `0001_baseline` |
 | `0003_paper_accounts` | paper_accounts and account gate/version state | `0002` |
 | `0004_strategy_runs_market_events` | strategy_runs, market_data_events and quote evidence | `0002`, `0003` |
-| `0005_orders_risk_history` | commands, paper_orders, status history, risk decisions and risk/system events | `0003`, `0004` |
-| `0006_reservations` | cash and position reservations | `0005` |
-| `0007_fills_attempts` | paper_fills and Attempt Event History | `0005`, `0006` |
+| `0005_paper_orders` | paper_orders | `0004` |
+| `0006_commands_history_reservations` | commands, status history and reservations | `0005` |
+| `0007_fills_risk_events` | paper_fills, risk events/decisions and system events | `0006` |
 | `0008_ledger_projections` | ledger entries, account snapshots, positions and strategy projections | `0007` |
-| `0009_recovery_checkpoints` | recovery/runtime checkpoints and remaining audit facts | `0004`, `0008` |
+| `0009_attempts_recovery` | Attempt Event History and recovery/runtime checkpoints | `0004`, `0008` |
 | `0010_operational_indexes` | dependent indexes, partial unique indexes and validated operational constraints | `0009` |
 
 The actual migration may split a revision further after model review, but
-foreign keys and unique constraints must be created in dependency order. Check
+foreign keys and unique constraints must be created in dependency order. The
+current graph has no deferred foreign keys: the Attempt Event Ledger FK is in
+`0009`, after the Ledger table in `0008`. Check
 constraints and indexes are part of the migration and are tested against a
 fresh PostgreSQL database and the existing empty baseline.
 

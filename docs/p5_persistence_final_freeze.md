@@ -109,11 +109,11 @@ only local fail-closed stopping; durable activation must be verified later.
 1. `0002`: instruments, strategies and trading sessions.
 2. `0003`: paper accounts and account state/version.
 3. `0004`: strategy runs, market data events and quote evidence.
-4. `0005`: commands, orders, status history and risk decisions.
-5. `0006`: cash and position reservations.
-6. `0007`: Fill facts and Attempt Event History.
+4. `0005`: paper orders.
+5. `0006`: command records, status history and reservations.
+6. `0007`: Fill facts and risk/system evidence after command records.
 7. `0008`: append-only ledger and account/position/strategy projections.
-8. `0009`: recovery/runtime checkpoints, risk/system events and snapshots.
+8. `0009`: Attempt Event History and recovery/runtime checkpoints.
 9. `0010`: dependent indexes, partial unique indexes and validated operational
    constraints.
 

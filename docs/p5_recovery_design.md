@@ -174,3 +174,10 @@ If PostgreSQL is unavailable, the runtime may stop locally but must not claim
 durable Kill Switch activation. Database recovery requires durable state
 verification before normal execution. State-only Replay preserves all attempt
 and gate evidence and never creates a new Fill ID or repeats financial costs.
+
+The static persistence mapping preserves the full recovery evidence required
+by this design: Attempt candidate payload and policy identities, command/order
+identity, Fill/Ledger references, account version, source and internal market
+event identity, session, strategy version, context hash and ordered available/
+processing watermarks. These fields are metadata contracts only until the
+Repository and PostgreSQL transaction gates are implemented.

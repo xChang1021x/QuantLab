@@ -408,3 +408,24 @@ The following implementation and verification gates remain open:
   `create_all()`, DDL, DML or PostgreSQL connections.
 - [ ] Alembic migrations, real PostgreSQL constraint behavior, repositories,
   durable transactions and restart reconciliation remain unverified.
+
+## P5-05-03 Final Review Fixes R5–R12
+
+- [x] The 22-table migration ownership matrix is complete; actual FK parents
+  precede children and no current FK is deferred.
+- [x] Attempt events preserve stable Attempt identity, full candidate payload,
+  policy/model identities and phase-specific financial commit evidence.
+- [x] Runtime checkpoints map TD-P5-033 source/database event identities,
+  instrument, session, strategy version, context hash and ordered watermarks.
+- [x] Account-owned entities have direct account FKs; nullable global events
+  fail closed; composite account identity guards are present.
+- [x] Account, reservation, projection and strict ledger type constraints,
+  including Opening Cash uniqueness, are represented in metadata.
+- [x] RiskDecision input evidence is bound to command, requested order,
+  account, session, quote, input snapshot and policy/time identity.
+- [x] Market-only order and Fill causality constraints exclude unapproved TIF
+  semantics and enforce quote availability/acceptance/execution ordering.
+- [x] The original model tests remain and R5–R12 static tests cover the new
+  evidence, constraints and partial-index compilation.
+- [ ] Alembic execution, PostgreSQL enforcement, Repository transactions,
+  append-only permissions and durable UNKNOWN recovery remain NOT_VERIFIED.

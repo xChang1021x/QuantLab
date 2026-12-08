@@ -14,6 +14,11 @@ from backend.app.db.models.financial import (
     PaperStrategyPosition,
 )
 from backend.app.db.models.market import MarketDataEvent
+from backend.app.db.models.migration_plan import (
+    DEFERRED_FOREIGN_KEYS,
+    MIGRATION_TABLES,
+    revision_for_table,
+)
 from backend.app.db.models.orders import PaperOrder, PaperOrderStatusHistory
 from backend.app.db.models.recovery import RecoveryCheckpoint, StrategyRuntimeCheckpoint
 from backend.app.db.models.reference import Instrument, Strategy, StrategyRun, TradingSession
@@ -22,6 +27,8 @@ from backend.app.db.models.risk import RiskDecision, RiskEvent, SystemEvent
 
 __all__ = [
     "Instrument",
+    "DEFERRED_FOREIGN_KEYS",
+    "MIGRATION_TABLES",
     "MarketDataEvent",
     "PaperAccount",
     "PaperAccountSnapshot",
@@ -43,4 +50,5 @@ __all__ = [
     "StrategyRuntimeCheckpoint",
     "SystemEvent",
     "TradingSession",
+    "revision_for_table",
 ]

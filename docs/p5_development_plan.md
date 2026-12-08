@@ -200,3 +200,12 @@ settlement, pending-to-Filled atomicity, Fill-time account gates, durable
 account-wide UNKNOWN blocking, live-context RiskDecision binding and recovery
 quality-watermark isolation. These are assigned to P5-05-05 through
 P5-05-08 and cannot be marked complete from documentation or in-memory tests.
+
+## P5-05-03 final review fixes
+
+The static model review fixes R5–R12 are complete. The dependency registry,
+Attempt payload evidence, runtime checkpoint mapping, account-scoped foreign
+keys, ledger/projection constraints, risk input evidence, market-only order
+contract and Fill/reservation causality are covered by metadata tests and
+`docs/p5_sqlalchemy_model_review_fixes.md`. This does not start P5-05-04;
+Alembic and PostgreSQL validation remain the next separately authorized gate.

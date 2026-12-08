@@ -25,6 +25,14 @@ class RiskDecision(Base):
     __tablename__ = "risk_decisions"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_risk_decisions_account"
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "command_id"],
+            ["paper_command_records.account_id", "paper_command_records.command_id"],
+            name="fk_risk_decisions_command",
+        ),
+        ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],
             name="fk_risk_decisions_account_order",
@@ -39,6 +47,11 @@ class RiskDecision(Base):
             ["market_data_events.market_event_id"],
             name="fk_risk_decisions_input_event",
         ),
+        ForeignKeyConstraint(
+            ["session_id"],
+            ["trading_sessions.session_id"],
+            name="fk_risk_decisions_session",
+        ),
         UniqueConstraint(
             "account_id",
             "order_id",
@@ -48,6 +61,20 @@ class RiskDecision(Base):
         CheckConstraint(
             "status IN ('approved', 'rejected', 'unknown')", name="ck_risk_decisions_status"
         ),
+        CheckConstraint("account_version >= 0", name="ck_risk_decisions_account_version"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_risk_decisions_quantity"),
+        CheckConstraint("notional IS NULL OR notional >= 0", name="ck_risk_decisions_notional"),
+        CheckConstraint(
+            "execution_price IS NULL OR execution_price > 0",
+            name="ck_risk_decisions_execution_price",
+        ),
+        CheckConstraint(
+            "status <> 'approved' OR "
+            "(input_snapshot IS NOT NULL AND input_event_id IS NOT NULL "
+            "AND quote_id IS NOT NULL AND quantity IS NOT NULL "
+            "AND execution_price IS NOT NULL AND notional IS NOT NULL)",
+            name="ck_risk_decisions_approved_input_complete",
+        ),
         non_empty_check("decision_id", "ck_risk_decisions_id_nonempty"),
         Index("ix_risk_decisions_account_order_time", "account_id", "order_id", "event_time"),
         Index("ix_risk_decisions_result", "account_id", "status"),
@@ -55,17 +82,25 @@ class RiskDecision(Base):
 
     decision_id: Mapped[str] = mapped_column(Text, primary_key=True)
     account_id: Mapped[str] = mapped_column(Text, nullable=False)
+    command_id: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_order_identity: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     order_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     strategy_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    account_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    session_id: Mapped[str] = mapped_column(Text, nullable=False)
     rule_id: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     reason_code: Mapped[str] = mapped_column(Text, nullable=False)
     input_snapshot_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_snapshot: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
     input_event_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     quantity: Mapped[Decimal | None] = mapped_column(financial_numeric(), nullable=True)
     execution_price: Mapped[Decimal | None] = mapped_column(financial_numeric(), nullable=True)
+    notional: Mapped[Decimal | None] = mapped_column(financial_numeric(), nullable=True)
     quote_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     decision_digest: Mapped[str] = mapped_column(Text, nullable=False)
+    risk_policy_version: Mapped[str] = mapped_column(Text, nullable=False)
+    processing_time: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     event_time: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
     recorded_at: Mapped[datetime] = mapped_column(utc_datetime(), nullable=False)
 
@@ -75,6 +110,9 @@ class RiskEvent(Base):
 
     __tablename__ = "risk_events"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_risk_events_account"
+        ),
         ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],
@@ -87,6 +125,10 @@ class RiskEvent(Base):
         ),
         CheckConstraint(
             "result IN ('allowed', 'blocked', 'unknown')", name="ck_risk_events_result"
+        ),
+        CheckConstraint(
+            "account_id IS NOT NULL OR (order_id IS NULL AND strategy_run_id IS NULL)",
+            name="ck_risk_events_optional_account_scope",
         ),
         non_empty_check("risk_event_id", "ck_risk_events_id_nonempty"),
         Index("ix_risk_events_account_type_time", "account_id", "event_type", "event_time"),
@@ -109,6 +151,9 @@ class SystemEvent(Base):
     __tablename__ = "system_events"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["account_id"], ["paper_accounts.account_id"], name="fk_system_events_account"
+        ),
+        ForeignKeyConstraint(
             ["account_id", "order_id"],
             ["paper_orders.account_id", "paper_orders.order_id"],
             name="fk_system_events_account_order",
@@ -125,6 +170,11 @@ class SystemEvent(Base):
         ),
         CheckConstraint(
             "source_sequence IS NULL OR source_sequence >= 0", name="ck_system_events_sequence"
+        ),
+        CheckConstraint(
+            "account_id IS NOT NULL OR "
+            "(order_id IS NULL AND strategy_run_id IS NULL AND instrument_id IS NULL)",
+            name="ck_system_events_optional_account_scope",
         ),
         non_empty_check("system_event_id", "ck_system_events_id_nonempty"),
         Index("ix_system_events_source_type_time", "source", "event_type", "event_time"),

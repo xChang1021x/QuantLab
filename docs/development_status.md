@@ -981,3 +981,17 @@ are documented in `docs/p5_sqlalchemy_models.md`.
 P5-05-04 Alembic Migration is not started. PostgreSQL Integration remains
 `NOT_VERIFIED`, and P5-03/P5-04 durable settlement, UNKNOWN reconciliation,
 and concurrency blockers remain open.
+
+## P5-05-03 final review fixes R5–R12
+
+The static ORM integrity review is complete. The corrected migration ownership
+matrix has no current deferred foreign keys; Attempt Events retain full
+candidate payload and phase-specific commit evidence; runtime checkpoints map
+the complete source/database cursor and watermark contract; account scope,
+ledger/projection, risk-input, order/Fill-causality and reservation-terminal
+constraints are represented and tested. The original 10 model tests remain,
+with the R5–R12 static tests added.
+
+This is metadata-only evidence. Alembic is not started, PostgreSQL integration
+is `NOT_VERIFIED`, durable repositories/transactions and recovery are not
+implemented, and Live Trading remains `DISABLED`.
