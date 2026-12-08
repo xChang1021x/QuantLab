@@ -1,8 +1,8 @@
 # P5-05-04-01 Alembic Migration Implementation
 
-Status: `OFFLINE_VALIDATED`. The revisions are explicit historical schema
-definitions and have not been executed against PostgreSQL. No account, order,
-Fill or Ledger business facts are seeded.
+Status: `OFFLINE_VALIDATED`; P5-05-04-02 PostgreSQL integration is
+`NOT_VERIFIED`. The revisions are explicit historical schema definitions. No
+account, order, Fill or Ledger business facts are seeded.
 
 ## Revision chain and ownership
 
@@ -92,6 +92,12 @@ deferred-table absence, parent ordering, PostgreSQL types, composite account
 FKs, Fill/order uniqueness, Opening Cash partial uniqueness, Attempt identity,
 gate/recovery fields, reverse downgrade order and destructive-DDL safety. No
 PostgreSQL connection is opened by these checks.
+
+P5-05-04-02 adds an opt-in, identity-guarded Harness and SQLAlchemy Connection
+injection for online Alembic commands. The current run could not connect to
+Docker Desktop's Linux Engine, so no online migration was attempted. Evidence
+and rerun instructions are recorded in
+`docs/p5_postgresql_migration_verification.md`.
 
 ## P5-05-04-02 plan
 

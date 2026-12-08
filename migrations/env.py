@@ -49,6 +49,11 @@ def do_run_migrations(connection: Connection) -> None:
 def run_migrations_online() -> None:
     """Run migrations against the configured database."""
 
+    injected_connection = config.attributes.get("connection")
+    if injected_connection is not None:
+        do_run_migrations(injected_connection)
+        return
+
     with engine.connect() as connection:
         do_run_migrations(connection)
 

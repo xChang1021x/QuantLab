@@ -123,7 +123,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-05-01 | PostgreSQL persistence design review | Complete as documentation; implementation blockers remain |
 | P5-05-02 | Technical decision approval and schema/precision freeze | Complete; TD-P5-034 through TD-P5-041 APPROVED; implementation not started |
 | P5-05-03 | SQLAlchemy domain models and mappings | Static ORM plus R5–R12 review fixes complete; Alembic and PostgreSQL verification remain |
-| P5-05-04 | Ordered Alembic migrations | P5-05-04-01 offline implementation complete; PostgreSQL integration not started |
+| P5-05-04 | Ordered Alembic migrations | P5-05-04-01 offline complete; P5-05-04-02 Harness implemented, PostgreSQL verification NOT_VERIFIED |
 | P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
 | P5-05-06 | Durable ledger and normalized projections | Pending P5-05-05 |
 | P5-05-07 | Atomic account transactions | Pending P5-05-06 |
@@ -184,5 +184,8 @@ identity, retention, locking, migration, projection and Attempt transaction
 semantics. No database table, SQLAlchemy model or migration has been created.
 P5-05-03 completed the static SQLAlchemy domain-model scope: 22 MUST tables
 are registered on the single Declarative Base without DDL or database writes.
-P5-05-04 Alembic migrations are not started. The durable account path remains
-disabled and the recorded P5-03/P5-04 blockers remain open.
+P5-05-04 Alembic revisions and the offline validation package are complete.
+The P5-05-04-02 online PostgreSQL Harness is implemented but actual
+verification is `NOT_VERIFIED` until an owned PostgreSQL 17 Docker test
+resource is available. The durable account path remains disabled and the
+recorded P5-03/P5-04 blockers remain open.

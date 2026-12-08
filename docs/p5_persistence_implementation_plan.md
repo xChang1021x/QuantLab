@@ -557,3 +557,13 @@ retries for confirmed `40P01`/applicable `40001`. `55P03`, `57014` and commit
 connection loss require reconciliation. These values are approved and frozen;
 real PostgreSQL contention tests remain implementation verification evidence,
 not a prerequisite to the approval status.
+
+## P5-05-04-02 PostgreSQL integration status
+
+The opt-in migration and schema verification Harness is implemented, including
+database identity checks, owned-container checks, online Alembic Connection
+injection, transaction-isolated constraint fixtures and controlled cleanup.
+The current machine cannot connect to Docker Desktop's Linux Engine, so the
+actual PostgreSQL migration, schema parity, SQLSTATE, NUMERIC, rollback,
+downgrade and re-upgrade evidence remains `NOT_VERIFIED`. See
+`docs/p5_postgresql_migration_verification.md`.

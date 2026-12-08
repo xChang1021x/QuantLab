@@ -6,6 +6,11 @@ import pytest
 from sqlalchemy.orm import Session
 
 from backend.app.db.session import SessionLocal, check_database_connection
+from tests.integration.p5_postgresql_support import (
+    p5_connection,  # noqa: F401
+    p5_migration_engine,  # noqa: F401
+    p5_test_engine,  # noqa: F401
+)
 
 
 @pytest.fixture

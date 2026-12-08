@@ -213,5 +213,13 @@ Alembic and PostgreSQL validation remain the next separately authorized gate.
 ## P5-05-04-01 completed
 
 Explicit Alembic revisions through `0010_operational_indexes` and offline
-schema tests are complete. P5-05-04-02 is not started; it requires a user-
-authorized isolated PostgreSQL test database and identity/empty-state checks.
+schema tests are complete.
+
+## P5-05-04-02 Harness implemented; PostgreSQL verification blocked
+
+The opt-in PostgreSQL 17 migration/schema Harness and online Alembic Connection
+injection are implemented. It requires an owned, labeled, loopback-only
+temporary database and an explicit destructive-test flag. Docker Desktop's
+Linux Engine was unavailable during this run, so PostgreSQL integration is
+`NOT_VERIFIED`; no container or database was created or modified. P5-05-05
+remains not started.

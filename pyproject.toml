@@ -35,6 +35,8 @@ testpaths = ["tests"]
 addopts = "-ra"
 markers = [
     "integration: tests that require a running PostgreSQL instance",
+    "p5_migration: destructive PostgreSQL migration integration tests",
+    "p5_schema: PostgreSQL P5 schema and constraint integration tests",
 ]
 
 [tool.ruff]

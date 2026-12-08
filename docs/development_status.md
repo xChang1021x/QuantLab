@@ -3,8 +3,9 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading.
-- Current task: P5-05-03 SQLAlchemy Domain Models static scope completed;
-  P5-05-04 Alembic Migration is next and has not started.
+- Current task: P5-05-04-02 PostgreSQL Migration Integration Harness implemented;
+  actual PostgreSQL verification is `NOT_VERIFIED` because Docker Engine is
+  unavailable.
 - Completed: P5-05-01 Persistence Design Review; P5-05-02 Technical Decision
   Review; P5-05-02 Final Decision Review Fixes; P5-05-02 Final Freeze;
   P5-05-03 static ORM scope.
@@ -1005,5 +1006,20 @@ RiskDecision session-nullability and RuntimeCheckpoint history-order fixes are
 included. No online migration or PostgreSQL connection was used for this
 package; PostgreSQL Integration remains `NOT_VERIFIED`.
 
-P5-05-04-02 PostgreSQL Migration Integration is not started. P5-05-05
-Persistence Repository is not started. Live Trading remains `DISABLED`.
+## P5-05-04-02 PostgreSQL Migration Integration
+
+Implemented the opt-in integration Harness and explicit Alembic Connection
+injection. The Harness verifies test scope, loopback host, dedicated database
+namespace, Docker ownership label, PostgreSQL 17 identity and empty-state
+preconditions before any migration writes. It covers online revision upgrades,
+schema/constraint inspection, numeric and rollback checks, downgrade and
+re-upgrade cleanup when an owned temporary database is available.
+
+This run is `NOT_VERIFIED`: Docker Desktop's Linux Engine could not be reached,
+so no temporary container, PostgreSQL connection, migration, DDL, DML,
+downgrade or cleanup operation was executed. The new integration tests skip
+clearly when the process-local test URL is absent. No existing container,
+database, Volume, `.env` or business PostgreSQL configuration was modified.
+
+P5-05-05 Persistence Repository is not started. Durable Account Transaction
+Integration is `NOT_VERIFIED`. Live Trading remains `DISABLED`.

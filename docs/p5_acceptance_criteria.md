@@ -443,3 +443,19 @@ The following implementation and verification gates remain open:
   reverse downgrade order.
 - [ ] PostgreSQL execution, actual schema introspection, append-only grants,
   Repository validation and transaction behavior remain NOT_VERIFIED.
+
+## P5-05-04-02 PostgreSQL Migration Integration
+
+- [x] An opt-in Harness requires a process-local test URL, the approved scope,
+  a loopback host, a dedicated database prefix and a running Docker container
+  with the matching ownership label.
+- [x] Online Alembic commands accept an explicitly injected verified
+  SQLAlchemy Connection; the Harness does not fall back to the project `.env`.
+- [x] Integration tests cover revision-by-revision upgrade, schema inventory,
+  key constraints, partial-index evidence, numeric/rollback scenarios and
+  controlled cleanup when PostgreSQL is available.
+- [ ] PostgreSQL 17 was not available in this environment. Actual migration,
+  ORM parity, SQLSTATE, NUMERIC special-value, downgrade and re-upgrade
+  evidence are `NOT_VERIFIED`.
+- [ ] PostgreSQL repository, durable ledger/account transactions, append-only
+  database enforcement and UNKNOWN recovery remain outside this package.

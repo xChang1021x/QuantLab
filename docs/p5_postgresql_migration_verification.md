@@ -1,0 +1,151 @@
+# P5-05-04-02 PostgreSQL Migration Verification
+
+Status: `NOT_VERIFIED`.
+
+This package adds an opt-in PostgreSQL 17 verification harness. The current
+Windows environment could not connect to the Docker Desktop Linux Engine, so
+no temporary container, database, migration, DDL, DML, downgrade, or cleanup
+operation was executed.
+
+## Test environment
+
+The harness requires all of the following before it will write to a database:
+
+- `QUANTLAB_P5_TEST_DATABASE_URL`, supplied only to the current test process.
+- `QUANTLAB_P5_TEST_SCOPE=p5-05-04-02`.
+- `QUANTLAB_P5_TEST_CONTAINER_NAME`, whose Docker label
+  `quantlab.test_scope` must equal `p5-05-04-02` and whose state must be
+  running.
+- A loopback host and database name beginning with
+  `quantlab_p5_migration_test_`.
+- `QUANTLAB_P5_ALLOW_DESTRUCTIVE_MIGRATION_TESTS=1` for upgrade/downgrade
+  tests.
+
+The harness never reads the project `.env` as a fallback and never prints the
+connection URL or password. It checks `current_database()`, server version,
+server address/port, the dedicated database namespace, and the initial public
+table inventory before migration.
+
+Observed environment for this run:
+
+| Item | Result |
+| --- | --- |
+| Branch | `codex/p5-01-paper-trading-architecture` |
+| Commit before this package | `0a15f08` |
+| Python | 3.12.6 |
+| SQLAlchemy | 2.1.9 |
+| Alembic | 1.20.1 |
+| Psycopg | 3.3.9 |
+| Docker CLI | installed |
+| Docker Engine | `NOT_AVAILABLE` — Docker Desktop Linux named pipe unavailable |
+| PostgreSQL version | `NOT_VERIFIED` |
+| Temporary container | not created |
+| Temporary storage | not created |
+
+## Migration and schema evidence
+
+The offline baseline remains valid:
+
+- One Alembic head: `0010_operational_indexes`.
+- `0001_baseline.py` unchanged.
+- Explicit revisions `0002` through `0010` form one linear chain.
+- The static ownership matrix covers the 22 approved MUST tables.
+- `market_data_subscriptions` remains deferred.
+- Offline upgrade and downgrade SQL pass.
+
+The following actual-database evidence is pending and therefore not claimed:
+
+- Per-revision online upgrade to `0010_operational_indexes`.
+- Actual table/column/type/nullability inventory.
+- PK, FK, composite-FK, UNIQUE, CHECK and index inspection.
+- Partial unique predicate for `uq_ledger_one_opening_cash_per_account`.
+- Actual ORM/PostgreSQL schema fingerprint comparison.
+
+The 22 expected tables are defined by the approved migration plan:
+
+```text
+instruments, strategies, strategy_runs, trading_sessions,
+market_data_events, paper_accounts, paper_orders,
+paper_order_status_history, paper_command_records,
+paper_cash_reservations, paper_position_reservations, paper_fills,
+paper_command_attempt_events, paper_ledger_entries, paper_account_snapshots,
+paper_positions, paper_strategy_positions, risk_decisions, risk_events,
+system_events, recovery_checkpoints, strategy_runtime_checkpoints
+```
+
+This is an expected inventory, not an actual PostgreSQL result.
+
+## Constraint and numeric test matrix
+
+The opt-in tests cover account, order, identity, nullable composite FK,
+reservation, Fill, Ledger, Attempt evidence, RiskDecision, RuntimeCheckpoint,
+rollback/savepoint and schema-index checks. They were not executed against
+PostgreSQL in this run because the dedicated test connection was unavailable.
+
+The pending database evidence includes:
+
+- PostgreSQL SQLSTATE and constraint names for negative cases.
+- `NUMERIC(38,10)` round-trip, overflow and implicit rounding behavior.
+- NaN and Infinity behavior, including whether checks reject them.
+- DML rollback, savepoint isolation and read-after-rollback.
+- Controlled DDL rollback and Alembic version behavior.
+- Head downgrade to `0001_baseline` and re-upgrade fingerprint equality.
+
+No result in these categories is marked passed.
+
+## Transaction and append-only scope
+
+The current Harness verifies PostgreSQL migration/schema behavior only. It does
+not verify Transaction A/B, cash or position contention, multi-process account
+writing, UNKNOWN commit recovery, durable ledger settlement or Repository
+Decimal validation.
+
+The migrations do not install database-role permissions or immutable-row
+triggers. Ledger, status, Fill and audit history are not yet database-level
+append-only guarantees. That remains a later P5 persistence gate.
+
+## Findings
+
+### F-001 — Docker Engine unavailable
+
+- Actual behavior: Docker CLI cannot connect to the Docker Desktop Linux named
+  pipe on this host.
+- Expected behavior: an owned PostgreSQL 17 container is available for
+  migration verification.
+- Severity: `BLOCKED` for PostgreSQL integration; no migration defect inferred.
+- Action: start Docker Desktop manually, create the isolated labeled resource,
+  set only the process-local test variables, and rerun the opt-in tests.
+
+No schema or migration defect was identified from the offline evidence in this
+package. Absence of an offline defect is not PostgreSQL verification.
+
+## Commands
+
+When the isolated resource is available, use the following PowerShell pattern
+with a process-local password and URL; do not write them to `.env` or Git:
+
+```powershell
+$env:QUANTLAB_P5_TEST_SCOPE = "p5-05-04-02"
+$env:QUANTLAB_P5_TEST_CONTAINER_NAME = "quantlab-p5-migration-test-<unique-suffix>"
+$env:QUANTLAB_P5_ALLOW_DESTRUCTIVE_MIGRATION_TESTS = "1"
+$env:QUANTLAB_P5_TEST_DATABASE_URL = "postgresql+psycopg://<user>:<password>@127.0.0.1:<port>/quantlab_p5_migration_test_<suffix>"
+.venv\Scripts\python.exe -m pytest -m "p5_migration or p5_schema" -q
+```
+
+The final report must separately record migration, schema, constraint,
+numeric, rollback, downgrade and re-upgrade outcomes.
+
+## Cleanup
+
+No temporary resource was created in this run, so no resource was removed.
+When the test is run, the session fixture downgrades only the verified owned
+database to `0001_baseline`, checks that no business tables remain, disposes
+connections, and leaves existing QuantLab containers and Volumes untouched.
+
+## Remaining blockers
+
+- PostgreSQL 17 integration is `NOT_VERIFIED` until Docker is available.
+- PostgreSQL repository, Decimal admission, durable ledger, account
+  transaction, recovery and concurrency work remain unimplemented.
+- P5-05-05 Persistence Repository has not started.
+- Live Trading remains disabled.
