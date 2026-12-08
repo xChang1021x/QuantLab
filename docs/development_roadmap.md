@@ -189,3 +189,10 @@ The P5-05-04-02 online PostgreSQL Harness is implemented but actual
 verification is `NOT_VERIFIED` until an owned PostgreSQL 17 Docker test
 resource is available. The durable account path remains disabled and the
 recorded P5-03/P5-04 blockers remain open.
+
+P5-05-04-02-C implements the approved Revision ID-only correction:
+`0006_p5_commands` replaces the overlength identifier, the 0007 parent and
+online revision-chain test are synchronized, and a VARCHAR(32) regression
+guard is added. The 0006/0007 business migration operations and 0001 baseline
+are unchanged. Offline/full validation and the PostgreSQL 17 rerun remain
+pending; P5-05-04 is not closed.
