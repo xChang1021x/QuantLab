@@ -508,6 +508,19 @@ The following implementation and verification gates remain open:
   unique-index diagnostic-name assertions require review; no test was changed
   to turn these failures into skips or passes.
 
+## P5-05-04-02-D failure analysis
+
+- [x] All 65 Schema Parity paths are listed and classified; primary count is
+  65 normalization defects and 0 confirmed actual Schema Drift paths.
+- [x] Financial Numeric inventory covers 28 `NUMERIC(38,10)` fields; no mapped
+  `NUMERIC(12,6)` field exists.
+- [x] Proposed `0011_numeric_finite_checks` contains 28 checks and preserves
+  Repository Decimal validation; no migration was created.
+- [x] R25/R26 fixture collisions were isolated and corrected diagnostically;
+  intended unique rules returned SQLSTATE `23505` and expected names.
+- [ ] Human approval of the 0011 corrective migration and fixture/normalizer
+  implementation remains pending.
+
 ## P5-05-04-02-C Revision ID length correction
 
 - [x] The 0006 revision ID is shortened to `0006_p5_commands`, within

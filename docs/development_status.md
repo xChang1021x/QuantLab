@@ -1084,6 +1084,26 @@ failure evidence is also preserved. No historical Migration was modified.
 P5-05-04-02-B remains `FAILED`; P5-05-04 remains `NOT_CLOSED`; P5-05-05 is
 `NOT_STARTED`; Live Trading remains `DISABLED`.
 
+## P5-05-04-02-D Failure Evidence Analysis
+
+Completed the R23–R26 evidence classification against current HEAD
+`d18d27f`. The complete 65-path Schema Parity report is in
+`docs/p5_postgresql_failure_analysis.md`: all 65 are classified as
+`NORMALIZATION_DEFECT` candidates with semantic equivalence evidence, and no
+actual Schema Drift was identified. The inventory contains 28 mapped
+`NUMERIC(38,10)` fields and no mapped `NUMERIC(12,6)` column. A design-only
+`0011_numeric_finite_checks` proposal contains 28 finite-value checks and
+requires human approval.
+
+R25 and R26 were isolated as fixture defects: the original rows violated an
+existing ledger-sequence or checkpoint-primary-key identity before reaching the
+intended unique rule. Corrected diagnostic fixtures reached the intended
+Opening Cash partial index and RuntimeCheckpoint unique constraint with
+SQLSTATE `23505` and the expected names. No code, ORM model or Migration was
+changed. P5-05-04-02-D is `COMPLETED`; P5-05-04-02-B remains `FAILED`;
+P5-05-04 remains `NOT_CLOSED`; P5-05-05 is `NOT_STARTED`; Live Trading remains
+`DISABLED`.
+
 ## P5-05-04-02-C Revision ID length correction
 
 方案 A was implemented on the current branch after the PostgreSQL 17

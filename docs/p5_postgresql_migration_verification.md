@@ -195,3 +195,18 @@ The 2026-12-09 retry reached the real Schema/constraint suite and reported
 NUMERIC NaN admission, and missing `diag.constraint_name` evidence for two
 unique indexes. The temporary Harness resource was cleaned successfully.
 These failures remain unresolved and no historical Migration was changed.
+
+## P5-05-04-02-D analysis
+
+The complete failure classification is recorded in
+`docs/p5_postgresql_failure_analysis.md`. The 65 Schema Parity paths are
+normalization defects (PostgreSQL canonical CHECK/partial-index expressions,
+timezone-aware timestamp rendering and generated primary-key names), with no
+confirmed actual Schema Drift. The NUMERIC inventory contains 28 financial
+fields and proposes a design-only 0011 finite-value correction with 28 named
+checks. R25/R26 were fixture collisions; corrected isolated rows reached the
+intended unique rules and produced the expected SQLSTATE/diagnostic names.
+
+No implementation, ORM change or historical Migration change was performed.
+P5-05-04-02-D analysis is complete and awaits human approval before corrective
+implementation.
