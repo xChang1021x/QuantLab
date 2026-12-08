@@ -504,3 +504,20 @@ The following implementation and verification gates remain open:
 - [ ] Current actual attempt is `FAILED` at `0005 → 0006` because the
   historical `alembic_version.version_num VARCHAR(32)` cannot store the
   approved revision identifier; no downstream evidence is claimed.
+
+## P5-05-04-02-C Revision ID length correction
+
+- [x] The 0006 revision ID is shortened to `0006_p5_commands`, within
+  PostgreSQL Alembic's existing `version_num VARCHAR(32)` limit.
+- [x] The 0007 parent reference and online migration lifecycle revision chain
+  use the shortened ID.
+- [x] The 0006 and 0007 migration operation bodies remain unchanged; 0001,
+  business schema ownership, ORM models, P4 and runtime trading paths remain
+  unchanged.
+- [x] An offline regression test asserts every revision ID is at most 32
+  characters and verifies the 0007 parent reference.
+- [ ] Offline and full test/static validation is executed on this updated
+  branch.
+- [ ] PostgreSQL 17 upgrade through 0010, downgrade/re-upgrade, direct upgrade,
+  schema parity, constraints, NUMERIC and verified cleanup are rerun. The
+  previous B failure is historical and is not counted as a pass.
