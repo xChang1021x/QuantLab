@@ -1,9 +1,9 @@
 # P5-05 Persistence Schema Design
 
-This is the expanded logical schema review companion to
-`docs/p5_persistence_implementation_plan.md`. It does not create SQLAlchemy
-models, execute DDL, or approve a migration. The current Alembic chain remains
-the empty `0001_baseline`.
+This is the expanded logical schema and P5-05-03 ORM companion to
+`docs/p5_persistence_implementation_plan.md`. The SQLAlchemy mappings are
+static metadata only: they do not execute DDL or approve a migration. The
+Alembic chain remains the empty `0001_baseline`.
 
 ## Disposition vocabulary
 
@@ -54,10 +54,10 @@ needed for the current one-account USD/no-financing scope.
 
 ## Complete logical field dictionary
 
-`N` means NOT NULL and `Y` means nullable. Types are proposed PostgreSQL
-types; they are not migration authorization. JSONB fields are diagnostic or
-versioned provider payloads and are not a substitute for the identity columns
-listed here.
+`N` means NOT NULL and `Y` means nullable. PostgreSQL types follow the frozen
+P5-05-02 precision and identity decisions; they are not migration
+authorization. JSONB fields are diagnostic or versioned provider payloads and
+are not a substitute for the identity columns listed here.
 
 | Entity | Field dictionary: field : type / nullability / meaning |
 | --- | --- |
@@ -76,8 +76,8 @@ listed here.
 | `paper_command_records` | `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `content_digest: TEXT/N`; `command_type: TEXT/N`; `order_id: TEXT/Y/FK`; `first_result: TEXT/N`; `reconciliation_state: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `completed_at: TIMESTAMPTZ/Y`; `record_version: BIGINT/N`. |
 | `paper_ledger_entries` | `ledger_entry_id: TEXT/N`; `account_id: TEXT/N/FK`; `entry_type: TEXT/N`; `fill_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `quantity_delta: NUMERIC(38,10)/N`; `cash_delta: NUMERIC(38,10)/N`; `fee_delta: NUMERIC(38,10)/N`; `realized_pnl_delta: NUMERIC(38,10)/N`; `cost_basis_delta: NUMERIC(38,10)/N`; `sold_cost_basis: NUMERIC(38,10)/Y`; `accounting_precision_policy_version: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `idempotency_key: TEXT/N`. |
 | `paper_account_snapshots` | `snapshot_id: TEXT/N`; `account_id: TEXT/N/FK`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `cash_balance: NUMERIC(38,10)/N`; `total_reserved_cash: NUMERIC(38,10)/N`; `position_digest: TEXT/N`; `strategy_attribution_digest: TEXT/N`; `snapshot_hash: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
-| `paper_positions` | `account_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
-| `paper_strategy_positions` | `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
+| `paper_positions` | `account_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. Average Cost is derived as Cost Basis / Quantity and is not stored. |
+| `paper_strategy_positions` | `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. Average Cost is derived and is not stored. |
 | `risk_decisions` | `decision_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `rule_id: TEXT/N`; `status: TEXT/N`; `reason_code: TEXT/N`; `input_snapshot_id: TEXT/Y`; `input_event_id: TEXT/Y/FK`; `quantity: NUMERIC(38,10)/Y`; `execution_price: NUMERIC(38,10)/Y`; `quote_id: TEXT/Y`; `decision_digest: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`. |
 | `risk_events` | `risk_event_id: TEXT/N`; `account_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_type: TEXT/N`; `result: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `source: TEXT/N`; `diagnostic: JSONB/N`. |
 | `system_events` | `system_event_id: TEXT/N`; `source: TEXT/N`; `event_type: TEXT/N`; `account_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_time: TIMESTAMPTZ/N`; `source_sequence: BIGINT/Y`; `payload_identity: TEXT/N`; `payload: JSONB/N`; `diagnostic: JSONB/N`. |

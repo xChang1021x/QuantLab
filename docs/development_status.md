@@ -3,11 +3,12 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading.
-- Current task: P5-05-02 Final Freeze Completed; P5-05-03 SQLAlchemy Domain
-  Models is the next task and has not started.
+- Current task: P5-05-03 SQLAlchemy Domain Models static scope completed;
+  P5-05-04 Alembic Migration is next and has not started.
 - Completed: P5-05-01 Persistence Design Review; P5-05-02 Technical Decision
-  Review; P5-05-02 Final Decision Review Fixes; P5-05-02 Final Freeze.
-- Implementation: `NOT_STARTED`.
+  Review; P5-05-02 Final Decision Review Fixes; P5-05-02 Final Freeze;
+  P5-05-03 static ORM scope.
+- ORM Models: `STATIC_SCOPE_COMPLETE`.
 - PostgreSQL Integration: `NOT_VERIFIED`.
 - Live Trading: `DISABLED`.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
@@ -961,10 +962,22 @@ through TD-P5-041 are now `APPROVED`; the registry contains 41 decisions:
 The concentrated freeze record is
 `docs/p5_persistence_final_freeze.md`.
 
-The approval freezes Decimal precision and residual cost allocation, the
+The approval froze Decimal precision and residual cost allocation, the
 single-account append-only ledger, identity scope, retention, PostgreSQL
 timeouts/locking/retry, Alembic dependency order, verified projections,
 two-transaction Attempt/Financial Commit semantics and UNKNOWN/Kill Switch
-permissions. Implementation blockers remain open and PostgreSQL integration is
-`NOT_VERIFIED`. P5-05-03 SQLAlchemy Domain Models is `NOT_STARTED`; Live
-Trading remains `DISABLED`.
+permissions. At that historical point P5-05-03 was `NOT_STARTED`; it is now
+complete for static ORM metadata only. Implementation blockers remain open and
+PostgreSQL integration is `NOT_VERIFIED`; Live Trading remains `DISABLED`.
+## P5-05-03 SQLAlchemy Domain Models static scope
+
+P5-05-03 registers 22 MUST entities on the existing single Declarative Base
+using SQLAlchemy 2 typed mappings. The implementation is metadata-only:
+imports do not create an Engine, open a connection, execute DDL or write to
+PostgreSQL. Attempt Event identity, account gate ownership fields, composite
+account foreign keys, Cost Basis authority and the corrected migration order
+are documented in `docs/p5_sqlalchemy_models.md`.
+
+P5-05-04 Alembic Migration is not started. PostgreSQL Integration remains
+`NOT_VERIFIED`, and P5-03/P5-04 durable settlement, UNKNOWN reconciliation,
+and concurrency blockers remain open.

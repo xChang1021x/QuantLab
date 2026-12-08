@@ -227,10 +227,12 @@ The following remain unverified until P5-05: PostgreSQL concurrency, durable
 append-only ledger atomicity, restart recovery and unknown database commit
 reconciliation.
 
-## P5-05 persistence design and implementation gate
+## P5-05 persistence design and implementation gate — historical pre-model record
 
-The following are design acceptance criteria for the next approved
-implementation; they are not yet implementation evidence:
+The following checklist records the design and durable-implementation gates
+before the P5-05-03 static ORM task. Static ORM evidence is recorded in the
+P5-05-03 section below; Alembic, PostgreSQL and transaction evidence remain
+open:
 
 - [ ] The empty `0001_baseline` remains unchanged and the business schema is
   added only through ordered Alembic revisions.
@@ -383,8 +385,26 @@ Approved design criteria completed by the owner approval recorded in
 
 The following implementation and verification gates remain open:
 
-- [ ] P5-05-03 SQLAlchemy domain models are implemented and verified.
+- [ ] P5-05-03 SQLAlchemy domain models were not yet implemented at the time
+  of this freeze record; current static ORM evidence is recorded below.
 - [ ] PostgreSQL integration and migration tests provide evidence; current
   PostgreSQL integration status remains `NOT_VERIFIED`.
 - [ ] P5-03/P5-04 financial and reconciliation blockers listed above are
   resolved before durable paper-account enablement.
+
+## P5-05-03 SQLAlchemy Domain Models static scope
+
+- [x] All 22 MUST entities are registered on the existing single Declarative
+  Base; `market_data_subscriptions` remains absent as DEFERRED.
+- [x] SQLAlchemy 2 typed mappings use the approved TEXT, BIGINT, TIMESTAMPTZ,
+  NUMERIC(38,10), NUMERIC(12,6) and JSONB types without Float financial fields.
+- [x] Attempt Event identity distinguishes execution attempt, event identity
+  and per-attempt event sequence; multiple events per attempt are supported.
+- [x] Account gate ownership, Account Version, accepted/ledger sequence,
+  reservation, Cost Basis and runtime checkpoint fields are represented.
+- [x] Composite account foreign keys and row-level identity, status, quantity,
+  reservation and causal-time constraints are present in metadata.
+- [x] Static PostgreSQL DDL compilation and metadata tests pass without
+  `create_all()`, DDL, DML or PostgreSQL connections.
+- [ ] Alembic migrations, real PostgreSQL constraint behavior, repositories,
+  durable transactions and restart reconciliation remain unverified.

@@ -6,6 +6,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 
 from backend.app.core.config import get_settings
+from backend.app.db import models  # noqa: F401  # register ORM tables for Alembic metadata
 from backend.app.db.base import Base
 from backend.app.db.session import engine
 

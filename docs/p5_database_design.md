@@ -2,9 +2,10 @@
 
 ## Scope
 
-This is a logical design only. P5-01-01 does not create SQLAlchemy business
-models, tables or Alembic migrations. Any future schema change must use
-Alembic, and applying a migration remains a separate approval-gated action.
+This is a logical design companion to the static P5-05-03 SQLAlchemy mappings.
+The mappings do not create tables or run migrations. Any future schema change
+must use Alembic, and applying a migration remains a separate approval-gated
+action.
 
 ## Persistence principles
 
@@ -117,10 +118,10 @@ ledger history.
 
 ## P5-05 migration gate
 
-Before migration implementation, approve naming, precision/scale, retention,
-account attribution, source-of-truth rules, and transaction boundaries. Then
-create SQLAlchemy models, Alembic migrations, rollback tests and PostgreSQL
-integration tests. No database write is part of P5-01-01.
+Naming, precision/scale, retention, account attribution, source-of-truth rules,
+and transaction boundaries are approved. P5-05-03 provides static SQLAlchemy
+metadata only. Alembic migrations, rollback tests and PostgreSQL integration
+remain later gates; no database write is part of P5-05-03.
 
 ## P5-05-01 design review disposition
 
@@ -164,7 +165,7 @@ attempt IDs are stable globally unique TEXT identities; accepted and ledger
 sequences are unique per account. Composite account foreign keys are required
 where a child identity could otherwise cross accounts.
 
-The candidate schema still has 22 reviewed entities. `market_data_subscriptions`
+The static schema metadata has 22 reviewed entities. `market_data_subscriptions`
 is deferred; `trading_sessions`, command records, account/position/strategy
 projections and durable attempt evidence have explicit ownership in the
 proposed migration plan. Attempt evidence is currently modeled as an immutable

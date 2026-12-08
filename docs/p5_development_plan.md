@@ -31,7 +31,7 @@ live trading.
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Pure-Python boundary complete; durable implementation is P5-05. |
 | P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; implementation remains gated by approved design blockers. |
 | P5-05-02 | P5-05-01 | Technical decision approval and precision/schema freeze | Complete; TD-P5-034 through TD-P5-041 approved; implementation not started. |
-| P5-05-03 | P5-05-02 | SQLAlchemy domain models and mappings | Pending; model constraints/import checks pass without side effects. |
+| P5-05-03 | P5-05-02 | SQLAlchemy domain models and mappings | Static ORM scope complete; model constraints/import checks pass without side effects. |
 | P5-05-04 | P5-05-03 | Ordered Alembic migrations | Pending; fresh upgrade/downgrade tests pass without destructive operations. |
 | P5-05-05 | P5-05-04 | Persistence repositories and identity queries | Pending; cross-process idempotency tests pass. |
 | P5-05-06 | P5-05-05 | Durable ledger, Fill and normalized projections | Pending; replay and integrity tests pass. |
@@ -50,8 +50,8 @@ The implemented pure-core package is documented in
 immutable contracts, Protocol ports, validation helpers, error categories and
 a logging boundary; later P5-02 through P5-04 packages added the deterministic
 Fake Provider, execution boundary, reservations and pure-Python risk/account
-state. Backend repositories, durable ledgers and migrations still wait for
-P5-05.
+state. Backend repositories, durable ledgers and migrations still wait for later
+P5-05 work packages.
 
 ## Independent acceptance scenarios
 
@@ -189,7 +189,7 @@ approval.
 The pre-approval persistence decision review draft is recorded in
 `docs/p5_persistence_decision_review.md`. TD-P5-034 through TD-P5-041 are all
 `PROPOSED` in that historical draft; the final registry is now approved and
-P5-05-03 remains not started. The draft
+P5-05-03 is now complete for static ORM metadata; the draft
 covers field-level schema identity, Decimal precision and quantization,
 single-account ledger semantics, retention, PostgreSQL locking/retry,
 Alembic ordering, verified projection rebuild and durable execution-attempt

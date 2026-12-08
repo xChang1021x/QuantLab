@@ -6,8 +6,9 @@
 - Approval date: 2026-12-08.
 - Approval baseline: `55a4706 docs: finalize p5 persistence decision review`.
 - Scope: PostgreSQL persistence design and engineering constraints.
-- Explicitly not authorized: SQLAlchemy models, Alembic migrations, database
-  DDL/DML, paper-account runtime enablement or live trading.
+- This freeze authorizes the separate P5-05-03 static SQLAlchemy model task;
+  Alembic migrations, database DDL/DML, paper-account runtime enablement and
+  live trading remain unauthorized.
 
 The eight decisions below are `APPROVED`. `APPROVED` means the design is
 frozen; it does not mean the implementation or verification is complete.
@@ -105,9 +106,9 @@ only local fail-closed stopping; durable activation must be verified later.
 
 ## Migration dependency order
 
-1. `0002`: instruments, strategies, strategy runs and trading sessions.
-2. `0003`: market data events and quote evidence.
-3. `0004`: paper accounts and account state/version.
+1. `0002`: instruments, strategies and trading sessions.
+2. `0003`: paper accounts and account state/version.
+3. `0004`: strategy runs, market data events and quote evidence.
 4. `0005`: commands, orders, status history and risk decisions.
 5. `0006`: cash and position reservations.
 6. `0007`: Fill facts and Attempt Event History.
