@@ -1069,3 +1069,21 @@ evidence is in `docs/p5_postgresql_actual_verification_report.md`.
 
 P5-05-04-02-B is `FAILED`; P5-05-04 is `NOT_CLOSED`; P5-05-05 is
 `NOT_STARTED`; Live Trading remains `DISABLED`.
+
+## P5-05-04-02-C Revision ID length correction
+
+方案 A was implemented on the current branch after the PostgreSQL 17
+verification failure. The `0006` revision identifier is now
+`0006_p5_commands` (15 characters), and the `0007` `down_revision` plus
+the online lifecycle test chain reference the shortened identifier. The
+migration filename remains unchanged. The 0006/0007 `upgrade()` and
+`downgrade()` bodies, all business DDL/DML, 0001 baseline, ORM models,
+database configuration, Docker resources and P4 code are unchanged.
+
+The offline migration guide and revision-length regression test were updated.
+The earlier P5-05-04-02-B report remains a historical record of the original
+failure. The corrected chain has not yet been rerun against PostgreSQL 17;
+actual online verification remains `NOT_VERIFIED` pending that rerun.
+P5-05-04-02-C: `IMPLEMENTED_PENDING_VALIDATION`; P5-05-04 remains
+`NOT_CLOSED`; P5-05-05 remains `NOT_STARTED`; Live Trading remains
+`DISABLED`.
