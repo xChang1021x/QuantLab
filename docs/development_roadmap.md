@@ -187,3 +187,9 @@ P5-05-02 is currently a decision-freeze preparation draft only. TD-P5-034
 through TD-P5-041 remain `PROPOSED`; the next implementation gate is not
 authorized. The durable account path remains disabled until the recorded
 P5-03/P5-04 financial and reconciliation blockers are repaired and verified.
+
+P5-05-02 final decision-review fixes are documented but not approved. The
+remaining gate covers residual-preserving Cost Basis allocation, emergency
+Kill Switch permission during UNKNOWN, the two-transaction Attempt/Financial
+Commit boundary, and PostgreSQL timeout/retry parameters. P5-05-03 remains
+not started.

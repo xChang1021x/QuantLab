@@ -323,3 +323,36 @@ The following remain unchecked and block durable paper-account enablement:
 The complete scenarios, repair packages and Decimal examples are recorded in
 `docs/p5_persistence_decision_review.md`. This review does not mark P5-03 or
 P5-04 as complete financial persistence phases.
+
+## P5-05-02 final decision-review fixes
+
+The following remain design-gate criteria and must stay unchecked until human
+approval and later implementation evidence:
+
+- [ ] Partial SELL uses versioned ten-place `ROUND_HALF_EVEN` allocation for
+  sold Cost Basis, assigns the residual by subtraction to remaining Cost Basis,
+  and zeroes the final full close exactly.
+- [ ] Cost Basis conservation holds across repeated partial sales, including
+  commission-bearing Realized PnL and duplicate replay without repeated fees.
+- [ ] Decimal local context is application-owned; NUMERIC overflow, tiny values
+  that would quantize to zero and implicit PostgreSQL rounding fail closed.
+- [ ] UNKNOWN blocks new financial operations but permits emergency Kill Switch
+  activation; activation is durable and audited without clearing the gate or
+  releasing an UNKNOWN Reservation.
+- [ ] Transaction A commits Attempt Evidence before Transaction B begins.
+- [ ] Transaction B atomically commits Fill, exactly one Ledger Entry, cash,
+  positions, attribution, Reservation consumption, `FILLED`, Attempt
+  `COMMITTED` and gate transition.
+- [ ] A lost Transaction A or B commit response never creates a new identity,
+  repeats commission/slippage or resumes execution without reconciliation.
+- [ ] Kill Switch release, account resume, ordinary unknown cancellation and
+  historical re-execution remain blocked until reconciliation.
+- [ ] PostgreSQL candidate parameters are reviewed: READ COMMITTED,
+  `lock_timeout=2000ms`, `statement_timeout=10000ms`, and at most two
+  additional retries for approved concurrency SQLSTATEs.
+
+Required future fault-injection coverage includes Transaction A failure/
+UNKNOWN, every partial-write point in Transaction B, complete commit with lost
+response, restart, same-Attempt multi-process handling, new-command bypass,
+direct-port bypass, concurrent Kill Switch and database outage. This task adds
+the acceptance design only; it does not implement or run these scenarios.

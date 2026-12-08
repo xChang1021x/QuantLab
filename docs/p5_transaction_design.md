@@ -123,6 +123,11 @@ new cancellation command ID or release twice.
 
 ## D. Fill + Ledger + Projection + Attribution + Reservation + FILLED
 
+This section is the logical effect list. Its previous single-transaction
+presentation is superseded by the final TD-P5-041 split below: Attempt Evidence
+is committed in Transaction A, and the financial effects listed here are
+committed atomically only in Transaction B.
+
 **Input:** original immutable `PaperFillCandidate`/Fill identity, original
 execution attempt identity, current account state and a current valid order.
 
@@ -170,17 +175,22 @@ process-local optimization, never the financial authority.
 **Input:** operator/system Kill Switch command and account identity.
 
 **Preconditions:** account identity is valid; command is new or an identical
-replay. Unknown current Kill Switch state is treated as stopped.
+replay. Unknown current Kill Switch state is treated as stopped. An unresolved
+account reconciliation gate does not block emergency Kill Switch activation,
+but it blocks ordinary cancellation/release of an UNKNOWN order.
 
 **Lock/read order:** account row; pending orders sorted by accepted sequence;
 reservations in order ID order; account version.
 
 **Writes:** append risk/system event; mark Kill Switch ACTIVE; append
-CANCELLED events only for cancellable PENDING orders; release corresponding
-cash/position and strategy reservations; increment account version.
+CANCELLED events only for confirmed cancellable PENDING orders without an
+unresolved Attempt; release only their corresponding cash/position and strategy
+reservations; increment account version. UNKNOWN orders and their reservations
+remain unchanged.
 
-**Success:** no new order can be accepted, pending resources are released, and
-completed history is preserved. No force liquidation or reverse order occurs.
+**Success:** no new order can be accepted, confirmed cancellable pending
+resources are released, UNKNOWN resources remain held, and completed history
+is preserved. No force liquidation or reverse order occurs.
 
 **Race behavior:** a Fill that commits before the account lock remains history;
 a Fill that sees ACTIVE/terminal state is rejected. A single transaction owns
@@ -316,3 +326,85 @@ SELL cash_delta =  (quantity * execution_price - commission)
 `OPENING_CASH` and `OPENING_POSITION` are initialization facts, not synthetic
 orders. The full precision examples and rejection/quantization alternatives
 are recorded in `docs/p5_persistence_decision_review.md`.
+
+## Final TD-P5-041 two-transaction boundary
+
+The earlier Fill transaction outline is refined by two independent database
+transactions. Attempt preparation and financial settlement must not share one
+transaction.
+
+### Transaction A — Durable Attempt Preparation
+
+```text
+BEGIN
+  lock account
+  validate command/order identity, accepted_sequence and FIFO
+  validate reconciliation gate and Kill Switch state
+  validate account and order eligibility
+  persist Attempt Evidence, candidate Fill identity and canonical digest
+  persist model/policy identities
+  set the Attempt/account reconciliation gate active
+  append SUBMITTED
+COMMIT
+```
+
+Transaction B is forbidden until Transaction A commit is confirmed. If A is
+UNKNOWN, keep the account blocked and reuse no new Attempt or Fill identity.
+
+### Transaction B — Atomic Financial Commit
+
+```text
+BEGIN
+  lock account
+  verify original Attempt and eligible phase
+  verify account version, order identity and active Reservation
+  revalidate enabled/halted, Kill Switch, quote, session and execution rules
+  insert PaperFill and exactly one Ledger Entry
+  consume Reservation
+  update cash, position, strategy attribution, Account Version and Ledger Sequence
+  append FILLED and COMMITTED Attempt events
+  clear the account gate only if no other unresolved Attempt exists
+COMMIT
+```
+
+PaperFill, Ledger, cash, positions, attribution, Reservation, order status,
+Attempt completion and the conditional gate transition are all-or-nothing in B.
+The account gate clears only when no other unresolved Attempt remains. A failure
+before B commit rolls back all of them. A lost B commit response is UNKNOWN;
+it does not authorize a new Fill ID, duplicate fee/slippage, reservation
+release or automatic account recovery. The original command, Attempt, order,
+Fill, ledger, Reservation, Account Version and status-event identities must be
+queried before returning any result.
+
+### UNKNOWN Kill Switch permission matrix
+
+An account reconciliation gate blocks financial operations but permits an
+emergency risk-control activation:
+
+| Operation | Unresolved UNKNOWN |
+| --- | --- |
+| New order, BUY, SELL or Fill submission | BLOCKED |
+| Automatic recovery or historical re-execution | BLOCKED |
+| Ordinary cancel/release | BLOCKED unless original state is verified |
+| Kill Switch activation | ALLOWED |
+| Keep Kill Switch ACTIVE | ALLOWED |
+| Kill Switch release or normal account resume | BLOCKED |
+| Reconciliation query and read-only projection check | ALLOWED |
+
+Kill Switch activation locks the account, persists ACTIVE, appends immutable
+Risk/System evidence and increments Account Version. It does not delete
+Attempt Evidence, clear the reconciliation gate, release an UNKNOWN order's
+Reservation, or convert that order to `CANCELLED`/`FILLED`. Confirmed PENDING
+orders without unresolved Attempts may follow the normal cancellation and
+release transaction. If PostgreSQL is unavailable, only an immediate
+process-local stop is possible; durable activation must not be claimed and
+normal execution remains disabled after recovery until verified.
+
+### Proposed timeout and retry parameters
+
+TD-P5-038 remains `PROPOSED` with `READ COMMITTED`, account lock first,
+`lock_timeout = 2000ms`, `statement_timeout = 10000ms`, and at most two
+additional retries for confirmed `40P01` deadlock or applicable `40001`
+serialization failures. `55P03`, `57014` and connection loss do not prove
+rollback; they require reconciliation. The exact values require PostgreSQL
+contention tests and human approval.

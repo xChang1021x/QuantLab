@@ -924,3 +924,26 @@ approval. The actual P5-03/P5-04 blockers are recorded and assigned to later
 repair packages. No SQLAlchemy business model, Alembic migration, database
 write, `.env`, Docker Volume or live-trading path was changed. PostgreSQL
 integration remains `NOT_VERIFIED` as recorded by prior validation evidence.
+
+## P5-05-02 final decision-review fixes
+
+Completed the documentation-only final freeze preparation for TD-P5-034 through
+TD-P5-041:
+
+- TD-P5-034 now specifies residual-preserving partial-sell Cost Basis
+  allocation, versioned ten-place `ROUND_HALF_EVEN`, and exact zeroing on full
+  close.
+- TD-P5-041 now permits emergency Kill Switch activation during UNKNOWN while
+  preserving the account reconciliation gate and unknown Reservations.
+- TD-P5-041 now separates Attempt Preparation Transaction A from atomic
+  Financial Commit Transaction B.
+- TD-P5-038 now records candidate `lock_timeout=2000ms`,
+  `statement_timeout=10000ms` and a maximum of two additional concurrency
+  retries, all still `PROPOSED`.
+- Schema, transaction, recovery, accounting and acceptance documents include
+  the same rules and fault-injection scenarios.
+
+TD-P5-034 through TD-P5-041 remain `PROPOSED` pending human approval. No
+Python source, P4 code, SQLAlchemy model, Alembic migration, database object,
+`.env`, Docker Volume or live-trading path was changed. P5-05-03 has not
+started.

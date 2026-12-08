@@ -509,3 +509,32 @@ The following findings remain explicit prerequisites for P5-05 implementation:
 P5-05-06 and P5-05-07 must either repair and test these conditions or block
 the affected durable paper-account path. They must not be marked complete from
 the current pure-Python test evidence alone.
+
+## 16. Final decision-review corrections
+
+TD-P5-034 now uses residual-preserving moving-average allocation. For a
+partial SELL, the sold Cost Basis is quantized to ten decimal places with the
+versioned `ROUND_HALF_EVEN` policy; the remaining Cost Basis is the exact
+subtraction from the current authoritative basis. A full close assigns the
+entire remainder to the final sale and writes exact zero quantity and basis.
+The same Fill supplies `cash_delta` and `realized_pnl_delta`, and replay does
+not charge commission again.
+
+TD-P5-041 now explicitly separates two database transactions. Transaction A
+persists Attempt Evidence and `SUBMITTED` before Transaction B can start.
+Transaction B atomically writes Fill, one Ledger Entry, cash, positions,
+attribution, Reservation consumption, `FILLED`, Attempt `COMMITTED` and the
+gate transition. A lost response remains UNKNOWN and does not permit new
+identities or blind retry.
+
+The reconciliation gate blocks account financial operations, but emergency
+Kill Switch activation remains allowed under the account lock. Activation is
+durable, versioned and audited; it does not clear the gate, release an UNKNOWN
+Reservation or change the unknown order state. PostgreSQL outage permits only
+local fail-closed stopping, not a claim of durable activation.
+
+TD-P5-038 candidate parameters are `READ COMMITTED`,
+`lock_timeout=2000ms`, `statement_timeout=10000ms`, and at most two additional
+retries for confirmed `40P01`/applicable `40001`. `55P03`, `57014` and commit
+connection loss require reconciliation. All values remain `PROPOSED` pending
+real PostgreSQL contention tests and human approval.

@@ -70,11 +70,11 @@ listed here.
 | `paper_accounts` | `account_id: TEXT/N`; `currency: CHAR(3)/N`; `cash_balance: NUMERIC(38,10)/N`; `enabled: BOOLEAN/N`; `halted: BOOLEAN/N`; `kill_switch_state: TEXT/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `created_at: TIMESTAMPTZ/N`; `updated_at: TIMESTAMPTZ/N`. |
 | `paper_orders` | `order_id: TEXT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `client_order_id: TEXT/N`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `side: TEXT/N`; `order_type: TEXT/N`; `quantity: NUMERIC(38,10)/N`; `time_in_force: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `accepted_at: TIMESTAMPTZ/Y`; `accepted_sequence: BIGINT/Y`; `status: TEXT/N`; `status_version: BIGINT/N`. |
 | `paper_order_status_history` | `status_event_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `command_id: TEXT/N`; `previous_status: TEXT/Y`; `new_status: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `reason_code: TEXT/N`; `diagnostic: JSONB/N`. |
-| `paper_fills` | `fill_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `market_event_id: TEXT/N/FK`; `quote_id: TEXT/N`; `quote_event_time: TIMESTAMPTZ/N`; `quote_available_at: TIMESTAMPTZ/N`; `reference_price: NUMERIC(38,10)/N`; `execution_price: NUMERIC(38,10)/N`; `quantity: NUMERIC(38,10)/N`; `commission: NUMERIC(38,10)/N`; `commission_currency: CHAR(3)/N`; `slippage_model_identity: JSONB/N`; `commission_model_identity: JSONB/N`; `execution_policy_version: TEXT/N`; `executed_at: TIMESTAMPTZ/N`; `candidate_digest: TEXT/N`. |
+| `paper_fills` | `fill_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `market_event_id: TEXT/N/FK`; `quote_id: TEXT/N`; `quote_event_time: TIMESTAMPTZ/N`; `quote_available_at: TIMESTAMPTZ/N`; `reference_price: NUMERIC(38,10)/N`; `execution_price: NUMERIC(38,10)/N`; `quantity: NUMERIC(38,10)/N`; `commission: NUMERIC(38,10)/N`; `commission_currency: CHAR(3)/N`; `slippage_model_identity: JSONB/N`; `commission_model_identity: JSONB/N`; `execution_policy_version: TEXT/N`; `accounting_precision_policy_version: TEXT/N`; `executed_at: TIMESTAMPTZ/N`; `candidate_digest: TEXT/N`. |
 | `paper_cash_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `original_amount: NUMERIC(38,10)/N`; `remaining_amount: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
 | `paper_position_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `original_quantity: NUMERIC(38,10)/N`; `remaining_quantity: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
 | `paper_command_records` | `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `content_digest: TEXT/N`; `command_type: TEXT/N`; `order_id: TEXT/Y/FK`; `first_result: TEXT/N`; `reconciliation_state: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `completed_at: TIMESTAMPTZ/Y`; `record_version: BIGINT/N`. |
-| `paper_ledger_entries` | `ledger_entry_id: TEXT/N`; `account_id: TEXT/N/FK`; `entry_type: TEXT/N`; `fill_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `quantity_delta: NUMERIC(38,10)/N`; `cash_delta: NUMERIC(38,10)/N`; `fee_delta: NUMERIC(38,10)/N`; `realized_pnl_delta: NUMERIC(38,10)/N`; `cost_basis_delta: NUMERIC(38,10)/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `idempotency_key: TEXT/N`. |
+| `paper_ledger_entries` | `ledger_entry_id: TEXT/N`; `account_id: TEXT/N/FK`; `entry_type: TEXT/N`; `fill_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `quantity_delta: NUMERIC(38,10)/N`; `cash_delta: NUMERIC(38,10)/N`; `fee_delta: NUMERIC(38,10)/N`; `realized_pnl_delta: NUMERIC(38,10)/N`; `cost_basis_delta: NUMERIC(38,10)/N`; `sold_cost_basis: NUMERIC(38,10)/Y`; `accounting_precision_policy_version: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `idempotency_key: TEXT/N`. |
 | `paper_account_snapshots` | `snapshot_id: TEXT/N`; `account_id: TEXT/N/FK`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `cash_balance: NUMERIC(38,10)/N`; `total_reserved_cash: NUMERIC(38,10)/N`; `position_digest: TEXT/N`; `strategy_attribution_digest: TEXT/N`; `snapshot_hash: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
 | `paper_positions` | `account_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
 | `paper_strategy_positions` | `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
@@ -99,6 +99,7 @@ erDiagram
     PAPER_ORDERS ||--o{ PAPER_CASH_RESERVATIONS : holds
     PAPER_ORDERS ||--o{ PAPER_POSITION_RESERVATIONS : holds
     PAPER_ACCOUNTS ||--o{ PAPER_COMMAND_RECORDS : deduplicates
+    PAPER_COMMAND_RECORDS ||--o{ PAPER_COMMAND_ATTEMPT_EVENTS : evidences
     PAPER_FILLS ||--o| PAPER_LEDGER_ENTRIES : books
     PAPER_ACCOUNTS ||--o{ PAPER_LEDGER_ENTRIES : owns
     PAPER_ACCOUNTS ||--o{ PAPER_POSITIONS : projects
@@ -165,6 +166,25 @@ The child history is append-only. If implementation review cannot provide the
 required query and locking guarantees, an explicit `paper_execution_attempts`
 table is the approved fallback candidate; neither option is authorized before
 TD-P5-041 approval.
+
+The proposed phase graph is:
+
+```text
+CREATED -> VALIDATED -> SUBMITTED -> COMMITTED
+                                  -> NOT_COMMITTED
+                                  -> COMMIT_UNKNOWN -> RECONCILIATION_REQUIRED
+                                  -> IDENTITY_CONFLICT
+```
+
+Repeated identical phase events are idempotent. A different payload for the
+same `(execution_attempt_id, phase, event identity)` is an identity conflict.
+`COMMIT_UNKNOWN`, `IDENTITY_CONFLICT` and
+`RECONCILIATION_REQUIRED` preserve the account gate; they cannot be silently
+converted into success or ordinary rejection. Transaction A commits the
+Attempt Evidence before Transaction B begins. Transaction B owns the atomic
+PaperFill, ledger, cash, position, attribution, Reservation consumption,
+`FILLED`, `COMMITTED` event and conditional gate transition. The account gate
+may clear only when no other unresolved Attempt Evidence remains.
 
 ## Migration ownership amendments
 

@@ -257,3 +257,46 @@ available_position = position_quantity - reserved_position
 Durable Fill settlement must recheck account state, reservation identity,
 RiskDecision identity and Kill Switch state inside the account transaction.
 Acceptance-time validation alone is not sufficient for a financial commit.
+
+## Final TD-P5-034 cost-basis allocation
+
+For a partial SELL, the current total Cost Basis remains authoritative. Under
+the versioned Accounting Precision Policy, the sold allocation is calculated
+inside an application-owned Decimal local context candidate of precision 80:
+
+```text
+sold_cost_basis = ROUND_HALF_EVEN(
+    current_cost_basis * sold_quantity / current_quantity,
+    10 decimal places,
+)
+remaining_cost_basis = current_cost_basis - sold_cost_basis
+```
+
+The remainder is not independently rounded. Every later partial sale starts
+from the current remainder, so the original basis equals all sold allocations
+plus the final remainder. A full close assigns the entire current Cost Basis
+to the final sale and writes exact zero quantity and Cost Basis. The policy
+version is stored with the Fill/ledger audit identity. Ledger replay consumes
+the recorded allocation and does not recalculate or charge commission twice.
+
+For every SELL:
+
+```text
+cash_delta = execution_quantity * execution_price - commission
+realized_pnl_delta = cash_delta - sold_cost_basis
+```
+
+The 10-place allocation boundary, tie behavior, overflow rejection and
+`NUMERIC(38,10)` round-trip are proposed design rules and require human
+approval; this task does not implement them.
+
+## Final TD-P5-041 Kill Switch exception
+
+An account-wide UNKNOWN/Reconciliation gate blocks financial operations but
+does not block emergency Kill Switch activation. Activation is allowed inside
+the account lock, persists ACTIVE, appends immutable Risk/System evidence and
+increments Account Version. It does not clear the gate, release an UNKNOWN
+order's Reservation, or rewrite its order state. Kill Switch release and
+normal execution remain blocked until reconciliation completes. If the
+database is unavailable, only local stopping may be claimed; durable ACTIVE
+must be verified after recovery.

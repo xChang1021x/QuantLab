@@ -149,3 +149,28 @@ ledger entries, orders, commands, reservations, risk decisions, quote
 evidence, attribution and checkpoints. A ledger-only replay cannot recreate
 all order lifecycle state. Any ledger/projection/hash mismatch pauses the
 account and preserves historical facts for controlled reconciliation.
+
+## UNKNOWN and emergency Kill Switch boundary
+
+TD-P5-041 separates execution into two transactions. Transaction A commits
+Attempt Evidence, candidate Fill identity, canonical digest, policy identities
+and `SUBMITTED` before Transaction B may begin. Transaction B atomically
+commits PaperFill, one Ledger Entry, cash, positions, attribution, Reservation
+consumption, `FILLED`, Attempt `COMMITTED` and the account gate transition.
+Transaction A UNKNOWN prevents B. Transaction B commit-response loss remains
+UNKNOWN until the original command, attempt, order, Fill, ledger, Reservation,
+Account Version and status-event identities are reconciled.
+
+An unresolved account gate blocks new orders, BUY/SELL/Fill execution,
+automatic recovery, historical re-execution and ordinary cancellation/release
+unless the original state is verified. Emergency Kill Switch activation is
+allowed: it uses a stable command identity, locks the account, persists ACTIVE,
+appends immutable Risk/System evidence and increments Account Version. It does
+not clear the gate, overwrite Attempt Evidence, release an UNKNOWN
+Reservation or force the unknown order to `CANCELLED`/`FILLED`. Kill Switch
+release and normal execution remain blocked.
+
+If PostgreSQL is unavailable, the runtime may stop locally but must not claim
+durable Kill Switch activation. Database recovery requires durable state
+verification before normal execution. State-only Replay preserves all attempt
+and gate evidence and never creates a new Fill ID or repeats financial costs.

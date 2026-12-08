@@ -183,3 +183,21 @@ The candidate numeric policy is `NUMERIC(38,10)` for financial values and
 precision 80. These are not approved schema parameters. PostgreSQL implicit
 rounding, universal rounding, destructive downgrade and data deletion remain
 forbidden until human approval.
+
+## Final TD-P5-041 transaction correction
+
+The earlier high-level transaction list is refined for execution attempts:
+Attempt Evidence is committed in a separate Transaction A before financial
+submission. Transaction B then atomically commits PaperFill, one Ledger Entry,
+cash, positions, strategy attribution, Reservation consumption, `FILLED`,
+Attempt `COMMITTED` and the reconciliation-gate transition. A lost response
+from either transaction is not treated as rollback proof; the original
+identities must be reconciled.
+
+An unresolved UNKNOWN gate blocks account financial operations but permits
+emergency Kill Switch activation under the account lock. Kill Switch activation
+is durable and audited, does not release UNKNOWN Reservations or clear the
+gate, and does not make the unknown order `CANCELLED` or `FILLED`. The
+candidate timeout/retry parameters remain `lock_timeout=2000ms`,
+`statement_timeout=10000ms` and at most two additional retries for confirmed
+concurrency SQLSTATEs; all remain `PROPOSED`.

@@ -345,10 +345,10 @@ Every attempt event must carry:
 The first attempt evidence is persisted before a financial submission is
 allowed. A lost response, missing commit evidence or identity conflict sets an
 account-level reconciliation gate. The gate blocks all later account
-financial operations, not only the next FIFO order. A missing attempt record
-does not prove that nothing committed. Only an authoritative query proving the
-original transaction ended without effect permits re-evaluation of the same
-identities.
+financial operations, not only the next FIFO order, except emergency Kill
+Switch activation. A missing attempt record does not prove that nothing
+committed. Only an authoritative query proving the original transaction ended
+without effect permits re-evaluation of the same identities.
 
 Recovery never creates a new Fill ID, never reapplies slippage or commission,
 never replays a historical order, and never bypasses a stale quote, closed
@@ -389,3 +389,190 @@ Human approval is required for:
 - acceptance of the listed P5-03/P5-04 repair work packages.
 
 Until approval, P5-05-03 must not create SQLAlchemy business models or tables.
+
+## Final decision-review revisions
+
+The following sections are the final freeze-preparation amendments and
+supersede any earlier less-specific wording in this document. They do not
+change the status of any decision: TD-P5-034 through TD-P5-041 remain
+`PROPOSED`.
+
+### TD-P5-034 residual-preserving cost allocation
+
+The authoritative value is the current total Cost Basis. Average Cost is
+derived and must never be used as an independently persisted authority. With
+an approved accounting precision policy version, a partial SELL uses:
+
+```text
+if sold_quantity < current_quantity:
+    sold_cost_basis = quantize(
+        current_cost_basis * sold_quantity / current_quantity,
+        scale=10,
+        rounding=ROUND_HALF_EVEN,
+    )
+    remaining_cost_basis = current_cost_basis - sold_cost_basis
+else:
+    sold_cost_basis = current_cost_basis
+    remaining_cost_basis = Decimal("0")
+```
+
+The calculation runs in an application-owned `localcontext(prec=80)`
+candidate policy. The caller's global Decimal Context cannot change the
+financial result. PostgreSQL never performs an implicit scale conversion.
+Authoritative values outside the approved `NUMERIC(38,10)` representation fail
+closed before binding.
+
+Residual allocation is deliberately asymmetric: only the sold allocation is
+quantized for a partial sale, and the remainder is obtained by subtraction.
+This preserves:
+
+```text
+original_cost_basis = sum(all_sold_cost_basis) + remaining_cost_basis
+```
+
+Each subsequent partial sale starts from the current remaining Cost Basis. On
+the final sale, the sold cost equals the entire current Cost Basis and the
+remaining quantity and Cost Basis are both exact `Decimal("0")`. No historical
+Ledger Entry is edited to repair a residual.
+
+For a SELL, the same Fill's authoritative fields produce:
+
+```text
+cash_delta = execution_quantity * execution_price - commission
+realized_pnl_delta = cash_delta - sold_cost_basis
+```
+
+Commission is deducted exactly once. Replay consumes the recorded
+`sold_cost_basis`/ledger effect and never recomputes an additional fee.
+`accounting_precision_policy_version` must be included in the Fill/ledger
+audit identity and in any future persistence identity that can change these
+results.
+
+Required design tests are A–I: single partial sale, repeated partial sales,
+full close after repeated sales, cumulative conservation, tiny quantity/price,
+commission-bearing realized PnL, duplicate replay, NUMERIC overflow rejection,
+and `ROUND_HALF_EVEN` tie boundaries. Expected values must be independently
+calculated Decimal values, not copied from production functions. These tests
+are not implemented in this documentation task.
+
+### TD-P5-038 explicit PostgreSQL parameters
+
+The proposed initial engineering budget is:
+
+| Parameter | Proposed value | Rationale and status |
+| --- | --- | --- |
+| Isolation | `READ COMMITTED` | Account row lock and version predicate serialize financial writes; `PROPOSED`, requires PostgreSQL concurrency evidence. |
+| `lock_timeout` | `2000ms` | Bounds lock waits in a local paper runtime; `PROPOSED`, must be measured under contention. |
+| `statement_timeout` | `10000ms` | Prevents an individual account command from hanging indefinitely; `PROPOSED`, must be validated with real queries. |
+| Deadlock/serialization retry budget | At most 2 additional attempts | Same identities only, after confirmed `40P01` or approved `40001`; `PROPOSED`. |
+| Retryable SQLSTATE | `40P01`; `40001` only if applicable | Roll back and re-read all state before retrying. `55P03` and `57014` are not proof of non-commit. |
+| UNKNOWN commit | No blind retry | Query original evidence and keep the account blocked until resolved. |
+
+The lock order is: account row; command/attempt row; order row; active
+reservations in stable ID order; Fill/ledger identity rows; projection rows.
+Kill Switch uses the account row and then pending orders in
+`(accepted_sequence, order_id)` order, but it may activate even while the
+reconciliation gate is active.
+
+### TD-P5-041 emergency Kill Switch permission
+
+An unresolved UNKNOWN, `IDENTITY_CONFLICT` or
+`RECONCILIATION_REQUIRED` state blocks financial execution but does not remove
+the emergency ability to activate the Kill Switch:
+
+| Operation | Unresolved UNKNOWN |
+| --- | --- |
+| New order submission | BLOCKED |
+| New BUY/SELL execution or Fill submission | BLOCKED |
+| Automatic order recovery or historical re-execution | BLOCKED |
+| Ordinary cancel and reservation release | BLOCKED unless original state is verified |
+| Kill Switch activation | ALLOWED |
+| Keep Kill Switch ACTIVE | ALLOWED |
+| Kill Switch release | BLOCKED |
+| Account return to normal execution | BLOCKED |
+| Reconciliation query and audit | ALLOWED |
+| Read-only projection check | ALLOWED |
+
+Kill Switch activation uses a stable command identity, locks the account,
+persists ACTIVE state, appends an immutable Risk/System Event, increments the
+Account Version and leaves all Attempt Evidence and the reconciliation gate
+untouched. ACTIVE is checked before any later execution qualification.
+
+An UNKNOWN order's Reservation is not released, and its order is not changed
+to `CANCELLED` or `FILLED`. Other orders that are confirmed `PENDING` and have
+no unresolved execution Attempt may be cancelled and released by the normal
+Kill Switch transaction. This does not authorize touching the unknown order.
+
+If PostgreSQL is unavailable, runtime execution fails closed immediately. A
+process-local stop must not be reported as a durable Kill Switch commit. After
+database recovery, durable state must be verified before any normal execution
+is considered.
+
+### TD-P5-041 two-transaction execution boundary
+
+Durable Attempt Evidence and financial settlement are separate transactions.
+The following replaces any interpretation in which an Attempt row and a Fill
+financial effect share one transaction.
+
+#### Transaction A — Durable Attempt Preparation
+
+```text
+BEGIN
+  lock account
+  validate command/order identity, accepted_sequence and FIFO
+  validate account reconciliation gate and Kill Switch state
+  validate account/order eligibility
+  persist original Attempt Evidence
+  persist candidate Fill identity, canonical digest and model/policy identities
+  set the reconciliation gate to active for this Attempt
+  append SUBMITTED phase
+COMMIT
+```
+
+Only a confirmed Transaction A commit permits Transaction B. If its commit
+result is UNKNOWN, no new Attempt or Fill identity is created and Transaction B
+is forbidden. The account remains blocked and the original identities enter
+reconciliation.
+
+#### Transaction B — Atomic Financial Commit
+
+```text
+BEGIN
+  lock account
+  verify original Attempt identity and eligible phase
+  verify account version, order identity and active Reservation
+  revalidate account enabled/halted state and Kill Switch
+  revalidate current quote/session/execution eligibility
+  insert immutable PaperFill
+  insert exactly one Ledger Entry
+  consume Reservation
+  update cash, position and strategy-attribution projections
+  update Account Version and Ledger Sequence
+  append FILLED status event
+  append COMMITTED Attempt Event
+  clear the account reconciliation gate only if no other unresolved Attempt exists
+COMMIT
+```
+
+Fill, Ledger, cash, positions, attribution, Reservation, `FILLED`, Attempt
+COMMITTED and the conditional gate transition are one Transaction B. The
+account gate clears only when no other unresolved Attempt remains. Any failure before commit
+rolls back all of them. A lost commit response is `UNKNOWN`: no new Fill ID,
+commission, slippage, ledger entry, reservation release or automatic recovery
+is allowed. The system queries command, Attempt, order, Fill, ledger,
+Reservation, Account Version and status-event identities; only a complete
+committed set returns the original success, and only definitive non-commit
+allows re-evaluation with the same identities and fresh current eligibility.
+
+Attempt Event History is append-only and supports:
+`CREATED -> VALIDATED -> SUBMITTED -> COMMIT_UNKNOWN/COMMITTED/NOT_COMMITTED`
+with `IDENTITY_CONFLICT` and `RECONCILIATION_REQUIRED` as fail-closed terminal
+or holding phases. Identical repeated events are idempotent; different content
+for the same identity is a conflict. There is no automatic conflict-release
+operation.
+
+Required fault-injection coverage includes Transaction A failure/unknown,
+process death before B, B failure before Fill, after Fill, after Ledger, after
+projection and before `FILLED`, complete B with lost response, restart,
+multi-process same Attempt, new-command bypass and direct-port bypass. These
+are acceptance tests for P5-05-07/08, not implemented here.
