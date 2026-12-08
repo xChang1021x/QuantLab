@@ -756,6 +756,14 @@ class SharedPaperAccountWriter:
                         "approved risk decision is missing immutable audit identity",
                     ),
                 )
+            if not _risk_decision_matches_intent(decision, intent):
+                return self._remember_rejected(
+                    intent,
+                    _diagnostic(
+                        "risk_identity_conflict",
+                        "risk decision identity does not match the order intent",
+                    ),
+                )
             if execution_decision is None:
                 return self._remember_rejected(
                     intent,
@@ -803,21 +811,11 @@ class SharedPaperAccountWriter:
                 )
                 if result.status is not AccountCommandStatus.ACCEPTED or result.order is None:
                     if result.order is not None and result.order.accepted_sequence is not None:
+                        self._reserve_accepted_order(reservation)
                         self._intents_by_order[intent.order_id] = intent
                         self._client_to_order[intent.client_order_id] = intent.order_id
                     return self._remember_result(intent, result)
-                self._reservations.reserve(reservation)
-                if reservation.kind is ReservationKind.POSITION:
-                    assert reservation.instrument is not None
-                    self._attribution.reserve_sell(
-                        reservation.strategy_run_id,
-                        reservation.instrument,
-                        reservation.amount,
-                    )
-                    self._reserved_positions[reservation.instrument] = (
-                        self._reserved_positions.get(reservation.instrument, Decimal("0"))
-                        + reservation.amount
-                    )
+                self._reserve_accepted_order(reservation)
                 self._intents_by_order[intent.order_id] = intent
                 self._client_to_order[intent.client_order_id] = intent.order_id
                 return self._remember_result(intent, result)
@@ -1231,6 +1229,29 @@ class SharedPaperAccountWriter:
             instrument=intent.instrument,
         )
 
+    def _reserve_accepted_order(self, reservation: Reservation) -> None:
+        """Retain the full resource reservation for an accepted order result."""
+
+        existing = self._reservations.get(reservation.reservation_id)
+        if existing is not None:
+            if existing != reservation:
+                raise IdentityConflictError(
+                    "accepted order reservation identity was reused with different content"
+                )
+            return
+        self._reservations.reserve(reservation)
+        if reservation.kind is ReservationKind.POSITION:
+            assert reservation.instrument is not None
+            self._attribution.reserve_sell(
+                reservation.strategy_run_id,
+                reservation.instrument,
+                reservation.amount,
+            )
+            self._reserved_positions[reservation.instrument] = (
+                self._reserved_positions.get(reservation.instrument, Decimal("0"))
+                + reservation.amount
+            )
+
     def _release_order_reservation(self, order_id: OrderId) -> None:
         reservation = self._reservations.get(_reservation_id(order_id))
         if reservation is None or reservation.status is not ReservationStatus.ACTIVE:
@@ -1308,4 +1329,17 @@ def _has_complete_risk_audit(decision: RiskDecision) -> bool:
             decision.event_time,
             decision.decision_id,
         )
+    )
+
+
+def _risk_decision_matches_intent(
+    decision: RiskDecision,
+    intent: PaperOrderIntent,
+) -> bool:
+    """Check the immutable risk identity against the submitted order."""
+
+    return (
+        decision.account_id == intent.account_id
+        and decision.strategy_run_id == intent.strategy_run_id
+        and decision.order_id == intent.order_id
     )

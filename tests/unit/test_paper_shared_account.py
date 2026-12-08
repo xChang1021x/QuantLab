@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import wraps
@@ -292,6 +293,117 @@ async def test_cash_reservation_competes_fifo_and_cancel_releases_it() -> None:
 
 
 @async_test
+async def test_acceptance_unknown_buy_keeps_cash_reservation_and_blocks_execution() -> None:
+    writer = SharedPaperAccountWriter(ACCOUNT, initial_cash=Decimal("10000"))
+    intent = _intent(order_id="unknown-buy", quantity=Decimal("80"))
+    unknown = await writer.submit_order(
+        intent,
+        risk_decision=_approved(intent),
+        execution_decision=_decision(intent),
+        commit_outcome=CommitOutcome.UNKNOWN,
+        reconciliation_phase=ReconciliationPhase.AFTER_ACCEPTANCE,
+    )
+
+    snapshot = writer.snapshot()
+    assert unknown.status is AccountCommandStatus.RECONCILIATION_REQUIRED
+    assert unknown.order is not None
+    assert unknown.order.status is PaperOrderStatus.RECONCILIATION_REQUIRED
+    assert unknown.order.accepted_at == NOW
+    assert unknown.order.accepted_sequence == 1
+    assert snapshot.reserved_cash == Decimal("8008.000")
+    assert snapshot.available_cash == Decimal("1992.000")
+    assert len(writer.reservations()) == 1
+
+    duplicate = await writer.submit_order(
+        intent,
+        risk_decision=_approved(intent),
+        execution_decision=_decision(intent),
+        commit_outcome=CommitOutcome.UNKNOWN,
+        reconciliation_phase=ReconciliationPhase.AFTER_ACCEPTANCE,
+    )
+    assert duplicate == unknown
+    assert writer.snapshot() == snapshot
+
+    blocked = await writer.submit_order(
+        _intent(order_id="blocked-by-unknown", quantity=Decimal("20")),
+        risk_decision=_approved(_intent(order_id="blocked-by-unknown", quantity=Decimal("20"))),
+        execution_decision=_decision(
+            _intent(order_id="blocked-by-unknown", quantity=Decimal("20"))
+        ),
+    )
+    assert blocked.status is AccountCommandStatus.REJECTED
+    assert blocked.diagnostic is not None
+    assert blocked.diagnostic.code == "insufficient_cash"
+
+    execution = await writer.submit_fill(_candidate(intent))
+    assert execution.status is AccountExecutionStatus.NOT_COMMITTED
+    assert writer.snapshot() == snapshot
+
+
+@async_test
+async def test_acceptance_unknown_sell_keeps_position_and_attribution_reservations() -> None:
+    writer = SharedPaperAccountWriter(
+        ACCOUNT,
+        initial_cash=Decimal("10000"),
+        initial_positions={AAPL: Decimal("100")},
+        initial_strategy_positions={(StrategyRunId("strategy-a"), AAPL): Decimal("100")},
+    )
+    intent = _intent(
+        order_id="unknown-sell",
+        strategy_run_id="strategy-a",
+        side=PaperOrderSide.SELL,
+        quantity=Decimal("60"),
+    )
+    unknown = await writer.submit_order(
+        intent,
+        risk_decision=_approved(intent),
+        execution_decision=_decision(intent),
+        commit_outcome=CommitOutcome.UNKNOWN,
+        reconciliation_phase=ReconciliationPhase.AFTER_ACCEPTANCE,
+    )
+
+    snapshot = writer.snapshot()
+    strategy_position = snapshot.strategy_position_for(StrategyRunId("strategy-a"), AAPL)
+    assert unknown.status is AccountCommandStatus.RECONCILIATION_REQUIRED
+    assert unknown.order is not None
+    assert unknown.order.status is PaperOrderStatus.RECONCILIATION_REQUIRED
+    assert unknown.order.accepted_sequence == 1
+    assert snapshot.position_for(AAPL).reserved_quantity == Decimal("60")
+    assert snapshot.position_for(AAPL).available_quantity == Decimal("40")
+    assert strategy_position.reserved_quantity == Decimal("60")
+    assert strategy_position.available_quantity == Decimal("40")
+
+    duplicate = await writer.submit_order(
+        intent,
+        risk_decision=_approved(intent),
+        execution_decision=_decision(intent),
+        commit_outcome=CommitOutcome.UNKNOWN,
+        reconciliation_phase=ReconciliationPhase.AFTER_ACCEPTANCE,
+    )
+    assert duplicate == unknown
+    assert writer.snapshot() == snapshot
+
+    blocked = _intent(
+        order_id="blocked-by-unknown-sell",
+        strategy_run_id="strategy-a",
+        side=PaperOrderSide.SELL,
+        quantity=Decimal("50"),
+    )
+    blocked_result = await writer.submit_order(
+        blocked,
+        risk_decision=_approved(blocked),
+        execution_decision=_decision(blocked),
+    )
+    assert blocked_result.status is AccountCommandStatus.REJECTED
+    assert blocked_result.diagnostic is not None
+    assert blocked_result.diagnostic.code == "insufficient_position"
+
+    execution = await writer.submit_fill(_candidate(intent))
+    assert execution.status is AccountExecutionStatus.NOT_COMMITTED
+    assert writer.snapshot() == snapshot
+
+
+@async_test
 async def test_buy_fill_updates_cash_position_attribution_and_is_idempotent() -> None:
     writer = SharedPaperAccountWriter(ACCOUNT, initial_cash=Decimal("10000"))
     intent = _intent(quantity=Decimal("10"))
@@ -481,6 +593,78 @@ def test_minimum_risk_checker_fails_closed_for_required_flags(
     assert decision.diagnostic.code == expected
 
 
+@pytest.mark.parametrize("identity_field", ["account_id", "strategy_run_id", "order_id"])
+def test_minimum_risk_rejects_context_identity_mismatch(identity_field: str) -> None:
+    intent = _intent()
+    checker = MinimumRiskChecker(
+        MinimumRiskLimits(max_quantity=Decimal("100"), max_notional=Decimal("10000"))
+    )
+    mismatched: object = {
+        "account_id": AccountId("other-account"),
+        "strategy_run_id": StrategyRunId("other-strategy"),
+        "order_id": "other-order",
+    }[identity_field]
+    decision = checker.evaluate(intent, _risk_context(intent, **{identity_field: mismatched}))
+
+    assert decision.status is RiskDecisionStatus.REJECTED
+    assert decision.diagnostic is not None
+    assert decision.diagnostic.code == "risk_identity_conflict"
+    assert decision.account_id == intent.account_id
+    assert decision.strategy_run_id == intent.strategy_run_id
+    assert decision.order_id == intent.order_id
+
+
+@async_test
+@pytest.mark.parametrize("identity_field", ["account_id", "strategy_run_id", "order_id"])
+async def test_shared_account_rejects_risk_decision_identity_mismatch(
+    identity_field: str,
+) -> None:
+    writer = SharedPaperAccountWriter(ACCOUNT, initial_cash=Decimal("10000"))
+    intent = _intent(order_id=f"risk-conflict-{identity_field}")
+    values: dict[str, object] = {
+        "account_id": AccountId("other-account"),
+        "strategy_run_id": StrategyRunId("other-strategy"),
+        "order_id": "other-order",
+    }
+    decision = replace(_approved(intent), **{identity_field: values[identity_field]})
+
+    result = await writer.submit_order(
+        intent,
+        risk_decision=decision,
+        execution_decision=_decision(intent),
+    )
+
+    assert result.status is AccountCommandStatus.REJECTED
+    assert result.diagnostic is not None
+    assert result.diagnostic.code == "risk_identity_conflict"
+    assert writer.get_order(intent.order_id) is None
+    assert writer.snapshot().reserved_cash == Decimal("0")
+
+
+@async_test
+async def test_shared_account_rejects_combined_risk_identity_mismatch() -> None:
+    writer = SharedPaperAccountWriter(ACCOUNT, initial_cash=Decimal("10000"))
+    intent = _intent(order_id="risk-conflict-combined")
+    decision = replace(
+        _approved(intent),
+        account_id=AccountId("other-account"),
+        strategy_run_id=StrategyRunId("other-strategy"),
+        order_id="other-order",
+    )
+
+    result = await writer.submit_order(
+        intent,
+        risk_decision=decision,
+        execution_decision=_decision(intent),
+    )
+
+    assert result.status is AccountCommandStatus.REJECTED
+    assert result.diagnostic is not None
+    assert result.diagnostic.code == "risk_identity_conflict"
+    assert writer.get_order(intent.order_id) is None
+    assert writer.snapshot().reserved_cash == Decimal("0")
+
+
 @async_test
 async def test_shared_account_requires_audited_approval_and_definite_commit() -> None:
     writer = SharedPaperAccountWriter(ACCOUNT, initial_cash=Decimal("10000"))
@@ -518,7 +702,7 @@ async def test_shared_account_requires_audited_approval_and_definite_commit() ->
     assert unknown.order is not None
     assert unknown.order.accepted_at == NOW
     assert unknown.order.accepted_sequence == 1
-    assert writer.snapshot().reserved_cash == Decimal("0")
+    assert writer.snapshot().reserved_cash == Decimal("1001.000")
 
 
 @async_test

@@ -182,6 +182,20 @@ class MinimumRiskChecker:
     ) -> RiskDecision:
         """Return one immutable decision from a complete input snapshot."""
 
+        if (
+            (context.account_id is not None and context.account_id != intent.account_id)
+            or (
+                context.strategy_run_id is not None
+                and context.strategy_run_id != intent.strategy_run_id
+            )
+            or (context.order_id is not None and context.order_id != intent.order_id)
+        ):
+            return self._reject(
+                intent,
+                context,
+                "risk_identity_conflict",
+                "risk evaluation identity does not match the order intent",
+            )
         if not context.input_snapshot_id:
             return self._reject(intent, context, "risk_input_missing", "input snapshot is required")
         required_flags = (
@@ -297,9 +311,9 @@ class MinimumRiskChecker:
             status=status,
             diagnostic=Diagnostic(code=rule_id, message=message),
             rule_id=rule_id,
-            account_id=context.account_id or intent.account_id,
-            strategy_run_id=context.strategy_run_id or intent.strategy_run_id,
-            order_id=context.order_id or intent.order_id,
+            account_id=intent.account_id,
+            strategy_run_id=intent.strategy_run_id,
+            order_id=intent.order_id,
             input_snapshot_id=context.input_snapshot_id or "missing",
             event_time=context.processing_time,
         )

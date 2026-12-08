@@ -204,3 +204,21 @@ locks, durable ledger facts, restart recovery, or a safe durable
 orchestration boundary and P5-05 must atomically commit Fill, ledger,
 reservation release and order lifecycle state before a durable Fill claim is
 made.
+
+## Final review fixes: acceptance-unknown reservations and risk identity
+
+When an order has already received `accepted_at` and `accepted_sequence` but
+the submission outcome is unknown, the process-local shared writer now keeps
+the complete reservation before returning `RECONCILIATION_REQUIRED`. BUY keeps
+the full cash reservation, including the configured commission buffer; SELL
+keeps the account position reservation and the requesting strategy's virtual
+position reservation. The order remains non-executable until an explicit
+future reconciliation operation revalidates it. Duplicate commands return the
+original immutable result and do not add a second reservation.
+
+An approved `RiskDecision` is accepted only when its account, strategy-run and
+order identities exactly match the current `PaperOrderIntent`, in addition to
+complete audit metadata. `MinimumRiskChecker` rejects an
+`RiskEvaluationContext` whose optional identities disagree with the intent and
+emits an intent-bound decision identity. Identity mismatch fails before order
+acceptance, reservation or Fill creation.

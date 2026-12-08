@@ -861,3 +861,24 @@ tests skipped as NOT_VERIFIED because PostgreSQL was unavailable`; Ruff passed;
 Mypy passed with no issues in 77 source files; the cross-process P4
 reproducibility script passed with no failures; `git diff --check` passed. The
 existing FastAPI/httpx deprecation warning remains non-fatal.
+
+## P5-03-05-03 final review fixes R1/R2
+
+Fixed acceptance-unknown reservation loss: accepted-but-uncertain BUY orders
+retain cash reservations, and SELL orders retain both account position and
+strategy attribution reservations. These reservations continue to reduce
+availability, prevent competing orders from consuming the resources, and are
+not released automatically. The original immutable command/order acceptance
+metadata is returned for duplicate submissions, while the order remains
+`RECONCILIATION_REQUIRED` and non-executable.
+
+Hardened risk identity validation: `SharedPaperAccountWriter` now requires an
+approved RiskDecision to match the current account, strategy run and order;
+`MinimumRiskChecker` rejects mismatched EvaluationContext identities and emits
+an intent-bound decision. No order acceptance, Reservation or Fill is created
+on identity conflict.
+
+R1/R2 validation: shared-account tests `30 passed`; full Pytest `330 passed, 2
+PostgreSQL integration tests skipped as NOT_VERIFIED`; Ruff passed; Mypy passed
+with no issues in 77 source files; cross-process P4 reproducibility passed with
+no failures; `git diff --check` passed.

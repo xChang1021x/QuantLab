@@ -226,3 +226,17 @@ unit tests:
 The following remain unverified until P5-05: PostgreSQL concurrency, durable
 append-only ledger atomicity, restart recovery and unknown database commit
 reconciliation.
+
+## P5-03-05-03 final review fixes
+
+- [x] Acceptance-unknown BUY retains its complete cash reservation and blocks
+  other orders from using that cash.
+- [x] Acceptance-unknown SELL retains account position and strategy attribution
+  reservations and blocks over-selling.
+- [x] Acceptance-unknown orders remain `RECONCILIATION_REQUIRED`, cannot be
+  executed, and duplicate submission returns the original result without a new
+  reservation.
+- [x] Approved RiskDecision account, strategy-run and order identities match
+  the current order intent.
+- [x] MinimumRiskChecker rejects mismatched EvaluationContext identities before
+  approval, acceptance or reservation.
