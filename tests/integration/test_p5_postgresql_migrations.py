@@ -24,7 +24,7 @@ REVISION_CHAIN = (
     "0003_paper_accounts",
     "0004_strategy_runs_market_events",
     "0005_paper_orders",
-    "0006_commands_history_reservations",
+    "0006_p5_commands",
     "0007_fills_risk_events",
     "0008_ledger_projections",
     "0009_attempts_recovery",
