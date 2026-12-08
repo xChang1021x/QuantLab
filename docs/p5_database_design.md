@@ -121,3 +121,32 @@ Before migration implementation, approve naming, precision/scale, retention,
 account attribution, source-of-truth rules, and transaction boundaries. Then
 create SQLAlchemy models, Alembic migrations, rollback tests and PostgreSQL
 integration tests. No database write is part of P5-01-01.
+
+## P5-05-01 design review disposition
+
+The detailed implementation plan is in
+`docs/p5_persistence_implementation_plan.md`. It is the current P5-05 logical
+schema review and does not authorize model or migration creation. The 17
+reviewed candidate entities are classified there as required, with their
+identities, foreign keys, uniqueness/check constraints, indexes, append/update
+policy, Python correspondence and retention policy.
+
+The durable source of truth remains the append-only Fill-linked ledger.
+`paper_account_snapshots`, `paper_accounts` and reservation projections are
+verified projections; they cannot replace ledger history. In v1 one signed
+ledger transition per Fill is proposed because the account is a single USD
+long-only cash account with no financing or external settlement legs. A future
+double-entry journal is not silently introduced by this review.
+
+The current Python `Decimal` contracts do not freeze database precision. The
+plan proposes `NUMERIC(38,10)` for USD, prices, quantities, commissions,
+reservations, average cost and PnL, plus `NUMERIC(12,6)` for bps parameters.
+Final quantization, overflow handling, retention and exact table names remain
+human approval gates. The empty `0001_baseline` is preserved; the first
+business migration must be additive and Alembic-managed.
+
+The earlier candidate list also mentions `market_data_subscriptions` and
+`trading_sessions`. They remain possible provider/session infrastructure
+entities from the broader P5 design, but are not part of the 17-entity
+P5-05-01 paper-account persistence baseline unless a later review assigns them
+a concrete owner and migration responsibility.

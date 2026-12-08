@@ -1,0 +1,373 @@
+# P5-05 PostgreSQL Persistence Implementation Plan
+
+## 1. Review scope and current implementation
+
+This document is the P5-05-01 design review output. It is an implementation
+plan, not a schema migration and not an approval to create business ORM models.
+It is based on the actual code at the review baseline:
+
+- `PaperOrderIntent`, `PaperOrder` and `PaperOrderStatusEvent` are immutable
+  in-process order contracts.
+- `PaperFillCandidate` and `PaperFill` are immutable Fill contracts;
+  `InMemoryFillRegistry` is process-local identity evidence only.
+- `SharedPaperAccountWriter` owns the current in-memory account projection,
+  reservations, strategy attribution, minimum risk boundary and Kill Switch.
+- `ReservationBook` and `StrategyAttributionBook` are synchronous value/state
+  helpers called under the shared account writer lock.
+- `PaperExecutionCoordinator` produces candidates and calls an explicit
+  `AccountExecutionPort`; it does not own durable financial state.
+- `RiskDecision` contains deterministic audit identity fields, but there is no
+  durable risk-decision repository yet.
+- `RuntimeCheckpoint` is the existing checkpoint value contract. There is no
+  persistence adapter for it.
+- `migrations/versions/0001_baseline.py` is an empty Alembic baseline. No
+  business table exists in the repository or may be assumed to exist in the
+  P1 PostgreSQL database.
+
+The design preserves the approved rules: one USD long-only account, immediate
+internal accounting, acceptance-time reservations, FIFO by account-assigned
+`accepted_sequence`, Bid/Ask execution, unlimited simulated liquidity, full
+fill or reject, append-only ledger source of truth, Single Account Writer and
+State-only Recovery.
+
+No Python business code, SQLAlchemy model, migration, `.env`, Docker Volume or
+database data was changed by P5-05-01.
+
+## 2. Entity disposition
+
+The following is the proposed P5-05 logical model. `Required` means required by
+the first durable paper-account implementation; it does not mean that the
+table is already approved for creation. All business tables depend on the
+empty `0001_baseline` revision and must be introduced through reviewed
+Alembic revisions.
+
+| Entity | Disposition and responsibility | Primary key and foreign keys | Required uniqueness/checks/indexes | Append/update policy | Current Python correspondence | Retention |
+| --- | --- | --- | --- | --- | --- | --- |
+| `paper_accounts` | Required. Durable shared USD account aggregate and version gate. | `account_id TEXT`; no business FK. | `currency = 'USD'`; non-negative cash; `account_version >= 0`; one row per account. Index status/state. | Current state is updated under row lock; state changes are audited in events. | `AccountId`, `PaperAccountSnapshot`, `SharedPaperAccountWriter`. | Current row retained while account exists; history comes from ledger/events. |
+| `paper_orders` | Required. Durable order identity, lifecycle and acceptance metadata. | `order_id TEXT`; FKs to account, strategy run and instrument. | Unique `client_order_id`; unique `(account_id, command_id)`; positive quantity; market-only v1; valid side/status; acceptance fields paired. Index `(account_id, status, accepted_sequence)`, client ID and strategy/time. | Current status may update only through an append-only status event in the same transaction; identity/content is immutable. | `PaperOrderIntent`, `PaperOrder`. | Indefinite audit retention; archive only under an approved policy. |
+| `paper_order_status_history` | Required. Append-only lifecycle transition and diagnostic history. | `status_event_id TEXT`; FK order and account. | Unique event ID; transition validity enforced by service and check-compatible status values; occurrence time UTC. Index order/time and account/time. | INSERT only. No update/delete. | `PaperOrderStatusEvent`, `InMemoryAccountWriter.status_history`. | Indefinite. |
+| `paper_fills` | Required. Immutable durable execution fact, one full Fill per v1 order. | `fill_id TEXT`; FKs order, account, strategy run, instrument and market event/quote identity. | Unique Fill ID; v1 unique order success; positive quantity/price; USD commission; `executed_at >= accepted_at`; immutable model/policy identities. Index account/time, order and quote event. | INSERT only. No update/delete. | `PaperFill`, `PaperFillCandidate`; never `InMemoryFillRegistry` as source of truth. | Indefinite audit retention. |
+| `paper_cash_reservations` | Required. Durable BUY reservation lifecycle. | `reservation_id TEXT`; FKs account, order, strategy run. | Unique order/reservation identity; positive original amount; `0 <= remaining <= original`; one active cash reservation per order. Index account/status and order. | Insert once; status/remaining may transition only in the owning account transaction with an append-only reservation event or versioned row update. | `Reservation`, `ReservationKind.CASH`, `ReservationStatus`. | Retain consumed/released history; active rows must be recoverable. |
+| `paper_position_reservations` | Required. Durable SELL quantity reservation and strategy ownership gate. | `reservation_id TEXT`; FKs account, order, strategy run, instrument. | Unique order/reservation identity; positive quantity; remaining bounds; one active position reservation per order. Index account/instrument/status and strategy/time. | Same controlled lifecycle as cash reservations; no silent release. | `Reservation`, `ReservationKind.POSITION`, `StrategyAttributionBook`. | Retain terminal history; active rows required for recovery. |
+| `paper_ledger_entries` | Required. Append-only financial fact and sole durable source of truth. | `ledger_entry_id TEXT`; FKs account, optional fill/order, strategy run, instrument. | Unique ledger ID; unique Fill ID for v1 financial effect; signed deltas; no all-zero entry; account version monotonic within account. Index account/version, fill and event time. | INSERT only. No update/delete. | No durable Python object yet; derived from `PaperFill` plus P4 ledger semantics. | Indefinite; archival requires a separate approved policy and verifiable archive. |
+| `paper_account_snapshots` | Required. Verifiable projection checkpoint, never financial authority. | `snapshot_id TEXT`; FK account, optional checkpoint. | Unique `(account_id, account_version)`; non-negative cash/positions; snapshot identity and hash. Index account/version/time. | INSERT only. Never overwrite a prior version. | `PaperAccountSnapshot`. | Periodic snapshots may be retained by policy, but enough history must remain to support audit/rebuild verification. |
+| `risk_decisions` | Required for durable pre-trade audit. | `decision_id TEXT`; FKs account, order, strategy run, optional input event/snapshot. | Unique decision ID; identity fields must match order; immutable result/rule/input snapshot/event time. Index account/order/time and result. | INSERT only. | `RiskDecision`, `MinimumRiskChecker`, `RiskEvaluationContext`. | Indefinite while related order/account audit exists. |
+| `risk_events` | Required for account-level risk gates and Kill Switch audit. | `risk_event_id TEXT`; FK account, optional order/strategy run. | Unique event ID; allowed event type; UTC event time; immutable diagnostic. Index account/time/type. | INSERT only. | `KillSwitchController`, `Diagnostic`, risk/quality/session diagnostics. | Indefinite audit retention. |
+| `instruments` | Required reference table before durable orders/fills/events. | Stable `instrument_id TEXT`; no required business FK. | Unique `(exchange, symbol)`; canonical non-empty values. Index exchange/symbol. | Reference corrections require controlled versioned change; identity is immutable. | `Instrument`. | Retain as long as referenced; never delete referenced identity. |
+| `strategies` | Required reference table if strategy attribution is persisted. | `strategy_id TEXT`; no required business FK. | Unique strategy identity/version; immutable version fingerprint. Index name/version. | New versions insert new identity; no destructive overwrite. | No complete current object; `strategy_run_id` currently carries runtime identity. | Retain referenced versions indefinitely. |
+| `strategy_runs` | Required for strategy ownership and risk/audit FKs. | `strategy_run_id TEXT`; FKs account and strategy. | Unique run identity; account ownership immutable; lifecycle/status checks. Index account/status/time. | Lifecycle fields may update through audited events; attribution identity is immutable. | `StrategyRunId`, `PaperOrderIntent`, `StrategyPositionSnapshot`. | Retain all referenced runs and their configuration identity. |
+| `market_data_events` | Required for durable quote provenance and Fill references. | `market_event_id TEXT`; FK instrument. | Unique `(source, event_id)` and `(source, instrument, source_sequence)`; `available_at >= event_time` and `received_at`; UTC timestamps. Index instrument/available time, source/sequence and quote ID. | INSERT only; duplicate payload is idempotent, conflicting payload is rejected. | `MarketEvent`, `PaperQuote`, `MarketEventAssessment`, `QuoteSnapshot`. | Retain at least all events referenced by fills and recovery watermarks; broader raw retention needs a later policy. |
+| `strategy_runtime_checkpoints` | Required for strategy cursor/context recovery. | `checkpoint_id TEXT`; FKs account and strategy run. | Unique `(strategy_run_id, checkpoint_version)`; non-negative source sequence; valid watermark ordering; context hash. Index run/version and source/sequence. | INSERT-only checkpoint history; latest pointer may be a projection. | `RuntimeCheckpoint`. | Retain checkpoints needed for restart audit; archive only by approved policy. |
+| `recovery_checkpoints` | Required for account/application recovery phase, distinct from strategy cursor. | `recovery_checkpoint_id TEXT`; FK account, optional strategy run. | Unique checkpoint identity; phase/status and verification result required; no resume when unverified. Index account/status/time. | INSERT only for attempts/results; current recovery phase is a projection. | `RecoveryStatus`, `RecoveryResult`, `RuntimeCheckpoint` fields. | Indefinite while unresolved; resolved history retained. |
+| `system_events` | Required for provider disconnects, gaps, recovery, operator control and exceptional system audit. | `system_event_id TEXT`; optional FKs account, instrument, strategy run. | Unique event ID; event type, source, UTC time and diagnostic required. Index account/time, source/type. | INSERT only. | `MarketDataQualityGate`, `MarketDataConnectionState`, `Diagnostic`, recovery/kill-switch operations. | Indefinite audit retention; archival requires approval. |
+
+No separate `ledger_accounts`, `double_entry_lines` or `quote_cache` table is
+introduced in v1. Their responsibilities are either the shared account row,
+the signed Fill-linked ledger entry, or the immutable market-event store. A
+future multi-currency, financing or broker-settlement design may require a
+different journal model and must be separately approved.
+
+## 3. Financial precision proposal
+
+The current Python contracts use `Decimal` and do not freeze a PostgreSQL
+precision/scale. The following is therefore a **PROPOSED implementation
+baseline**, not a new approved TD:
+
+| Value | Proposed PostgreSQL type | Meaning |
+| --- | --- | --- |
+| USD cash, cash delta, reservation amount | `NUMERIC(38,10)` | Signed cash facts and non-negative reservation balances. |
+| Execution/reference/mark price | `NUMERIC(38,10)` | Unadjusted USD price values. |
+| Quantity and position quantity | `NUMERIC(38,10)` | Positive order and long-only position quantities, allowing fractional shares. |
+| Commission and fee delta | `NUMERIC(38,10)` | USD commission; currency remains explicit. |
+| Slippage amount | `NUMERIC(38,10)` | Price/cash slippage amount when persisted. |
+| Slippage bps | `NUMERIC(12,6)` | Model parameter only; never a float. |
+| Average cost | `NUMERIC(38,10)` | Derived USD cost basis per unit. |
+| Realized/unrealized PnL | `NUMERIC(38,10)` | Signed USD accounting values. |
+
+The proposed rules are:
+
+1. Python `Decimal` remains the calculation type. No float conversion is
+   allowed in the application or ORM boundary.
+2. Intermediate multiplication, cost basis and PnL calculations are not
+   rounded. PostgreSQL `NUMERIC` arithmetic is exact for values within the
+   selected bounds.
+3. Persistence uses an explicit versioned quantization policy. The recommended
+   mode is `ROUND_HALF_EVEN` at the final persistence boundary only.
+4. Integer-digit overflow, NaN, Infinity, negative values where forbidden and
+   values outside the approved scale must fail closed before commit. No silent
+   truncation is permitted.
+5. If final-boundary quantization changes a financial fact, the policy version
+   and original Decimal representation must be auditable, or the operation
+   must be rejected. This choice requires human approval before models exist.
+
+The precision, scale, quantization and overflow policy are open P5-05 approval
+items. They must not be inferred from the current in-memory Decimal behavior.
+
+## 4. Append-only ledger semantics
+
+`paper_ledger_entries` is the sole durable financial fact source. The account
+row, reservation rows and account snapshots are projections that must be
+rebuildable and verifiable from ledger and immutable event history.
+
+Proposed fields:
+
+```text
+ledger_entry_id       stable immutable identity
+account_id             shared USD account
+fill_id                source Fill identity, unique for v1 financial effect
+order_id               source order identity
+strategy_run_id        attribution identity
+instrument_id          canonical instrument
+entry_type             BUY, SELL, FEE, or ADJUSTMENT (ADJUSTMENT deferred)
+quantity_delta         signed position delta
+cash_delta             signed net cash movement
+fee_delta              non-negative fee component in USD
+realized_pnl_delta     signed realized PnL component
+event_time             business event time, UTC
+recorded_at            durable recording time, UTC
+account_version        version after the account transaction
+idempotency_key        deterministic command/fill identity
+```
+
+For v1 a single Fill-linked account transition row is sufficient; a separate
+double-entry journal is not required because the approved account is a single
+USD long-only cash account with no financing, margin, liabilities or external
+settlement legs. The signed invariants are:
+
+- BUY: `quantity_delta = +quantity` and
+  `cash_delta = -(quantity × execution_price + commission)`;
+- SELL: `quantity_delta = -quantity` and
+  `cash_delta = quantity × execution_price - commission`;
+- `fee_delta = commission`, and the realized PnL delta follows the approved
+  moving-average cost basis;
+- no ledger entry may be all-zero, and a Fill cannot produce a second
+  financial entry.
+
+The ledger insert, Fill identity insert, reservation consumption and account
+version update occur in one transaction. A duplicate Fill returns the original
+fact without another ledger entry. A conflicting Fill or ledger identity
+fails closed. Any projection mismatch pauses the account and creates a
+reconciliation/system event; it is never repaired by editing a ledger row.
+
+## 5. PostgreSQL concurrency and lock order
+
+The durable adapter retains TD-P5-030:
+
+1. A Single Account Writer serializes commands for an account in the
+   application process.
+2. The database transaction locks the `paper_accounts` row with
+   `SELECT ... FOR UPDATE` before reading available cash, positions,
+   reservations or the next accepted sequence.
+3. It then locks the target order and all target reservation rows in
+   deterministic identity order. Kill Switch scans pending orders in
+   `accepted_sequence, order_id` order under the same account lock.
+4. It checks `account_version` and updates it with a version predicate. A
+   zero-row update rolls back and can be retried a bounded number of times for
+   a known concurrency/deadlock error using the same command identity.
+5. No provider, clock or user callback is awaited while the transaction is
+   open.
+
+`READ COMMITTED` plus the account row lock is the proposed minimum isolation
+level. `SERIALIZABLE` is not required for the first account aggregate if all
+  writes follow the lock order, but PostgreSQL integration tests must prove
+  that assumption. Deadlock/serialization failures may receive a bounded,
+  deterministic retry; validation failures and unknown commit results must not
+  be blindly retried. Concurrent BUY, SELL, Fill, Cancel and Kill Switch
+  commands all serialize on the same account row before resource checks.
+
+Same-Fill concurrency uses the account lock and a unique Fill constraint:
+identical content returns the original Fill/ledger result, while different
+content returns an identity conflict. Cancel and Fill race on the account then
+order lock; the first committed terminal transition wins and the second sees
+the current state without changing financial facts.
+
+## 6. Atomic transaction designs
+
+### A. Submit Order + Reservation
+
+```mermaid
+sequenceDiagram
+    participant W as Single Account Writer
+    participant DB as PostgreSQL
+    W->>DB: BEGIN READ COMMITTED
+    W->>DB: SELECT paper_accounts FOR UPDATE
+    W->>DB: Check command/order/client identity
+    W->>DB: SELECT active reservations and account version
+    W->>DB: Validate risk, quote, session, limits and account state
+    W->>DB: INSERT order/status/risk decision
+    W->>DB: INSERT cash or position reservation
+    W->>DB: UPDATE account version with version predicate
+    W->>DB: COMMIT
+    DB-->>W: accepted + original sequence
+```
+
+Before commit, all checks and reservation capacity are evaluated under the
+account lock. Any failure rolls back all inserts and returns a deterministic
+rejection. An unknown commit returns `RECONCILIATION_REQUIRED` and does not
+create a second command identity.
+
+### B. Cancel Order + Reservation Release
+
+```mermaid
+sequenceDiagram
+    participant W as Single Account Writer
+    participant DB as PostgreSQL
+    W->>DB: BEGIN
+    W->>DB: Lock account, target order and reservation
+    W->>DB: Check command identity and current PENDING state
+    W->>DB: Append CANCELLED status event
+    W->>DB: Mark/release reservation and update account version
+    W->>DB: COMMIT
+    DB-->>W: cancellation result
+```
+
+An already cancelled command is idempotent. A Fill that won the race makes
+cancel a non-success without releasing consumed resources. No partial status
+or reservation release is visible after rollback.
+
+### C. Fill + Ledger + Account Projection + FILLED
+
+```mermaid
+sequenceDiagram
+    participant C as Coordinator
+    participant W as Single Account Writer
+    participant DB as PostgreSQL
+    C->>W: Submit original PaperFill candidate
+    W->>DB: BEGIN
+    W->>DB: Lock account, order and reservation
+    W->>DB: Check Fill identity, order PENDING, reservation and risk state
+    W->>DB: INSERT immutable paper_fill
+    W->>DB: INSERT one Fill-linked ledger entry
+    W->>DB: Consume reservation and update account projection/version
+    W->>DB: Append FILLED status event
+    W->>DB: COMMIT
+    DB-->>W: durable committed result
+    W-->>C: account result after commit
+```
+
+The order becomes `FILLED` only in this same durable transaction. Any error
+rolls back Fill, ledger, projection, reservation and status together. A
+process-local `COMMITTED` result from the current in-memory writer is not this
+durable state.
+
+### D. Kill Switch + Pending Cancellation + Reservation Release
+
+```mermaid
+sequenceDiagram
+    participant O as Operator/Control
+    participant W as Single Account Writer
+    participant DB as PostgreSQL
+    O->>W: Activate Kill Switch
+    W->>DB: BEGIN
+    W->>DB: Lock account
+    W->>DB: Mark Kill Switch active / append risk event
+    W->>DB: Lock pending orders and reservations in FIFO order
+    W->>DB: Append cancellation events and release reservations
+    W->>DB: Increment account version
+    W->>DB: COMMIT
+    DB-->>W: stopped account state
+```
+
+No Fill is force-created and no position is liquidated. A concurrent Fill
+either commits before the account lock and is included as completed history,
+or observes the active/terminal state and is rejected. Unknown commit leaves
+the account stopped and requires reconciliation.
+
+### E. Unknown Commit Reconciliation
+
+```mermaid
+sequenceDiagram
+    participant R as Reconciliation Worker
+    participant DB as PostgreSQL
+    R->>DB: Lock account and load original command identity
+    R->>DB: Query order, status history, Fill and ledger identity
+    R->>DB: Compare account version and reservation state
+    alt Original transaction committed
+        DB-->>R: Restore original result; no new side effect
+    else Definitively not committed
+        DB-->>R: Verify no original identity exists
+        R->>DB: Retry original command identity only
+    else Still unknown or inconsistent
+        DB-->>R: Keep RECONCILIATION_REQUIRED and paused
+    end
+```
+
+Reconciliation never creates a new Fill ID, recomputes slippage/commission or
+replays a historical order. It records the diagnostic and requires an
+explicit controlled resolution before normal execution resumes.
+
+## 7. Unknown commit and State-only Recovery
+
+The durable reconciliation query order is:
+
+1. command identity and idempotency record;
+2. `order_id` plus append-only status history;
+3. original `fill_id` and complete Fill content;
+4. original `ledger_entry_id`/`idempotency_key`;
+5. account version and current projection;
+6. active/terminal reservation rows;
+7. risk and system/recovery diagnostics.
+
+If the original transaction is found committed, return its original immutable
+result and verify its projection. If it is proven absent after the database
+has provided a definitive outcome, the same command identity may be retried.
+If any identity or projection check is inconclusive, remain paused in
+`RECONCILIATION_REQUIRED`. State-only Replay rebuilds projections from ledger
+facts and snapshots; it never calls an order executor or applies fees again.
+
+## 8. Alembic implementation sequence
+
+The existing `0001_baseline` remains unchanged. The proposed expansion is:
+
+| Revision | Scope | Dependency |
+| --- | --- | --- |
+| `0002_reference_accounts` | instruments, strategies, paper_accounts | `0001_baseline` |
+| `0003_strategy_runs_market_events` | strategy_runs, market_data_events, runtime checkpoint base | `0002` |
+| `0004_orders_risk_history` | paper_orders, status history, risk_decisions, risk_events, system_events | `0002`, `0003` |
+| `0005_fills_reservations` | paper_fills, cash reservations, position reservations | `0004` |
+| `0006_ledger_snapshots_recovery` | ledger entries, account snapshots, recovery checkpoints and final indexes | `0005` |
+
+The actual migration may split a revision further after model review, but
+foreign keys and unique constraints must be created in dependency order. Check
+constraints and indexes are part of the migration and are tested against a
+fresh PostgreSQL database and the existing empty baseline.
+
+Downgrade is allowed only in disposable migration-test databases unless a
+separate destructive-operation approval exists. Production-like downgrade
+must be expand/contract and preserve append-only facts; it must never delete
+the PostgreSQL Volume, truncate business tables, or silently drop audit data.
+No migration may alter existing P1 connection configuration or credentials.
+
+## 9. Implementation gates and pending approval
+
+This review adds no TD-P5 row and changes no approved decision. Before
+P5-05-02 implementation, the project owner must approve:
+
+- the NUMERIC precision/scale and final quantization/overflow policy;
+- whether the v1 one-row-per-Fill ledger is sufficient or a future journal is
+  required;
+- exact table/column naming and text/UUID identifier representation;
+- retention and archival policy for ledger, market events, snapshots and
+  checkpoints;
+- PostgreSQL isolation level and bounded retry policy;
+- migration revision split and downgrade policy;
+- exact account projection fields needed for rebuild verification.
+
+All are implementation gates, not silently approved technical decisions. No
+database table or SQLAlchemy model should be created until they are approved.
+
+## 10. P5-05-02 acceptance gate
+
+The next implementation package may begin only after human approval of this
+plan. It must create models and migrations in a separate task, prove the
+following against PostgreSQL, and preserve all P4/P5 regression suites:
+
+- fresh migration from `0001_baseline` with no destructive operation;
+- account row lock prevents over-reservation under concurrent BUY/SELL;
+- duplicate and conflicting command/Fill identities are deterministic;
+- Cancel/Fill/Kill Switch races have one atomic winner;
+- Fill, ledger, reservation, projection and durable `FILLED` status commit
+  together;
+- unknown commit reconciliation never duplicates financial effects;
+- State-only Replay rebuilds the same projection without re-execution;
+- all audit tables are append-only and projection mismatch pauses the account.

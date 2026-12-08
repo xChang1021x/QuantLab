@@ -3,8 +3,8 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading architecture.
-- Current task: P5-03-01 — Paper Order Contracts Completed; P5-03-02 is the next
-  work package after human review.
+- Current task: P5-05-01 — PostgreSQL Persistence Design Review Completed;
+  P5-05-02 is blocked pending human approval of the persistence plan.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -882,3 +882,25 @@ R1/R2 validation: shared-account tests `30 passed`; full Pytest `330 passed, 2
 PostgreSQL integration tests skipped as NOT_VERIFIED`; Ruff passed; Mypy passed
 with no issues in 77 source files; cross-process P4 reproducibility passed with
 no failures; `git diff --check` passed.
+
+## P5-05-01 PostgreSQL persistence design review
+
+Reviewed the actual in-memory Paper implementations and aligned the P5 status
+records with the dependency boundary:
+
+- P5-03-05-03 and P5-04 pure-Python account/risk capabilities are complete;
+  the shared writer remains process-local and non-durable.
+- P5-03 quote/order/coordinator behavior is implemented at the pure-Python
+  boundary, but durable Fill settlement and `FILLED` remain P5-05 work.
+- Added `docs/p5_persistence_implementation_plan.md` covering all 17 candidate
+  entities, constraints, indexes, retention, precision proposal, ledger,
+  locking, transaction sequences, unknown-commit recovery and Alembic order.
+- Updated database, recovery, acceptance, development-plan and roadmap records.
+- Preserved approved TD-P5 decisions; no new TD-P5 decision was added.
+
+P5-05-02 is not authorized yet. Human approval is still required for
+NUMERIC precision/scale and quantization, identifier/table naming, retention,
+one-row-per-Fill ledger versus any future journal, isolation/retry policy,
+migration ordering and downgrade behavior. No SQLAlchemy business model,
+Alembic migration, database write, Docker Volume change or credential change
+was made.

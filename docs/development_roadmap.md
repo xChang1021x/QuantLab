@@ -118,9 +118,11 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-03-05-01 | Execution integration design and transaction-boundary review | Complete |
 | P5-03-05-02 | Pure-Python execution coordinator boundary | Complete |
 | P5-03-05-03 | Shared-account execution boundary | Complete for pure-Python account/risk boundary; P5-05 durable commit remains |
-| P5-03 | Quote-driven Paper Trading Engine | In progress; implementation remains gated by P5-04/P5-05 boundaries |
-| P5-04 | Shared paper account and risk controls | Planned |
-| P5-05 | PostgreSQL persistence and transaction boundaries | Planned |
+| P5-03 | Quote-driven Paper Trading Engine | Pure-Python execution boundary complete; durable settlement remains P5-05 |
+| P5-04 | Shared paper account and risk controls | Pure-Python boundary complete; durable persistence is P5-05 |
+| P5-05-01 | PostgreSQL persistence design review | Complete as documentation; awaiting human approval |
+| P5-05-02 | PostgreSQL models and ordered Alembic migrations | Pending P5-05-01 approval |
+| P5-05-03 | Durable ledger transactions and recovery reconciliation | Pending P5-05-02 |
 | P5-06 | Continuous strategy runtime and recovery | Planned |
 | P5-07 | API, WebSocket and paper workbench | Planned |
 | P5-08 | End-to-end Paper Trading acceptance | Planned |
@@ -168,3 +170,8 @@ the process-local shared account boundary for cash/position reservations,
 strategy attribution, minimum risk and Kill Switch behavior. It does not absorb
 P5-05 durable transactions. P5-05 is the next implementation gate for
 PostgreSQL persistence and atomic durable settlement.
+
+P5-05-01 completed the PostgreSQL persistence design review only. The current
+position is awaiting human approval of precision/scale, ledger shape, retention,
+locking/isolation, migration ordering and downgrade policy. No database table,
+SQLAlchemy model or migration may be created before that approval.

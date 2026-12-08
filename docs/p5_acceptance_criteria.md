@@ -227,6 +227,28 @@ The following remain unverified until P5-05: PostgreSQL concurrency, durable
 append-only ledger atomicity, restart recovery and unknown database commit
 reconciliation.
 
+## P5-05 persistence design and implementation gate
+
+The following are design acceptance criteria for the next approved
+implementation; they are not yet implementation evidence:
+
+- [ ] The empty `0001_baseline` remains unchanged and the business schema is
+  added only through ordered Alembic revisions.
+- [ ] All 17 reviewed entities have explicit identity, foreign-key,
+  uniqueness, check, index and retention policies.
+- [ ] PostgreSQL `NUMERIC` precision/scale, final quantization and overflow
+  handling are approved before models are created.
+- [ ] The append-only ledger is the sole durable financial fact source and each
+  v1 Fill has at most one financial ledger effect.
+- [ ] Account row locking and version checks prevent over-reservation and
+  serialize BUY, SELL, Fill, Cancel and Kill Switch races.
+- [ ] Fill, ledger, reservation, account projection and durable `FILLED`
+  status commit atomically.
+- [ ] Unknown commit reconciliation uses original identities only and
+  State-only Replay never re-executes historical effects.
+- [ ] PostgreSQL migration, concurrency, restart and reconciliation tests pass
+  without deleting the existing Volume or data.
+
 ## P5-03-05-03 final review fixes
 
 - [x] Acceptance-unknown BUY retains its complete cash reservation and blocks

@@ -103,6 +103,22 @@ The later durable implementation must reconcile the original command/order
 identity against PostgreSQL before deciding whether an operation committed;
 it must not create a new identity to bypass uncertainty.
 
+## P5-05-01 durable reconciliation design
+
+The durable reconciliation sequence is defined in
+`docs/p5_persistence_implementation_plan.md`: query the original command,
+order/status history, Fill, ledger identity, account version, reservation and
+risk/system diagnostics under the account lock. A committed original result is
+returned unchanged; a definitively absent transaction may retry with the same
+command identity; an unresolved or inconsistent result remains paused in
+`RECONCILIATION_REQUIRED`.
+
+State-only Replay rebuilds projections from immutable ledger facts and verified
+snapshots. It never calls the execution coordinator, creates a new Fill ID,
+reapplies commission/slippage or releases an uncertain reservation. The
+process-local `SharedPaperAccountWriter` remains non-durable until P5-05
+implements and verifies this PostgreSQL boundary.
+
 Pending cancellation is process-local and only changes an order from
 `PENDING` to `CANCELLED`; it does not release a reservation because no
 reservation exists in P5-03-02. No recovery claim should be made from these

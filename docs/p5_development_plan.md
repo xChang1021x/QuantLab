@@ -27,9 +27,11 @@ live trading.
 | P5-03-05-01 | P5-03-04 | Execution integration design and transaction-boundary review | Complete; actual component audit, responsibility matrix, atomic commit target, failure/recovery rules and implementation split documented without Python changes. |
 | P5-03-05-02 | P5-03-05-01 | Pure-Python execution coordinator boundary | Complete; accepted FIFO orders, quality-gated snapshots, existing policy, Fill contracts and Account Execution Port are connected without account mutation. |
 | P5-03-05-03 | P5-03-05-02 | Shared-account execution boundary | Complete for the pure-Python account/risk boundary; durable transaction remains P5-05. |
-| P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Next; Ask/Bid, freshness, reservation and ledger tests. |
-| P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Cash competition and strategy conflict scenarios pass. |
-| P5-05 | P5-04 | SQLAlchemy models, repositories, Alembic, transaction and recovery persistence | Migrations and PostgreSQL integration pass with no destructive operations. |
+| P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Pure-Python execution boundary complete; durable settlement remains P5-05. |
+| P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Pure-Python boundary complete; durable implementation is P5-05. |
+| P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; human approval required before models/migrations. |
+| P5-05-02 | P5-05-01 | SQLAlchemy models, repositories and ordered Alembic migrations | Pending approval; fresh migration, constraints and compatibility tests pass. |
+| P5-05-03 | P5-05-02 | Durable account transactions, ledger and recovery reconciliation | Pending; PostgreSQL concurrency, atomic Fill and State-only Replay tests pass. |
 | P5-06 | P5-02/P5-04/P5-05 | Strategy runtime, multi-run isolation, checkpoints and recovery | Restart, exception isolation and P4 regression suites pass. |
 | P5-07 | P5-05/P5-06 | REST, WebSocket and React paper workbench | API/UI contract, reconnect and paper-mode labeling tests pass. |
 | P5-08 | All prior packages | Long-running, failure, recovery, audit, backup and P4 regression acceptance | Human acceptance; live trading remains disabled. |
@@ -159,3 +161,16 @@ does not add database models, migrations, durable ledger writes, restart
 recovery or an order `FILLED` transition. P5-05 must replace the in-memory
 writer boundary with the approved PostgreSQL transaction before durable paper
 execution is enabled.
+
+## P5-05-01 persistence design review completed
+
+Reviewed the actual Paper account, order, Fill, reservation, attribution,
+minimum-risk, coordinator and recovery contracts. Added the logical entity
+disposition, proposed NUMERIC policy, append-only ledger semantics, account-row
+lock/version strategy, five transaction sequences, unknown-commit reconciliation
+rules and ordered Alembic plan in
+`docs/p5_persistence_implementation_plan.md`.
+
+No SQLAlchemy business model, migration, database write or schema decision was
+implemented. P5-05-02 remains blocked on human approval of precision, naming,
+retention, ledger shape, isolation/retry policy and migration details.
