@@ -1,5 +1,12 @@
 # P5-05 PostgreSQL Persistence Implementation Plan
 
+> Historical-status note: Sections 1–13 record the P5-05-01 design review
+> before final approval. Their `PROPOSED` labels describe that pre-freeze
+> state. The owner approved TD-P5-034 through TD-P5-041 on 2026-12-08; the
+> current frozen baseline is in Section 16 and
+> `docs/p5_persistence_final_freeze.md`. Approval does not authorize models,
+> migrations, database writes or runtime trading.
+
 ## 1. Review scope and current implementation
 
 This document is the P5-05-01 design review output. It is an implementation
@@ -454,7 +461,7 @@ complete.
 | Package | Input dependency | Scope | Acceptance / human gate | Explicitly prohibited |
 | --- | --- | --- | --- | --- |
 | P5-05-01 | P5-04 pure boundary | Persistence design review and gap audit. | This document set reviewed; no code. | Models, DDL, DML. |
-| P5-05-02 | Approved P5-05-01 | Technical decision approval and precision/schema freeze. | Owner approves precision, ledger, names, retention, isolation, retries and migration policy. | Auto-approving proposed decisions. |
+| P5-05-02 | Approved P5-05-01 | Technical decision approval and precision/schema freeze. | Owner approval recorded; frozen design is ready for a separate implementation task. | Auto-creating models, migrations or database writes. |
 | P5-05-03 | P5-05-02 | SQLAlchemy domain models and immutable/ projection mappings. | Model constraints match schema design and import without side effects. | Migration execution, live database writes. |
 | P5-05-04 | P5-05-03 | Alembic revisions from `0001_baseline`. | Fresh upgrade/downgrade tests in disposable PostgreSQL database. | Volume deletion, destructive production downgrade. |
 | P5-05-05 | P5-05-04 | Repositories and command/identity queries. | Cross-process idempotency and append-only constraints verified. | API or broker integration. |
@@ -464,13 +471,14 @@ complete.
 | P5-05-09 | P5-05-08 | PostgreSQL integration and concurrency suite. | Multi-connection BUY/SELL/Fill/Cancel/Kill Switch tests pass. | Expanding skip scope or claiming unavailable DB evidence. |
 | P5-05-10 | P5-05-09 | Final P5-05 acceptance. | Full regression, migration, recovery and human safety review. | Auto-starting Live Trading or API deployment. |
 
-## 14. P5-05-02 decision-freeze preparation
+## 14. P5-05-02 decision-freeze preparation — historical pre-approval record
 
-The eight persistence decisions TD-P5-034 through TD-P5-041 are documented as
-`PROPOSED` only. The review details are in
+The eight persistence decisions TD-P5-034 through TD-P5-041 were documented as
+`PROPOSED` in this pre-approval record. The review details are in
 `docs/p5_persistence_decision_review.md`; the schema and transaction companion
-documents contain the field and sequence updates. No model, migration or
-database write is authorized by this preparation package.
+documents contain the field and sequence updates. The final freeze has since
+approved these decisions, but no model, migration or database write is
+authorized by this planning document.
 
 The precision proposal is deliberately field-specific. Candidate
 `NUMERIC(38,10)` storage and a local Decimal context candidate of precision 80
@@ -533,8 +541,9 @@ durable, versioned and audited; it does not clear the gate, release an UNKNOWN
 Reservation or change the unknown order state. PostgreSQL outage permits only
 local fail-closed stopping, not a claim of durable activation.
 
-TD-P5-038 candidate parameters are `READ COMMITTED`,
+TD-P5-038 frozen parameters are `READ COMMITTED`,
 `lock_timeout=2000ms`, `statement_timeout=10000ms`, and at most two additional
 retries for confirmed `40P01`/applicable `40001`. `55P03`, `57014` and commit
-connection loss require reconciliation. All values remain `PROPOSED` pending
-real PostgreSQL contention tests and human approval.
+connection loss require reconciliation. These values are approved and frozen;
+real PostgreSQL contention tests remain implementation verification evidence,
+not a prerequisite to the approval status.

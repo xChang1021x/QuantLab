@@ -278,10 +278,12 @@ resolved or explicitly accepted before durable Fill integration:
   the current order intent.
 - [x] MinimumRiskChecker rejects mismatched EvaluationContext identities before
   approval, acceptance or reservation.
-## P5-05-02 technical decision freeze preparation
+## P5-05-02 technical decision freeze preparation — historical pre-approval record
 
-The following items are design-gate criteria only. They remain unchecked until
-TD-P5-034 through TD-P5-041 receive explicit human approval:
+The following checklist records the pre-freeze design gate as it existed
+before the owner approval on 2026-12-08. It is retained for audit history and
+is superseded by the final-freeze acceptance section below; it must not be
+read as the current TD registry.
 
 - [ ] Financial fields have approved PostgreSQL precision/scale, a local
   Decimal context, field-specific quantization, overflow and round-trip rules;
@@ -324,10 +326,12 @@ The complete scenarios, repair packages and Decimal examples are recorded in
 `docs/p5_persistence_decision_review.md`. This review does not mark P5-03 or
 P5-04 as complete financial persistence phases.
 
-## P5-05-02 final decision-review fixes
+## P5-05-02 final decision-review fixes — historical pre-freeze record
 
-The following remain design-gate criteria and must stay unchecked until human
-approval and later implementation evidence:
+The following checklist records the final pre-freeze implementation and fault
+injection gates. The design decisions are now approved, but implementation
+evidence remains intentionally unchecked until the corresponding P5-05 work
+packages are implemented and verified:
 
 - [ ] Partial SELL uses versioned ten-place `ROUND_HALF_EVEN` allocation for
   sold Cost Basis, assigns the residual by subtraction to remaining Cost Basis,
@@ -356,3 +360,31 @@ UNKNOWN, every partial-write point in Transaction B, complete commit with lost
 response, restart, same-Attempt multi-process handling, new-command bypass,
 direct-port bypass, concurrent Kill Switch and database outage. This task adds
 the acceptance design only; it does not implement or run these scenarios.
+
+## P5-05-02 Final Freeze acceptance
+
+Approved design criteria completed by the owner approval recorded in
+`docs/p5_persistence_final_freeze.md`:
+
+- [x] TD-P5-034 through TD-P5-041 are each present exactly once and are
+  `APPROVED`; the complete 41-decision registry is 38 `APPROVED`, 1
+  `PROPOSED` (TD-P5-013) and 2 `DEFERRED` (TD-P5-016/017).
+- [x] Decimal precision, `ROUND_HALF_EVEN` cost-basis allocation, overflow
+  rejection, no implicit PostgreSQL rounding and exact full-close behavior are
+  frozen.
+- [x] The single-event Long-only Cash Account ledger, identity scope,
+  retention policy, PostgreSQL lock/retry parameters, projection rebuild rules
+  and migration dependency order are frozen.
+- [x] Attempt Evidence, the Transaction A/B boundary, UNKNOWN handling and
+  the Kill Switch emergency exception are frozen without authorizing runtime
+  implementation.
+- [x] No SQLAlchemy business models, Alembic revisions, database writes or
+  runtime trading changes were made by this freeze task.
+
+The following implementation and verification gates remain open:
+
+- [ ] P5-05-03 SQLAlchemy domain models are implemented and verified.
+- [ ] PostgreSQL integration and migration tests provide evidence; current
+  PostgreSQL integration status remains `NOT_VERIFIED`.
+- [ ] P5-03/P5-04 financial and reconciliation blockers listed above are
+  resolved before durable paper-account enablement.

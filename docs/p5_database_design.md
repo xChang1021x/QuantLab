@@ -142,12 +142,11 @@ ledger transition per Fill is proposed because the account is a single USD
 long-only cash account with no financing or external settlement legs. A future
 double-entry journal is not silently introduced by this review.
 
-The current Python `Decimal` contracts do not freeze database precision. The
-plan proposes `NUMERIC(38,10)` for USD, prices, quantities, commissions,
-reservations, average cost and PnL, plus `NUMERIC(12,6)` for bps parameters.
-Final quantization, overflow handling, retention and exact table names remain
-human approval gates. The empty `0001_baseline` is preserved; the first
-business migration must be additive and Alembic-managed.
+TD-P5-034 freezes `NUMERIC(38,10)` for USD, prices, quantities, commissions,
+reservations, average cost and PnL, plus `NUMERIC(12,6)` for BPS parameters,
+with precision 80 local Decimal calculation and explicit overflow handling.
+The empty `0001_baseline` is preserved; the first business migration must be
+additive and Alembic-managed. Implementation verification remains required.
 
 The earlier candidate list also mentions `market_data_subscriptions` and
 `trading_sessions`. In the expanded review, `trading_sessions` is retained as
@@ -156,9 +155,9 @@ early-close decisions must remain auditable. `market_data_subscriptions` is
 deferred infrastructure: no P5-05-02 model depends on it until a later review
 assigns it a concrete provider-runtime owner and migration responsibility.
 
-## P5-05-02 decision-freeze preparation
+## P5-05-02 final freeze implementation baseline
 
-TD-P5-034 through TD-P5-041 are proposed only. The expanded review resolves
+TD-P5-034 through TD-P5-041 are approved. The expanded review resolves
 the previous identity ambiguity as follows: command and client-order IDs are
 account-scoped; order, status, reservation, Fill, ledger, risk and execution
 attempt IDs are stable globally unique TEXT identities; accepted and ledger
@@ -172,17 +171,17 @@ proposed migration plan. Attempt evidence is currently modeled as an immutable
 child history of `paper_command_records`; an independent attempts table remains
 the fallback if query/locking review requires it.
 
-The proposed ledger remains a single-account event ledger with
+The frozen ledger remains a single-account event ledger with
 `OPENING_CASH`, `OPENING_POSITION`, `BUY` and `SELL`. Opening entries may have
 NULL Fill/order references but require an initialization identity. The ledger
 is the financial authority; projections and snapshots are rebuildable and
 verified.
 
-The candidate numeric policy is `NUMERIC(38,10)` for financial values and
-`NUMERIC(12,6)` for BPS, with an application-local Decimal context candidate of
-precision 80. These are not approved schema parameters. PostgreSQL implicit
-rounding, universal rounding, destructive downgrade and data deletion remain
-forbidden until human approval.
+The approved numeric policy is `NUMERIC(38,10)` for financial values and
+`NUMERIC(12,6)` for BPS, with an application-local Decimal context precision
+of 80. PostgreSQL implicit rounding, universal rounding, destructive
+downgrade and data deletion remain forbidden. Implementation must verify the
+frozen rules without changing them.
 
 ## Final TD-P5-041 transaction correction
 
@@ -198,6 +197,6 @@ An unresolved UNKNOWN gate blocks account financial operations but permits
 emergency Kill Switch activation under the account lock. Kill Switch activation
 is durable and audited, does not release UNKNOWN Reservations or clear the
 gate, and does not make the unknown order `CANCELLED` or `FILLED`. The
-candidate timeout/retry parameters remain `lock_timeout=2000ms`,
+frozen timeout/retry parameters remain `lock_timeout=2000ms`,
 `statement_timeout=10000ms` and at most two additional retries for confirmed
-concurrency SQLSTATEs; all remain `PROPOSED`.
+concurrency SQLSTATEs; implementation verification remains pending.

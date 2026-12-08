@@ -2,11 +2,13 @@
 
 ## Scope and approval boundary
 
-This document is the decision-review draft following commit `d8a9222`. It
-converts the P5-05-01 persistence design into eight explicit technical
-decision proposals. Every TD-P5-034 through TD-P5-041 in this document remains
-`PROPOSED`; this document does not authorize SQLAlchemy models, Alembic
-revisions, database writes, or a paper-account runtime.
+This document is the **historical pre-approval decision-review draft** based on
+commit `d8a9222`. It converted the P5-05-01 persistence design into eight
+technical decision proposals. Its `PROPOSED` labels describe the state before
+the final approval recorded in `docs/p5_persistence_final_freeze.md`; the
+current registry now marks TD-P5-034 through TD-P5-041 `APPROVED`. The final
+approval still does not authorize SQLAlchemy models, Alembic revisions,
+database writes or a paper-account runtime.
 
 The approved decisions TD-P5-001 through TD-P5-033 are preserved. The review
 also preserves the existing P4 TD-001 through TD-064 and does not change P4
@@ -375,9 +377,9 @@ The following are explicit gates, not silently accepted behavior:
 
 No real or durable simulated account path is enabled until these gates pass.
 
-## P5-05-02 approval checklist
+## P5-05-02 approval checklist — historical pre-approval record
 
-Human approval is required for:
+Before the final freeze, human approval was required for:
 
 - TD-P5-034 through TD-P5-041;
 - exact NUMERIC precision/scale, Decimal context and field-specific rounding;
@@ -389,6 +391,14 @@ Human approval is required for:
 - acceptance of the listed P5-03/P5-04 repair work packages.
 
 Until approval, P5-05-03 must not create SQLAlchemy business models or tables.
+
+## Historical status superseded by final freeze
+
+The `PROPOSED` labels and approval checklist above are retained as the audit
+record of the pre-approval review. They are superseded by the approved
+registry and the concentrated freeze record in
+`docs/p5_persistence_final_freeze.md`. Implementation is still gated by the
+open blockers documented in this file.
 
 ## Final decision-review revisions
 

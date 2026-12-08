@@ -48,8 +48,8 @@ as UTC-aware instants. Every `MUST` financial/audit table has `created_at` or
 `paper_positions` and `paper_strategy_positions` are normalized projections,
 not competing financial sources. `paper_command_records` is required for
 restart-safe idempotency; an in-memory command dictionary is insufficient.
-`market_data_subscriptions` may be deferred because the P5-05-01 task does not
-own provider runtime lifecycle. No separate `double_entry_lines` table is
+`market_data_subscriptions` remains deferred because it is provider-runtime
+infrastructure outside the approved P5-05 persistence scope. No separate `double_entry_lines` table is
 needed for the current one-account USD/no-financing scope.
 
 ## Complete logical field dictionary
@@ -114,11 +114,12 @@ erDiagram
     STRATEGY_RUNS ||--o{ STRATEGY_RUNTIME_CHECKPOINTS : checkpoints
 ```
 
-## Schema approval gates
+## Schema implementation gates after final freeze
 
-Before P5-05-03, approve identifier representation, exact NOT NULL behavior,
-the projection rebuild fields, retention/archival and the proposed precision
-policy. This catalog is not an authorization to create tables.
+TD-P5-034 through TD-P5-041 are approved. Before P5-05-03, implement and
+verify the frozen identifier representation, NOT NULL behavior, projection
+rebuild fields, retention boundary and precision policy. This catalog remains
+a design baseline; it is not itself an authorization to create tables.
 
 ## P5-05-02 identity and constraint amendments
 
@@ -146,7 +147,7 @@ checks inside the locked account transaction.
 
 ## Durable execution-attempt evidence
 
-TD-P5-041 remains `PROPOSED`. The preferred logical design is an immutable
+TD-P5-041 is `APPROVED`. The frozen logical design is an immutable
 attempt-event child history owned by `paper_command_records`. It records the
 following fields before financial submission is allowed:
 
@@ -164,8 +165,8 @@ following fields before financial submission is allowed:
 
 The child history is append-only. If implementation review cannot provide the
 required query and locking guarantees, an explicit `paper_execution_attempts`
-table is the approved fallback candidate; neither option is authorized before
-TD-P5-041 approval.
+table remains a future change requiring a new decision review; implementation
+must use the frozen child-history design.
 
 The proposed phase graph is:
 

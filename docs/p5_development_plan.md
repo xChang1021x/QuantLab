@@ -29,8 +29,8 @@ live trading.
 | P5-03-05-03 | P5-03-05-02 | Shared-account execution boundary | Complete for the pure-Python account/risk boundary; durable transaction remains P5-05. |
 | P5-03 | P5-03-02 + risk minimum | Paper order lifecycle, quote-driven full fills, cancel and diagnostics | Pure-Python execution boundary complete; durable settlement remains P5-05. |
 | P5-04 | P5-03 | Shared account, reservations, attribution, minimum risk and kill switch | Pure-Python boundary complete; durable implementation is P5-05. |
-| P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; human approval required before models/migrations. |
-| P5-05-02 | P5-05-01 | Technical decision approval and precision/schema freeze | Pending human approval; no automatic approval. |
+| P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; implementation remains gated by approved design blockers. |
+| P5-05-02 | P5-05-01 | Technical decision approval and precision/schema freeze | Complete; TD-P5-034 through TD-P5-041 approved; implementation not started. |
 | P5-05-03 | P5-05-02 | SQLAlchemy domain models and mappings | Pending; model constraints/import checks pass without side effects. |
 | P5-05-04 | P5-05-03 | Ordered Alembic migrations | Pending; fresh upgrade/downgrade tests pass without destructive operations. |
 | P5-05-05 | P5-05-04 | Persistence repositories and identity queries | Pending; cross-process idempotency tests pass. |
@@ -179,21 +179,23 @@ lock/version strategy, five transaction sequences, unknown-commit reconciliation
 rules and ordered Alembic plan in
 `docs/p5_persistence_implementation_plan.md`.
 
-No SQLAlchemy business model, migration, database write or schema decision was
-implemented. P5-05-02 remains blocked on human approval of precision, naming,
-retention, ledger shape, isolation/retry policy and migration details.
+No SQLAlchemy business model, migration or database write was implemented.
+P5-05-02 was subsequently frozen by human approval; the remaining work is
+implementation and verification of the approved design, not further decision
+approval.
 
-## P5-05-02 decision-freeze preparation
+## P5-05-02 decision-freeze preparation — historical record
 
-The persistence decision review draft is recorded in
+The pre-approval persistence decision review draft is recorded in
 `docs/p5_persistence_decision_review.md`. TD-P5-034 through TD-P5-041 are all
-`PROPOSED`; P5-05-02 is not complete and P5-05-03 remains blocked. The draft
+`PROPOSED` in that historical draft; the final registry is now approved and
+P5-05-03 remains not started. The draft
 covers field-level schema identity, Decimal precision and quantization,
 single-account ledger semantics, retention, PostgreSQL locking/retry,
 Alembic ordering, verified projection rebuild and durable execution-attempt
 reconciliation.
 
-The actual P5-03/P5-04 pure-Python gaps remain acceptance blockers: SELL cash
+The actual P5-03/P5-04 pure-Python gaps remain implementation blockers: SELL cash
 settlement, pending-to-Filled atomicity, Fill-time account gates, durable
 account-wide UNKNOWN blocking, live-context RiskDecision binding and recovery
 quality-watermark isolation. These are assigned to P5-05-05 through

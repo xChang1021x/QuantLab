@@ -131,7 +131,7 @@ reservation exists in P5-03-02. No recovery claim should be made from these
 in-memory snapshots after a process restart.
 ## P5-05-02 decision-review additions
 
-The recovery design remains State-only Replay. TD-P5-041 proposes durable
+The recovery design remains State-only Replay. TD-P5-041 approves durable
 execution-attempt evidence recorded before financial submission, with an
 account-wide reconciliation gate for UNKNOWN Commit and unresolved identity
 conflict. A missing attempt record is not proof that a transaction did not

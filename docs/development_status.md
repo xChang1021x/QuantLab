@@ -2,9 +2,14 @@
 
 ## Current position
 
-- Current phase: P5 — Paper Trading architecture.
-- Current task: P5-05-01 — PostgreSQL Persistence Design Review Completed;
-  P5-05-02 is blocked pending human approval of the persistence plan.
+- Current phase: P5 — Paper Trading.
+- Current task: P5-05-02 Final Freeze Completed; P5-05-03 SQLAlchemy Domain
+  Models is the next task and has not started.
+- Completed: P5-05-01 Persistence Design Review; P5-05-02 Technical Decision
+  Review; P5-05-02 Final Decision Review Fixes; P5-05-02 Final Freeze.
+- Implementation: `NOT_STARTED`.
+- PostgreSQL Integration: `NOT_VERIFIED`.
+- Live Trading: `DISABLED`.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
   TD-064 in `docs/technical_decisions.md`.
@@ -925,7 +930,7 @@ repair packages. No SQLAlchemy business model, Alembic migration, database
 write, `.env`, Docker Volume or live-trading path was changed. PostgreSQL
 integration remains `NOT_VERIFIED` as recorded by prior validation evidence.
 
-## P5-05-02 final decision-review fixes
+## P5-05-02 final decision-review fixes — historical pre-freeze record
 
 Completed the documentation-only final freeze preparation for TD-P5-034 through
 TD-P5-041:
@@ -943,7 +948,23 @@ TD-P5-041:
 - Schema, transaction, recovery, accounting and acceptance documents include
   the same rules and fault-injection scenarios.
 
-TD-P5-034 through TD-P5-041 remain `PROPOSED` pending human approval. No
-Python source, P4 code, SQLAlchemy model, Alembic migration, database object,
-`.env`, Docker Volume or live-trading path was changed. P5-05-03 has not
-started.
+At that historical point TD-P5-034 through TD-P5-041 remained `PROPOSED`.
+They were subsequently approved by the Final Freeze. No Python source, P4
+code, SQLAlchemy model, Alembic migration, database object, `.env`, Docker
+Volume or live-trading path was changed. P5-05-03 has not started.
+
+## P5-05-02 Final Freeze completed
+
+Human approval was recorded on 2026-12-08 against commit `55a4706`. TD-P5-034
+through TD-P5-041 are now `APPROVED`; the registry contains 41 decisions:
+38 `APPROVED`, 1 `PROPOSED` (TD-P5-013) and 2 `DEFERRED` (TD-P5-016/017).
+The concentrated freeze record is
+`docs/p5_persistence_final_freeze.md`.
+
+The approval freezes Decimal precision and residual cost allocation, the
+single-account append-only ledger, identity scope, retention, PostgreSQL
+timeouts/locking/retry, Alembic dependency order, verified projections,
+two-transaction Attempt/Financial Commit semantics and UNKNOWN/Kill Switch
+permissions. Implementation blockers remain open and PostgreSQL integration is
+`NOT_VERIFIED`. P5-05-03 SQLAlchemy Domain Models is `NOT_STARTED`; Live
+Trading remains `DISABLED`.

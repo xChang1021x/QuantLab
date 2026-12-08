@@ -120,8 +120,8 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-03-05-03 | Shared-account execution boundary | Complete for pure-Python account/risk boundary; P5-05 durable commit remains |
 | P5-03 | Quote-driven Paper Trading Engine | Pure-Python execution boundary complete; durable settlement remains P5-05 |
 | P5-04 | Shared paper account and risk controls | Pure-Python boundary complete; durable persistence is P5-05 |
-| P5-05-01 | PostgreSQL persistence design review | Complete as documentation; awaiting human approval |
-| P5-05-02 | Technical decision approval and schema/precision freeze | Pending human approval |
+| P5-05-01 | PostgreSQL persistence design review | Complete as documentation; implementation blockers remain |
+| P5-05-02 | Technical decision approval and schema/precision freeze | Complete; TD-P5-034 through TD-P5-041 APPROVED; implementation not started |
 | P5-05-03 | SQLAlchemy domain models and mappings | Pending P5-05-02 |
 | P5-05-04 | Ordered Alembic migrations | Pending P5-05-03 |
 | P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
@@ -178,18 +178,10 @@ strategy attribution, minimum risk and Kill Switch behavior. It does not absorb
 P5-05 durable transactions. P5-05 is the next implementation gate for
 PostgreSQL persistence and atomic durable settlement.
 
-P5-05-01 completed the PostgreSQL persistence design review only. The current
-position is awaiting human approval of precision/scale, ledger shape, retention,
-locking/isolation, migration ordering and downgrade policy. No database table,
-SQLAlchemy model or migration may be created before that approval.
-
-P5-05-02 is currently a decision-freeze preparation draft only. TD-P5-034
-through TD-P5-041 remain `PROPOSED`; the next implementation gate is not
-authorized. The durable account path remains disabled until the recorded
-P5-03/P5-04 financial and reconciliation blockers are repaired and verified.
-
-P5-05-02 final decision-review fixes are documented but not approved. The
-remaining gate covers residual-preserving Cost Basis allocation, emergency
-Kill Switch permission during UNKNOWN, the two-transaction Attempt/Financial
-Commit boundary, and PostgreSQL timeout/retry parameters. P5-05-03 remains
-not started.
+P5-05-01 completed the PostgreSQL persistence design review. P5-05-02 Final
+Freeze approved TD-P5-034 through TD-P5-041 and froze precision, ledger,
+identity, retention, locking, migration, projection and Attempt transaction
+semantics. No database table, SQLAlchemy model or migration has been created.
+P5-05-03 is the next implementation package, but remains not started until
+the documented implementation gates are handled. The durable account path
+remains disabled and the recorded P5-03/P5-04 blockers remain open.

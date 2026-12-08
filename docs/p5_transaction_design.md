@@ -14,8 +14,8 @@ DDL, DML or database recovery code.
   stable ID, then projection rows. Kill Switch uses account then pending orders
   in `(accepted_sequence, order_id)` order.
 - The transaction never waits for provider, broker, clock or user code.
-- Proposed isolation is `READ COMMITTED` plus row locks and version predicates.
-  `SERIALIZABLE` remains a test comparison, not an approved requirement.
+- Frozen isolation is `READ COMMITTED` plus row locks and version predicates.
+  `SERIALIZABLE` remains a test comparison, not a required implementation.
 - A known deadlock/serialization failure may retry a bounded number of times
   with the same original identity. Validation failures and unknown commit
   outcomes are not blind-retry conditions.
@@ -308,14 +308,14 @@ commission, repeated slippage or historical expired trade is permitted.
 
 ## Decimal and ledger boundary notes
 
-TD-P5-034 proposes an application-owned local Decimal context candidate of
-precision 80 and candidate `NUMERIC(38,10)` financial columns. Intermediate
-products and cost basis are not implicitly rounded. Authoritative values that
-cannot be represented at the approved scale fail closed; reservation rounding,
-if approved, must not round a BUY hold down. `ROUND_HALF_EVEN` is a candidate
-only for an explicitly approved field boundary.
+TD-P5-034 approves an application-owned local Decimal context of precision 80
+and `NUMERIC(38,10)` financial columns. Intermediate products and cost basis
+are not implicitly rounded. Authoritative values that cannot be represented at
+the approved scale fail closed; BUY reservations require strict exact
+representation. `ROUND_HALF_EVEN` is approved for the ten-place partial-sell
+cost allocation boundary, with residual retained in remaining Cost Basis.
 
-TD-P5-035 retains the account-event ledger. The financial effects are:
+TD-P5-035 approves the account-event ledger. The financial effects are:
 
 ```text
 BUY  cash_delta = -(quantity * execution_price + commission)
@@ -402,9 +402,10 @@ normal execution remains disabled after recovery until verified.
 
 ### Proposed timeout and retry parameters
 
-TD-P5-038 remains `PROPOSED` with `READ COMMITTED`, account lock first,
+TD-P5-038 is approved with `READ COMMITTED`, account lock first,
 `lock_timeout = 2000ms`, `statement_timeout = 10000ms`, and at most two
 additional retries for confirmed `40P01` deadlock or applicable `40001`
 serialization failures. `55P03`, `57014` and connection loss do not prove
-rollback; they require reconciliation. The exact values require PostgreSQL
-contention tests and human approval.
+rollback; they require reconciliation. PostgreSQL contention tests remain an
+implementation verification gate and may not silently alter the frozen
+parameters.

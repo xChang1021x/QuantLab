@@ -225,10 +225,10 @@ emits an intent-bound decision identity. Identity mismatch fails before order
 acceptance, reservation or Fill creation.
 ## P5-05-02 persistence decision-review additions
 
-TD-P5-034 remains `PROPOSED`: application-side money, price, quantity, cost
+TD-P5-034 is `APPROVED`: application-side money, price, quantity, cost
 basis and PnL remain finite `Decimal` values under an application-owned local
-context. Candidate PostgreSQL `NUMERIC(38,10)` storage and precision-80
-context are review parameters, not approved rounding instructions. Cost basis
+context. PostgreSQL `NUMERIC(38,10)` storage and precision-80 context are
+frozen parameters. Cost basis
 is authoritative; average cost is derived. A complete close explicitly sets
 quantity and cost basis to zero.
 
@@ -287,8 +287,8 @@ realized_pnl_delta = cash_delta - sold_cost_basis
 ```
 
 The 10-place allocation boundary, tie behavior, overflow rejection and
-`NUMERIC(38,10)` round-trip are proposed design rules and require human
-approval; this task does not implement them.
+`NUMERIC(38,10)` round-trip are approved design rules; implementation and
+PostgreSQL verification remain open gates. This task does not implement them.
 
 ## Final TD-P5-041 Kill Switch exception
 
