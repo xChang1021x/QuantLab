@@ -909,3 +909,18 @@ one-row-per-Fill ledger versus any future journal, isolation/retry policy,
 migration ordering and downgrade behavior. No SQLAlchemy business model,
 Alembic migration, database write, Docker Volume change or credential change
 was made.
+
+## P5-05-02 decision-freeze preparation
+
+Prepared the final persistence decision-review draft in
+`docs/p5_persistence_decision_review.md` and added proposed TD-P5-034 through
+TD-P5-041. The draft resolves the candidate identity scopes, Decimal and
+quantization alternatives, single-account ledger semantics, retention boundary,
+PostgreSQL lock/retry policy, Alembic dependency order, verified projection
+rebuild and durable execution-attempt reconciliation gate.
+
+All eight new decisions remain `PROPOSED`; P5-05-02 is awaiting explicit human
+approval. The actual P5-03/P5-04 blockers are recorded and assigned to later
+repair packages. No SQLAlchemy business model, Alembic migration, database
+write, `.env`, Docker Volume or live-trading path was changed. PostgreSQL
+integration remains `NOT_VERIFIED` as recorded by prior validation evidence.

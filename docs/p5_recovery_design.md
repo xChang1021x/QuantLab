@@ -129,3 +129,23 @@ Pending cancellation is process-local and only changes an order from
 `PENDING` to `CANCELLED`; it does not release a reservation because no
 reservation exists in P5-03-02. No recovery claim should be made from these
 in-memory snapshots after a process restart.
+## P5-05-02 decision-review additions
+
+The recovery design remains State-only Replay. TD-P5-041 proposes durable
+execution-attempt evidence recorded before financial submission, with an
+account-wide reconciliation gate for UNKNOWN Commit and unresolved identity
+conflict. A missing attempt record is not proof that a transaction did not
+commit.
+
+Recovery queries the original command, attempt, order, status history, Fill,
+ledger, reservation, account version and projection hash under the account
+lock. Only a definitive proof of non-commit permits re-evaluation using the
+same command/order/Fill identities. Recovery never creates a new Fill ID,
+reapplies commission or slippage, replays historical orders, bypasses a stale
+quote or closed session, or auto-releases a conflict gate.
+
+Projection rebuild requires immutable financial and non-financial evidence:
+ledger entries, orders, commands, reservations, risk decisions, quote
+evidence, attribution and checkpoints. A ledger-only replay cannot recreate
+all order lifecycle state. Any ledger/projection/hash mismatch pauses the
+account and preserves historical facts for controlled reconciliation.

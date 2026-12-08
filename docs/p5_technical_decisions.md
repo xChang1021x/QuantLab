@@ -58,3 +58,25 @@ execution, account, recovery and checkpoint parameters except the REST and
 WebSocket API contract. TD-P5-013 remains `PROPOSED` and must be reviewed
 before API implementation. Limit orders and partial fills remain explicitly
 deferred by TD-P5-016 and TD-P5-017.
+
+## P5-05-02 persistence decision proposals
+
+The following decisions are the preparation draft for the P5-05-02 approval
+gate. All eight remain `PROPOSED`; none authorizes models, migrations or
+database writes. The detailed rationale and acceptance scenarios are in
+`docs/p5_persistence_decision_review.md`.
+
+| ID | Decision | Status | Proposed baseline |
+| --- | --- | --- | --- |
+| TD-P5-034 | Financial Precision and Quantization | PROPOSED | Decimal with an application-owned local context candidate of precision 80; candidate NUMERIC(38,10) financial fields and NUMERIC(12,6) BPS; field-specific, versioned boundaries; no implicit PostgreSQL rounding. |
+| TD-P5-035 | Single-account Append-only Event Ledger | PROPOSED | Single USD account-event ledger, no double-entry in v1; `OPENING_CASH`, `OPENING_POSITION`, `BUY` and `SELL`; one financial effect per Fill. |
+| TD-P5-036 | Database Naming and Identity Scope | PROPOSED | Stable TEXT IDs; command/client order identity account-scoped; order, status, reservation, Fill, ledger, risk and attempt identities globally unique; composite account FKs. |
+| TD-P5-037 | Audit Retention and Market Data Evidence | PROPOSED | Retain financial/order/risk/recovery audit facts and Fill-referenced quote evidence; retain large historical data through the existing Parquet architecture; no unapproved deletion/archive. |
+| TD-P5-038 | PostgreSQL Isolation, Locking and Retry | PROPOSED | READ COMMITTED, account row lock first, deterministic child lock order, account version check, bounded retry only for confirmed concurrency failures; UNKNOWN is never blindly retried. |
+| TD-P5-039 | Alembic Migration and Rollback Policy | PROPOSED | Preserve `0001_baseline`; additive ordered revisions with disposable-database upgrade/downgrade tests; no destructive live downgrade or Volume recreation. |
+| TD-P5-040 | Verified Account Projections and Ledger Rebuild | PROPOSED | Append-only ledger is financial authority; account, positions and attribution are verified projections; rebuild includes immutable lifecycle/recovery evidence and pauses on mismatch. |
+| TD-P5-041 | Durable Execution Attempts and Account Reconciliation Gate | PROPOSED | Command record plus normalized immutable attempt-event history; persist attempt evidence before financial submission; unresolved UNKNOWN/identity conflict blocks the whole account. |
+
+These proposals do not change TD-P5-001 through TD-P5-033. Precision,
+identity scope, retention, lock timeout/retry budget, migration order and
+attempt-event storage remain human approval items.

@@ -463,3 +463,49 @@ complete.
 | P5-05-08 | P5-05-07 | UNKNOWN reconciliation and State-only recovery F–G. | Restart, lost response, mismatch and paused-resume tests pass. | New Fill IDs or automatic replay side effects. |
 | P5-05-09 | P5-05-08 | PostgreSQL integration and concurrency suite. | Multi-connection BUY/SELL/Fill/Cancel/Kill Switch tests pass. | Expanding skip scope or claiming unavailable DB evidence. |
 | P5-05-10 | P5-05-09 | Final P5-05 acceptance. | Full regression, migration, recovery and human safety review. | Auto-starting Live Trading or API deployment. |
+
+## 14. P5-05-02 decision-freeze preparation
+
+The eight persistence decisions TD-P5-034 through TD-P5-041 are documented as
+`PROPOSED` only. The review details are in
+`docs/p5_persistence_decision_review.md`; the schema and transaction companion
+documents contain the field and sequence updates. No model, migration or
+database write is authorized by this preparation package.
+
+The precision proposal is deliberately field-specific. Candidate
+`NUMERIC(38,10)` storage and a local Decimal context candidate of precision 80
+must not be interpreted as permission for implicit rounding. Authoritative
+facts that cannot be represented at the approved scale fail closed; the BUY
+reservation policy must never round down. Cost basis remains authoritative and
+average cost remains derived.
+
+The proposed command identity is `(account_id, command_id)` and
+`(account_id, client_order_id)`; order, Fill, ledger, reservation, status,
+risk and attempt IDs are stable globally unique identities. Accepted and ledger
+sequences are account-local unique values. A durable attempt event is recorded
+before financial submission and unresolved UNKNOWN or identity conflict blocks
+the entire account, not just FIFO's next order.
+
+## 15. P5-03/P5-04 blocking findings carried into the freeze
+
+The following findings remain explicit prerequisites for P5-05 implementation:
+
+- in-memory Fill effects can coexist with a still-cancellable `PENDING` order;
+- the P5 shared SELL branch lacks cash proceeds and commission settlement;
+- Fill-time account, halted and Kill Switch gates are not independently
+  rechecked;
+- Attempt Store and Fill Registry evidence are process-local and not restart
+  durable;
+- the externally supplied RiskDecision must be bound to live account/session/
+  quote inputs;
+- in-memory prepare/commit is not a cross-process transaction;
+- recovery watermark and prior invalid-quality evidence must remain isolated
+  from new execution eligibility;
+- direct Account Execution Port calls must not bypass durable accepted-order,
+  FIFO and attempt evidence;
+- rejected or definitely-not-committed commands must leave no reservation;
+- a new command ID must not bypass an account-wide reconciliation gate.
+
+P5-05-06 and P5-05-07 must either repair and test these conditions or block
+the affected durable paper-account path. They must not be marked complete from
+the current pure-Python test evidence alone.

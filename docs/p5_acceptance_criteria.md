@@ -278,3 +278,48 @@ resolved or explicitly accepted before durable Fill integration:
   the current order intent.
 - [x] MinimumRiskChecker rejects mismatched EvaluationContext identities before
   approval, acceptance or reservation.
+## P5-05-02 technical decision freeze preparation
+
+The following items are design-gate criteria only. They remain unchecked until
+TD-P5-034 through TD-P5-041 receive explicit human approval:
+
+- [ ] Financial fields have approved PostgreSQL precision/scale, a local
+  Decimal context, field-specific quantization, overflow and round-trip rules;
+  PostgreSQL implicit rounding is rejected.
+- [ ] The account-event ledger and its `OPENING_CASH`, `OPENING_POSITION`,
+  `BUY` and `SELL` semantics are approved, including nullable initialization
+  Fill/order references and one financial effect per Fill.
+- [ ] All 22 entities have final identity scope, composite account FKs,
+  row-local checks, account-wide service checks and migration ownership.
+- [ ] Command/client-order scope, accepted/ledger sequence uniqueness and
+  one-order/one-Fill constraints are approved.
+- [ ] Retention of financial/order/risk/recovery facts and Fill-referenced
+  quote evidence is approved; no unapproved deletion or archive exists.
+- [ ] Lock order, isolation, timeout, SQLSTATE handling and retry budget are
+  approved; UNKNOWN Commit is never blindly retried.
+- [ ] The Alembic chain preserves `0001_baseline` and has disposable database
+  upgrade/downgrade evidence without Volume deletion.
+- [ ] Verified projection rebuild includes non-financial lifecycle evidence;
+  ledger/projection mismatch pauses the account.
+- [ ] Attempt evidence is persisted before financial submission and unresolved
+  UNKNOWN or identity conflict blocks all later account financial operations.
+
+## P5-05-02 known blockers
+
+The following remain unchecked and block durable paper-account enablement:
+
+- [ ] Fill settlement atomically transitions the order to `FILLED` and cannot
+  be followed by a cancellation that releases or reuses the same reservation.
+- [ ] P5 SELL cash proceeds and commission are applied exactly once.
+- [ ] Fill-time account enabled/halted/Kill Switch checks are performed inside
+  the durable account transaction.
+- [ ] Risk quantity, execution price, reservation and Fill Candidate are bound
+  to the same accepted Intent and live context.
+- [ ] Account-wide reconciliation cannot be bypassed by a new command ID or a
+  direct Account Execution Port call.
+- [ ] Invalid recovery watermarks and previously invalid quality events cannot
+  create a new execution opportunity.
+
+The complete scenarios, repair packages and Decimal examples are recorded in
+`docs/p5_persistence_decision_review.md`. This review does not mark P5-03 or
+P5-04 as complete financial persistence phases.

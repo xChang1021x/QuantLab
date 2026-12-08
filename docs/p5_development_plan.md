@@ -182,3 +182,19 @@ rules and ordered Alembic plan in
 No SQLAlchemy business model, migration, database write or schema decision was
 implemented. P5-05-02 remains blocked on human approval of precision, naming,
 retention, ledger shape, isolation/retry policy and migration details.
+
+## P5-05-02 decision-freeze preparation
+
+The persistence decision review draft is recorded in
+`docs/p5_persistence_decision_review.md`. TD-P5-034 through TD-P5-041 are all
+`PROPOSED`; P5-05-02 is not complete and P5-05-03 remains blocked. The draft
+covers field-level schema identity, Decimal precision and quantization,
+single-account ledger semantics, retention, PostgreSQL locking/retry,
+Alembic ordering, verified projection rebuild and durable execution-attempt
+reconciliation.
+
+The actual P5-03/P5-04 pure-Python gaps remain acceptance blockers: SELL cash
+settlement, pending-to-Filled atomicity, Fill-time account gates, durable
+account-wide UNKNOWN blocking, live-context RiskDecision binding and recovery
+quality-watermark isolation. These are assigned to P5-05-05 through
+P5-05-08 and cannot be marked complete from documentation or in-memory tests.

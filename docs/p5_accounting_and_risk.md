@@ -223,3 +223,37 @@ complete audit metadata. `MinimumRiskChecker` rejects an
 `RiskEvaluationContext` whose optional identities disagree with the intent and
 emits an intent-bound decision identity. Identity mismatch fails before order
 acceptance, reservation or Fill creation.
+## P5-05-02 persistence decision-review additions
+
+TD-P5-034 remains `PROPOSED`: application-side money, price, quantity, cost
+basis and PnL remain finite `Decimal` values under an application-owned local
+context. Candidate PostgreSQL `NUMERIC(38,10)` storage and precision-80
+context are review parameters, not approved rounding instructions. Cost basis
+is authoritative; average cost is derived. A complete close explicitly sets
+quantity and cost basis to zero.
+
+TD-P5-035 proposes the following durable cash effects, with commission charged
+exactly once:
+
+```text
+BUY  cash_delta = -(quantity * execution_price + commission)
+SELL cash_delta =  (quantity * execution_price - commission)
+```
+
+`fee_delta` is an audit component and is not a second cash mutation during
+replay. `OPENING_CASH` and `OPENING_POSITION` are explicit immutable facts and
+do not require a fictitious accepted order. Initial attribution and all later
+strategy ownership remain projections verified against the account-level
+ledger.
+
+The accepted account invariants remain:
+
+```text
+total_reserved_cash <= cash_balance
+available_cash = cash_balance - total_reserved_cash
+available_position = position_quantity - reserved_position
+```
+
+Durable Fill settlement must recheck account state, reservation identity,
+RiskDecision identity and Kill Switch state inside the account transaction.
+Acceptance-time validation alone is not sufficient for a financial commit.

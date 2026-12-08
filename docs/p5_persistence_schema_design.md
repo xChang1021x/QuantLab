@@ -29,12 +29,12 @@ as UTC-aware instants. Every `MUST` financial/audit table has `created_at` or
 | `market_data_events` — MUST | Quote/Trade/Bar provenance and availability-time evidence. | `market_event_id TEXT` PK; FK instrument. | Source, event/received/available time, sequence, payload identity NOT NULL; `available_at >= event_time` and `received_at`; unique `(source,event_id)` and `(source,instrument_id,source_sequence)`. | instrument/available time; source/sequence; quote ID. | INSERT only; source `MarketEvent`/`PaperQuote`; retain all Fill-referenced data and recovery watermarks; P5-05-03. |
 | `market_data_subscriptions` — DEFERRED | Desired provider subscription lifecycle. | `subscription_id TEXT` PK; FK instrument. | Provider/instrument/state NOT NULL; unique active subscription identity. | provider/state/instrument. | Mutable operational projection; source future provider runtime; P5-06 or later. |
 | `paper_accounts` — MUST | One shared USD account, state flags and version gate. | `account_id TEXT` PK. | Currency USD, enabled/halted, Kill Switch state, `account_version`, cash NOT NULL; cash/position non-negative; version >= 0. | state; version. | Current projection update under row lock; source `PaperAccountSnapshot`/writer; retain while account exists; P5-05-03. |
-| `paper_orders` — MUST | Order identity, intent and current lifecycle state. | `order_id TEXT` PK; FKs account, strategy run, instrument. | IDs, side/type, positive quantity, created time/status NOT NULL; unique client order ID; unique `(account_id, command_id)`; accepted fields paired; market-only/full-fill checks. | account/status/sequence; client ID; strategy/time. | Identity immutable; current status update only with history event; source `PaperOrderIntent`/`PaperOrder`; indefinite; P5-05-03. |
+| `paper_orders` — MUST | Order identity, intent and current lifecycle state. | `order_id TEXT` PK; FKs account, strategy run, instrument. | IDs, side/type, positive quantity, created time/status NOT NULL; unique `(account_id, client_order_id)`; unique `(account_id, command_id)`; accepted fields paired; market-only/full-fill checks. | account/status/sequence; client ID; strategy/time. | Identity immutable; current status update only with history event; source `PaperOrderIntent`/`PaperOrder`; indefinite; P5-05-03. |
 | `paper_order_status_history` — MUST | Append-only lifecycle and reconciliation history. | `status_event_id TEXT` PK; FK order/account. | Previous/new status, occurrence, command and reason NOT NULL; valid transition check-compatible values. | order/time; account/time. | INSERT only; source `PaperOrderStatusEvent`; indefinite; P5-05-03. |
 | `paper_fills` — MUST | Immutable durable Fill fact. | `fill_id TEXT` PK; FKs order/account/strategy/instrument/market event. | All identity, price, quantity, quote/model/time fields NOT NULL; USD commission; positive qty/price; `executed_at >= accepted_at`; unique successful order in v1. | order; account/time; quote event. | INSERT only; source `PaperFillCandidate` after durable validation; indefinite; P5-05-03. |
 | `paper_cash_reservations` — MUST | BUY resource hold and lifecycle. | `reservation_id TEXT` PK; FKs account/order/strategy. | Original/remaining amount, status and timestamps NOT NULL; unique order; `0 <= remaining <= original`; one active per order. | account/status; order. | Controlled transition in account transaction; source `ReservationKind.CASH`; retain terminal rows; P5-05-03. |
 | `paper_position_reservations` — MUST | SELL quantity and strategy ownership hold. | `reservation_id TEXT` PK; FKs account/order/strategy/instrument. | Original/remaining quantity, status NOT NULL; unique order; bounds and positive original; one active per order. | account/instrument/status; strategy/time. | Controlled transition in account transaction; source `ReservationKind.POSITION`; retain terminal rows; P5-05-03. |
-| `paper_command_records` — MUST | Cross-process command idempotency and original outcome. | `command_id TEXT` PK; FK account, optional order. | Content digest, command type, first result, timestamps NOT NULL; unique `(account_id, command_id)` if PK representation changes; content immutable. | account/created time; order. | INSERT once; source command boundary; indefinite while command is auditable; P5-05-03. |
+| `paper_command_records` — MUST | Cross-process command idempotency and original outcome. | Composite PK `(account_id, command_id)`; optional FK order. | Content digest, command type, first result, timestamps NOT NULL; content immutable. | account/created time; order. | INSERT once; source command boundary; indefinite while command is auditable; P5-05-03. |
 | `paper_ledger_entries` — MUST | Sole durable financial fact source. | `ledger_entry_id TEXT` PK; FKs account/fill/order/strategy/instrument. | Entry type, signed deltas, event/recorded time, account and ledger sequence NOT NULL; unique fill/idempotency key; no-all-zero; account sequence monotonic. | account/sequence; fill; order/time. | INSERT only; source durable Fill/account transaction; indefinite or approved archive; P5-05-06. |
 | `paper_account_snapshots` — MUST | Rebuild-verifiable account projection snapshot. | `snapshot_id TEXT` PK; FK account/checkpoint. | Account version, cash, hash, timestamp NOT NULL; unique `(account_id, account_version)`; non-negative values. | account/version/time. | INSERT only; source ledger replay/projection; retain verification history; P5-05-06. |
 | `paper_positions` — MUST | Normalized account-level position projection. | `(account_id, instrument_id)` composite PK; FKs account/instrument. | Quantity/reserved quantity/version NOT NULL; non-negative and reserved <= quantity. | account/version; instrument. | Update only as projection in same ledger transaction; source ledger replay; current row plus snapshot history; P5-05-06. |
@@ -51,6 +51,38 @@ restart-safe idempotency; an in-memory command dictionary is insufficient.
 `market_data_subscriptions` may be deferred because the P5-05-01 task does not
 own provider runtime lifecycle. No separate `double_entry_lines` table is
 needed for the current one-account USD/no-financing scope.
+
+## Complete logical field dictionary
+
+`N` means NOT NULL and `Y` means nullable. Types are proposed PostgreSQL
+types; they are not migration authorization. JSONB fields are diagnostic or
+versioned provider payloads and are not a substitute for the identity columns
+listed here.
+
+| Entity | Field dictionary: field : type / nullability / meaning |
+| --- | --- |
+| `instruments` | `instrument_id: TEXT/N/stable key`; `exchange: TEXT/N`; `symbol: TEXT/N`; `asset_class: TEXT/N`; `currency: CHAR(3)/N`; `identity_version: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
+| `strategies` | `strategy_id: TEXT/N`; `strategy_name: TEXT/N`; `strategy_version: TEXT/N`; `parameter_fingerprint: TEXT/N`; `data_version: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
+| `strategy_runs` | `strategy_run_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_id: TEXT/N/FK`; `config_fingerprint: TEXT/N`; `status: TEXT/N`; `started_at: TIMESTAMPTZ/N`; `ended_at: TIMESTAMPTZ/Y`; `created_at: TIMESTAMPTZ/N`. |
+| `trading_sessions` | `session_id: TEXT/N`; `exchange: TEXT/N`; `trading_day: DATE/N`; `timezone: TEXT/N`; `opened_at: TIMESTAMPTZ/N`; `closed_at: TIMESTAMPTZ/N`; `session_state: TEXT/N`; `policy_version: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
+| `market_data_events` | `market_event_id: TEXT/N`; `source: TEXT/N`; `source_event_id: TEXT/N`; `instrument_id: TEXT/N/FK`; `event_type: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `received_at: TIMESTAMPTZ/N`; `available_at: TIMESTAMPTZ/N`; `source_sequence: BIGINT/N`; `payload_identity: TEXT/N`; `price_type: TEXT/N`; `payload: JSONB/N`. |
+| `market_data_subscriptions` (DEFERRED) | `subscription_id: TEXT/N`; `provider: TEXT/N`; `instrument_id: TEXT/N/FK`; `timeframe: TEXT/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `updated_at: TIMESTAMPTZ/N`. |
+| `paper_accounts` | `account_id: TEXT/N`; `currency: CHAR(3)/N`; `cash_balance: NUMERIC(38,10)/N`; `enabled: BOOLEAN/N`; `halted: BOOLEAN/N`; `kill_switch_state: TEXT/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `created_at: TIMESTAMPTZ/N`; `updated_at: TIMESTAMPTZ/N`. |
+| `paper_orders` | `order_id: TEXT/N`; `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `client_order_id: TEXT/N`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `side: TEXT/N`; `order_type: TEXT/N`; `quantity: NUMERIC(38,10)/N`; `time_in_force: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `accepted_at: TIMESTAMPTZ/Y`; `accepted_sequence: BIGINT/Y`; `status: TEXT/N`; `status_version: BIGINT/N`. |
+| `paper_order_status_history` | `status_event_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `command_id: TEXT/N`; `previous_status: TEXT/Y`; `new_status: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `reason_code: TEXT/N`; `diagnostic: JSONB/N`. |
+| `paper_fills` | `fill_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `market_event_id: TEXT/N/FK`; `quote_id: TEXT/N`; `quote_event_time: TIMESTAMPTZ/N`; `quote_available_at: TIMESTAMPTZ/N`; `reference_price: NUMERIC(38,10)/N`; `execution_price: NUMERIC(38,10)/N`; `quantity: NUMERIC(38,10)/N`; `commission: NUMERIC(38,10)/N`; `commission_currency: CHAR(3)/N`; `slippage_model_identity: JSONB/N`; `commission_model_identity: JSONB/N`; `execution_policy_version: TEXT/N`; `executed_at: TIMESTAMPTZ/N`; `candidate_digest: TEXT/N`. |
+| `paper_cash_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `original_amount: NUMERIC(38,10)/N`; `remaining_amount: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
+| `paper_position_reservations` | `reservation_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `original_quantity: NUMERIC(38,10)/N`; `remaining_quantity: NUMERIC(38,10)/N`; `status: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `terminal_at: TIMESTAMPTZ/Y`; `version: BIGINT/N`. |
+| `paper_command_records` | `account_id: TEXT/N/FK`; `command_id: TEXT/N`; `content_digest: TEXT/N`; `command_type: TEXT/N`; `order_id: TEXT/Y/FK`; `first_result: TEXT/N`; `reconciliation_state: TEXT/N`; `created_at: TIMESTAMPTZ/N`; `completed_at: TIMESTAMPTZ/Y`; `record_version: BIGINT/N`. |
+| `paper_ledger_entries` | `ledger_entry_id: TEXT/N`; `account_id: TEXT/N/FK`; `entry_type: TEXT/N`; `fill_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `quantity_delta: NUMERIC(38,10)/N`; `cash_delta: NUMERIC(38,10)/N`; `fee_delta: NUMERIC(38,10)/N`; `realized_pnl_delta: NUMERIC(38,10)/N`; `cost_basis_delta: NUMERIC(38,10)/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `idempotency_key: TEXT/N`. |
+| `paper_account_snapshots` | `snapshot_id: TEXT/N`; `account_id: TEXT/N/FK`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `cash_balance: NUMERIC(38,10)/N`; `total_reserved_cash: NUMERIC(38,10)/N`; `position_digest: TEXT/N`; `strategy_attribution_digest: TEXT/N`; `snapshot_hash: TEXT/N`; `created_at: TIMESTAMPTZ/N`. |
+| `paper_positions` | `account_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
+| `paper_strategy_positions` | `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `instrument_id: TEXT/N/FK`; `quantity: NUMERIC(38,10)/N`; `reserved_quantity: NUMERIC(38,10)/N`; `cost_basis: NUMERIC(38,10)/N`; `average_cost: NUMERIC(38,10)/N`; `account_version: BIGINT/N`; `updated_at: TIMESTAMPTZ/N`. |
+| `risk_decisions` | `decision_id: TEXT/N`; `account_id: TEXT/N/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `rule_id: TEXT/N`; `status: TEXT/N`; `reason_code: TEXT/N`; `input_snapshot_id: TEXT/Y`; `input_event_id: TEXT/Y/FK`; `quantity: NUMERIC(38,10)/Y`; `execution_price: NUMERIC(38,10)/Y`; `quote_id: TEXT/Y`; `decision_digest: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`. |
+| `risk_events` | `risk_event_id: TEXT/N`; `account_id: TEXT/Y/FK`; `order_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_type: TEXT/N`; `result: TEXT/N`; `event_time: TIMESTAMPTZ/N`; `source: TEXT/N`; `diagnostic: JSONB/N`. |
+| `system_events` | `system_event_id: TEXT/N`; `source: TEXT/N`; `event_type: TEXT/N`; `account_id: TEXT/Y/FK`; `instrument_id: TEXT/Y/FK`; `strategy_run_id: TEXT/Y/FK`; `event_time: TIMESTAMPTZ/N`; `source_sequence: BIGINT/Y`; `payload_identity: TEXT/N`; `payload: JSONB/N`; `diagnostic: JSONB/N`. |
+| `recovery_checkpoints` | `recovery_checkpoint_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/Y/FK`; `phase: TEXT/N`; `status: TEXT/N`; `account_version: BIGINT/N`; `ledger_sequence: BIGINT/N`; `verified: BOOLEAN/N`; `verification_digest: TEXT/Y`; `event_time: TIMESTAMPTZ/N`; `recorded_at: TIMESTAMPTZ/N`; `diagnostic: JSONB/N`. |
+| `strategy_runtime_checkpoints` | `checkpoint_id: TEXT/N`; `account_id: TEXT/N/FK`; `strategy_run_id: TEXT/N/FK`; `checkpoint_version: BIGINT/N`; `last_event_id: TEXT/Y/FK`; `source_sequence: BIGINT/N`; `available_at: TIMESTAMPTZ/N`; `session_id: TEXT/Y/FK`; `context_hash: TEXT/N`; `account_version: BIGINT/N`; `recorded_at: TIMESTAMPTZ/N`. |
 
 ## ER diagram
 
@@ -86,3 +118,59 @@ erDiagram
 Before P5-05-03, approve identifier representation, exact NOT NULL behavior,
 the projection rebuild fields, retention/archival and the proposed precision
 policy. This catalog is not an authorization to create tables.
+
+## P5-05-02 identity and constraint amendments
+
+The proposed identity scope is now explicit:
+
+- `command_id` and `client_order_id` are unique within `(account_id, id)`;
+- `order_id`, `status_event_id`, `reservation_id`, `fill_id`,
+  `ledger_entry_id`, `decision_id` and `execution_attempt_id` are globally
+  unique stable TEXT identities;
+- `accepted_sequence` and `ledger_sequence` are unique within an account;
+- a v1 order has at most one successful Fill and a Fill has at most one
+  financial ledger effect;
+- account-owned child references use composite account-plus-identity foreign
+  keys where cross-account confusion is possible;
+- a `CREATED` status event permits a NULL `previous_status`; later events do
+  not;
+- rejected commands may retain RiskDecision and status history without an
+  accepted order or reservation;
+- opening ledger facts may have NULL `fill_id` and `order_id` but require an
+  immutable initialization identity and must not create a fictitious order.
+
+The database enforces row-local checks. Account-wide reservation totals,
+FIFO, attribution, account version and reconciliation blocking remain service
+checks inside the locked account transaction.
+
+## Durable execution-attempt evidence
+
+TD-P5-041 remains `PROPOSED`. The preferred logical design is an immutable
+attempt-event child history owned by `paper_command_records`. It records the
+following fields before financial submission is allowed:
+
+| Field | Type/constraint | Meaning |
+| --- | --- | --- |
+| `execution_attempt_id` | `TEXT`, globally unique | Stable attempt identity. |
+| `account_id`, `command_id`, `order_id` | `TEXT`, NOT NULL, composite FKs | Original account command boundary. |
+| `candidate_fill_id` | `TEXT`, nullable until candidate exists | Original deterministic Fill identity. |
+| `candidate_digest` | `TEXT`, NOT NULL | Canonical candidate content identity. |
+| `attempt_phase` | constrained enum/text, NOT NULL | Created, validated, submitted, unknown, committed, not committed or conflict. |
+| `commit_evidence` | versioned JSONB/text, nullable | Durable evidence of commit outcome; absence is not proof of non-commit. |
+| `account_version`, `ledger_entry_id` | nullable until committed | Version and financial effect evidence. |
+| `event_time`, `recorded_at` | `TIMESTAMPTZ`, NOT NULL | Causal event and persistence times. |
+| `diagnostic` | versioned JSONB/text, NOT NULL | Failure, conflict or reconciliation evidence. |
+
+The child history is append-only. If implementation review cannot provide the
+required query and locking guarantees, an explicit `paper_execution_attempts`
+table is the approved fallback candidate; neither option is authorized before
+TD-P5-041 approval.
+
+## Migration ownership amendments
+
+The first business migration sequence must assign explicit ownership to all
+MUST entities: reference/session identity, market evidence, account, command /
+order / risk, reservations, Fill and attempt evidence, ledger and projections,
+then recovery/event constraints. `market_data_subscriptions` remains deferred
+and is not a prerequisite for P5-05. The empty `0001_baseline` remains
+unchanged.

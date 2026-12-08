@@ -263,3 +263,56 @@ failed or unknown outcome according to whether PostgreSQL definitively rolled
 back. It must not hold a transaction while waiting for a provider. Outbox or
 post-commit notifications are observation aids only; consumers must reload the
 durable identity and remain idempotent.
+
+## P5-05-02 decision-review amendments
+
+The proposed identity scope is account-aware: `(account_id, command_id)` and
+`(account_id, client_order_id)` are unique command/order identities, while
+`order_id`, `fill_id`, `ledger_entry_id`, `reservation_id`, `status_event_id`,
+`risk_decision_id` and `execution_attempt_id` are globally unique stable
+identities. Accepted and ledger sequences are unique within the account.
+Composite account foreign keys are required wherever a child row can otherwise
+be attached to an identity from another account.
+
+`CREATED` status history may have a NULL previous status. A rejected command
+can have a RiskDecision and rejection status event without an accepted order or
+reservation. Opening ledger facts may have NULL Fill/order references and must
+carry their own immutable initialization identity.
+
+## Account-wide execution-attempt gate
+
+An attempt event must be durably recorded before the Account Writer can submit
+a financial Fill. The event includes the original command, order, candidate
+Fill, canonical digest, phase, account version and diagnostic. `UNKNOWN`,
+`IDENTITY_CONFLICT` and unresolved commit evidence set an account-wide
+reconciliation gate. The gate blocks later BUY, SELL, cancel-release,
+Kill-Switch financial transitions and projection changes until an explicit
+reconciliation operation verifies the original identity.
+
+The gate is broader than FIFO. It cannot be bypassed with a new command ID or
+by calling the Account Execution Port directly. Recovery must query the command,
+attempt, order, Fill, ledger and reservation identities in the account lock.
+Only a definitive proof that the original transaction did not commit permits
+the same original identities to be re-evaluated. No new Fill ID, repeated
+commission, repeated slippage or historical expired trade is permitted.
+
+## Decimal and ledger boundary notes
+
+TD-P5-034 proposes an application-owned local Decimal context candidate of
+precision 80 and candidate `NUMERIC(38,10)` financial columns. Intermediate
+products and cost basis are not implicitly rounded. Authoritative values that
+cannot be represented at the approved scale fail closed; reservation rounding,
+if approved, must not round a BUY hold down. `ROUND_HALF_EVEN` is a candidate
+only for an explicitly approved field boundary.
+
+TD-P5-035 retains the account-event ledger. The financial effects are:
+
+```text
+BUY  cash_delta = -(quantity * execution_price + commission)
+SELL cash_delta =  (quantity * execution_price - commission)
+```
+
+`fee_delta` is an audit component and is never charged again during replay.
+`OPENING_CASH` and `OPENING_POSITION` are initialization facts, not synthetic
+orders. The full precision examples and rejection/quantization alternatives
+are recorded in `docs/p5_persistence_decision_review.md`.

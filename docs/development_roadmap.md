@@ -182,3 +182,8 @@ P5-05-01 completed the PostgreSQL persistence design review only. The current
 position is awaiting human approval of precision/scale, ledger shape, retention,
 locking/isolation, migration ordering and downgrade policy. No database table,
 SQLAlchemy model or migration may be created before that approval.
+
+P5-05-02 is currently a decision-freeze preparation draft only. TD-P5-034
+through TD-P5-041 remain `PROPOSED`; the next implementation gate is not
+authorized. The durable account path remains disabled until the recorded
+P5-03/P5-04 financial and reconciliation blockers are repaired and verified.

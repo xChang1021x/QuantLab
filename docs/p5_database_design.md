@@ -155,3 +155,31 @@ a required immutable session-evidence entity because regular-session and
 early-close decisions must remain auditable. `market_data_subscriptions` is
 deferred infrastructure: no P5-05-02 model depends on it until a later review
 assigns it a concrete provider-runtime owner and migration responsibility.
+
+## P5-05-02 decision-freeze preparation
+
+TD-P5-034 through TD-P5-041 are proposed only. The expanded review resolves
+the previous identity ambiguity as follows: command and client-order IDs are
+account-scoped; order, status, reservation, Fill, ledger, risk and execution
+attempt IDs are stable globally unique TEXT identities; accepted and ledger
+sequences are unique per account. Composite account foreign keys are required
+where a child identity could otherwise cross accounts.
+
+The candidate schema still has 22 reviewed entities. `market_data_subscriptions`
+is deferred; `trading_sessions`, command records, account/position/strategy
+projections and durable attempt evidence have explicit ownership in the
+proposed migration plan. Attempt evidence is currently modeled as an immutable
+child history of `paper_command_records`; an independent attempts table remains
+the fallback if query/locking review requires it.
+
+The proposed ledger remains a single-account event ledger with
+`OPENING_CASH`, `OPENING_POSITION`, `BUY` and `SELL`. Opening entries may have
+NULL Fill/order references but require an initialization identity. The ledger
+is the financial authority; projections and snapshots are rebuildable and
+verified.
+
+The candidate numeric policy is `NUMERIC(38,10)` for financial values and
+`NUMERIC(12,6)` for BPS, with an application-local Decimal context candidate of
+precision 80. These are not approved schema parameters. PostgreSQL implicit
+rounding, universal rounding, destructive downgrade and data deletion remain
+forbidden until human approval.
