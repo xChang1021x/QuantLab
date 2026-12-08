@@ -1070,6 +1070,20 @@ evidence is in `docs/p5_postgresql_actual_verification_report.md`.
 P5-05-04-02-B is `FAILED`; P5-05-04 is `NOT_CLOSED`; P5-05-05 is
 `NOT_STARTED`; Live Trading remains `DISABLED`.
 
+## P5-05-04-02-B retry result
+
+The 2026-12-09 retry found Docker Engine available, created only the isolated
+Harness resource, and verified its cleanup. The PostgreSQL suite reached Schema
+and constraint checks but reported `15 passed, 4 failed, 402 deselected`:
+normalized ORM parity reported 65 differences; PostgreSQL accepted NUMERIC
+NaN despite the finite-Decimal expectation; and two unique-index checks could
+not obtain the expected index name through `diag.constraint_name` despite
+SQLSTATE `23505`. These are retained as failures. The prior version-width
+failure evidence is also preserved. No historical Migration was modified.
+
+P5-05-04-02-B remains `FAILED`; P5-05-04 remains `NOT_CLOSED`; P5-05-05 is
+`NOT_STARTED`; Live Trading remains `DISABLED`.
+
 ## P5-05-04-02-C Revision ID length correction
 
 方案 A was implemented on the current branch after the PostgreSQL 17

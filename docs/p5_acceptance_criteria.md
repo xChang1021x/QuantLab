@@ -504,6 +504,9 @@ The following implementation and verification gates remain open:
 - [ ] Current actual attempt is `FAILED` at `0005 → 0006` because the
   historical `alembic_version.version_num VARCHAR(32)` cannot store the
   approved revision identifier; no downstream evidence is claimed.
+- [ ] Retry remains `FAILED`: Schema parity, NUMERIC NaN behavior and two
+  unique-index diagnostic-name assertions require review; no test was changed
+  to turn these failures into skips or passes.
 
 ## P5-05-04-02-C Revision ID length correction
 

@@ -70,3 +70,31 @@ Final state for this attempt:
 - P5-05-04: `NOT_CLOSED`
 - P5-05-05: `NOT_STARTED`
 - Live Trading: `DISABLED`
+
+## Retry on 2026-12-09
+
+Docker Engine was available and the same isolated Harness was run again. The
+temporary resource was created and cleaned successfully. This retry reached
+the migration/head setup and ran the PostgreSQL Schema and constraint suite;
+the command reported `15 passed, 4 failed, 402 deselected`.
+
+The four failures were:
+
+1. `test_schema_parity_constraints_and_defaults`: normalized live Schema and
+   ORM metadata differed in 65 reported semantic entries.
+2. `test_numeric_special_values_are_rejected[NaN]`: PostgreSQL accepted
+   `NUMERIC` NaN, while the approved finite-Decimal test expects rejection.
+3. `test_fill_and_ledger_identity_constraints`: SQLSTATE `23505` occurred for
+   the partial unique Opening Cash index, but PostgreSQL did not expose the
+   expected name through `diag.constraint_name`.
+4. `test_runtime_checkpoint_history_and_watermark_constraints`: SQLSTATE
+   `23505` occurred for the runtime-checkpoint unique index, but the expected
+   name was likewise absent from `diag.constraint_name`.
+
+The failures are retained as acceptance failures, not converted to skips. No
+Migration, test expectation, P4 code, `.env`, Volume or business container was
+modified. The temporary container was absent after cleanup verification.
+
+The previous attempt's `0005 → 0006` version-width failure and this retry's
+downstream failures are both retained in the working evidence; the migration
+package is not being altered in this task to reconcile them.

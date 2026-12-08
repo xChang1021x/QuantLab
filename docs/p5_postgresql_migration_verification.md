@@ -189,3 +189,9 @@ The retry reached real PostgreSQL 17, but the online migration failed at
 the verified Harness. No historical Migration was changed. Therefore
 P5-05-04-02-B is `FAILED` and P5-05-04 remains `NOT_CLOSED`. See
 `docs/p5_postgresql_actual_verification_report.md` for the evidence boundary.
+
+The 2026-12-09 retry reached the real Schema/constraint suite and reported
+`15 passed, 4 failed, 402 deselected`. Failures covered ORM parity, PostgreSQL
+NUMERIC NaN admission, and missing `diag.constraint_name` evidence for two
+unique indexes. The temporary Harness resource was cleaned successfully.
+These failures remain unresolved and no historical Migration was changed.
