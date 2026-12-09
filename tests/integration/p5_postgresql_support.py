@@ -14,7 +14,20 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine, inspect, text
+from sqlalchemy import (
+    CHAR,
+    Connection,
+    Date,
+    DateTime,
+    Engine,
+    Numeric,
+    String,
+    Text,
+    Time,
+    create_engine,
+    inspect,
+    text,
+)
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -37,10 +50,7 @@ DISALLOWED_URL_QUERY_KEYS = frozenset(
     {"database", "dbname", "host", "hostaddr", "port", "service", "user"}
 )
 MUST_TABLES = frozenset(
-    table
-    for revision, tables in MIGRATION_TABLES.items()
-    if revision != "0010"
-    for table in tables
+    table for revision, tables in MIGRATION_TABLES.items() if revision != "0010" for table in tables
 )
 
 
@@ -113,8 +123,7 @@ def validate_container_identity(
 
     port_bindings = payload.get("NetworkSettings", {}).get("Ports", {}).get("5432/tcp") or []
     matching_bindings = {
-        (binding.get("HostIp"), int(binding.get("HostPort", "0")))
-        for binding in port_bindings
+        (binding.get("HostIp"), int(binding.get("HostPort", "0"))) for binding in port_bindings
     }
     if ("127.0.0.1", expected_host_port) not in matching_bindings:
         raise HarnessSecurityError("PostgreSQL port mapping is not the owned loopback mapping")
@@ -397,84 +406,196 @@ def public_tables(connection: Connection) -> set[str]:
     )
 
 
+_SqlToken = tuple[str, str]
+
+
+def _tokenize_sql_expression(expression: str) -> list[_SqlToken]:
+    """Tokenize the limited SQL expression grammar used by schema metadata."""
+
+    tokens: list[_SqlToken] = []
+    position = 0
+    while position < len(expression):
+        character = expression[position]
+        if character.isspace():
+            position += 1
+            continue
+        if character in {"'", '"'}:
+            quote = character
+            end = position + 1
+            while end < len(expression):
+                if expression[end] == quote:
+                    if end + 1 < len(expression) and expression[end + 1] == quote:
+                        end += 2
+                        continue
+                    end += 1
+                    break
+                end += 1
+            tokens.append(("string" if quote == "'" else "identifier", expression[position:end]))
+            position = end
+            continue
+        if expression.startswith("::", position):
+            tokens.append(("operator", "::"))
+            position += 2
+            continue
+        if expression[position : position + 2] in {"<=", ">=", "<>", "!=", "&&", "||"}:
+            tokens.append(("operator", expression[position : position + 2]))
+            position += 2
+            continue
+        if character.isalpha() or character == "_":
+            end = position + 1
+            while end < len(expression) and (
+                expression[end].isalnum() or expression[end] in {"_", "$"}
+            ):
+                end += 1
+            tokens.append(("word", expression[position:end].lower()))
+            position = end
+            continue
+        if character.isdigit() or character == ".":
+            end = position + 1
+            while end < len(expression) and (
+                expression[end].isalnum() or expression[end] in {".", "+", "-"}
+            ):
+                end += 1
+            tokens.append(("number", expression[position:end]))
+            position = end
+            continue
+        tokens.append(("symbol", character))
+        position += 1
+    return tokens
+
+
+def _matching_parenthesis(tokens: list[_SqlToken], opening: int) -> int | None:
+    depth = 0
+    for index in range(opening, len(tokens)):
+        if tokens[index][1] == "(":
+            depth += 1
+        elif tokens[index][1] == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
+
+
+def _strip_redundant_parentheses(tokens: list[_SqlToken]) -> list[_SqlToken]:
+    """Remove only parentheses proven to wrap one complete expression."""
+
+    changed = True
+    while changed and len(tokens) >= 2 and tokens[0][1] == "(":
+        changed = False
+        closing = _matching_parenthesis(tokens, 0)
+        if closing == len(tokens) - 1:
+            tokens = tokens[1:-1]
+            changed = True
+    index = 0
+    while index < len(tokens):
+        if tokens[index][1] != "(":
+            index += 1
+            continue
+        closing = _matching_parenthesis(tokens, index)
+        if closing is None:
+            break
+        inside = tokens[index + 1 : closing]
+        top_level_boolean = any(token[1] in {"and", "or"} for token in inside)
+        previous = tokens[index - 1][1] if index else None
+        is_function_call = previous is not None and previous not in {
+            "and",
+            "or",
+            "not",
+            "in",
+        }
+        if inside and not top_level_boolean and not is_function_call:
+            tokens = tokens[:index] + inside + tokens[closing + 1 :]
+            continue
+        index = closing + 1
+    return tokens
+
+
+def _normalize_safe_sql_tokens(tokens: list[_SqlToken]) -> list[_SqlToken]:
+    """Apply only explicitly supported, semantics-preserving rewrites."""
+
+    result: list[_SqlToken] = []
+    index = 0
+    safe_text_casts = {"text", "bpchar", "varchar", "char"}
+    while index < len(tokens):
+        token = tokens[index]
+        if (
+            token[0] == "string"
+            and index + 2 < len(tokens)
+            and tokens[index + 1][1] == "::"
+            and tokens[index + 2][1] in safe_text_casts
+            and not (index + 3 < len(tokens) and tokens[index + 3][1] == "(")
+        ):
+            result.append(token)
+            index += 3
+            continue
+        result.append(token)
+        index += 1
+
+    index = 0
+    while index + 3 < len(result):
+        if (
+            result[index][1] == "trim"
+            and result[index + 1][1] == "("
+            and result[index + 2][1] == "both"
+            and result[index + 3][1] == "from"
+        ):
+            result = result[: index + 2] + result[index + 4 :]
+            continue
+        index += 1
+
+    index = 0
+    while index + 4 < len(result):
+        if result[index][1] in {"=", "<>"} and result[index + 1][1] in {"any", "all"}:
+            opening = index + 2
+            if result[opening][1] == "(" and result[opening + 1][1] == "array":
+                array_opening = opening + 2
+                if result[array_opening][1] == "[":
+                    array_closing = next(
+                        (
+                            candidate
+                            for candidate in range(array_opening + 1, len(result))
+                            if result[candidate][1] == "]"
+                        ),
+                        None,
+                    )
+                    if array_closing is not None and array_closing + 1 < len(result):
+                        if result[array_closing + 1][1] == ")":
+                            operator = "in" if result[index][1] == "=" else "not in"
+                            if result[index + 1][1] == "all" and result[index][1] != "<>":
+                                operator = None
+                            if operator is not None:
+                                replacement = [("word", item) for item in operator.split()]
+                                replacement += (
+                                    [("symbol", "(")]
+                                    + result[array_opening + 1 : array_closing]
+                                    + [("symbol", ")")]
+                                )
+                                result = result[:index] + replacement + result[array_closing + 2 :]
+                                index += len(replacement)
+                                continue
+        index += 1
+    for index, (kind, value) in enumerate(result):
+        if kind == "word":
+            result[index] = (kind, value.lower())
+    return _strip_redundant_parentheses(result)
+
+
 def normalize_sql_expression(expression: object | None) -> str | None:
-    """Normalize PostgreSQL/SQLAlchemy expressions for semantic comparisons."""
+    """Canonicalize only the reviewed SQL expression subset safely."""
 
     if expression is None:
         return None
-    raw = str(expression).strip()
-    had_check_wrapper = re.match(r"^\s*check\s*\(", raw, flags=re.I) is not None
-    raw = re.sub(r"^\s*check\s*\(", "", raw, count=1, flags=re.I)
-    if had_check_wrapper and raw.endswith(")"):
-        raw = raw[:-1]
-
-    # PostgreSQL emits casts and keywords in a form that differs from the
-    # SQLAlchemy source expression. Tokenize quoted literals so normalization
-    # never changes case-sensitive payload values.
-    tokens = re.split(r"('(?:''|[^'])*')", raw)
-    for index in range(0, len(tokens), 2):
-        token = tokens[index]
-        token = re.sub(r"\s*::\s*[a-z_][a-z0-9_]*(?:\s*\[\])?", "", token, flags=re.I)
-        token = re.sub(r"\bTRIM\s*\(\s*BOTH\s+FROM\s+", "trim(", token, flags=re.I)
-        tokens[index] = token.lower()
-    normalized = "".join(tokens)
-    normalized = re.sub(
-        r"(\(?[a-z_][a-z0-9_.]*\)?)\s*=\s*any\s*\(*\s*array\s*\[([^\]]*)\]\s*\)",
-        r"\1 in (\2)",
-        normalized,
-        flags=re.I,
-    )
-    normalized = re.sub(r"\s*,\s*", ",", normalized)
-    normalized = re.sub(r"\s*([()])\s*", r"\1", normalized)
-    tokens = re.split(r"('(?:''|[^'])*')", normalized)
-    for index in range(0, len(tokens), 2):
-        token = tokens[index]
-        for keyword in ("and", "or", "in", "is", "not", "null"):
-            token = re.sub(rf"(?<![a-z0-9_]){keyword}(?![a-z0-9_])", f" {keyword} ", token)
-        token = re.sub(r"\s*(<>|<=|>=|=)\s*", r" \1 ", token)
-        tokens[index] = token
-    normalized = re.sub(r"\s+", " ", "".join(tokens)).strip()
-
-    def strip_outer(value: str) -> str:
-        while value.startswith("(") and value.endswith(")"):
-            depth = 0
-            quoted = False
-            enclosed = True
-            for position, character in enumerate(value):
-                if character == "'":
-                    quoted = not quoted
-                elif not quoted and character == "(":
-                    depth += 1
-                elif not quoted and character == ")":
-                    depth -= 1
-                    if depth == 0 and position != len(value) - 1:
-                        enclosed = False
-                        break
-            if not enclosed:
-                break
-            value = value[1:-1].strip()
-        return value
-
-    normalized = re.sub(
-        r"\(\s*([a-z_][a-z0-9_.]*\s+is\s+(?:not\s+)?null)\s*\)",
-        r"\1",
-        normalized,
-    )
-    normalized = re.sub(
-        r"\(\s*([a-z_][a-z0-9_.]*\s+not\s+in\s+\([^()]*\))\s*\)",
-        r"\1",
-        normalized,
-    )
-    normalized = re.sub(
-        r"(?<![a-z0-9_])\(([a-z_][a-z0-9_.]*)\)", r"\1", normalized
-    )
-    if " in (" in normalized and not normalized.endswith(")"):
-        normalized += ")"
-    open_count = normalized.count("(")
-    close_count = normalized.count(")")
-    if close_count > open_count and normalized.endswith(")"):
-        normalized = normalized[: -(close_count - open_count)]
-    return strip_outer(normalized)
+    tokens = _tokenize_sql_expression(str(expression).strip())
+    if len(tokens) >= 3 and tokens[0][1] == "check" and tokens[1][1] == "(":
+        closing = _matching_parenthesis(tokens, 1)
+        if closing == len(tokens) - 1:
+            tokens = tokens[2:-1]
+    tokens = _normalize_safe_sql_tokens(tokens)
+    serialized = " ".join(value for _kind, value in tokens)
+    serialized = re.sub(r"\s+([),\]])", r"\1", serialized)
+    serialized = re.sub(r"\s*([([])\s*", r"\1", serialized)
+    serialized = re.sub(r"\s*::\s*", "::", serialized)
+    return serialized.strip()
 
 
 def normalize_default_clause(default: object | None) -> str | None:
@@ -486,15 +607,33 @@ def normalize_default_clause(default: object | None) -> str | None:
 
 
 def _type_description(column_type: object) -> dict[str, object | None]:
-    type_name = re.sub(r"\s+", "", str(column_type).upper())
-    if type_name == "DATETIME" and bool(getattr(column_type, "timezone", False)):
-        type_name = "TIMESTAMPWITHTIMEZONE"
-    return {
-        "type": type_name,
-        "precision": getattr(column_type, "precision", None),
-        "scale": getattr(column_type, "scale", None),
-        "length": getattr(column_type, "length", None),
-    }
+    if isinstance(column_type, DateTime):
+        return {
+            "type": "TIMESTAMP",
+            "timezone": bool(getattr(column_type, "timezone", False)),
+            "precision": getattr(column_type, "precision", None),
+        }
+    if isinstance(column_type, Time):
+        return {
+            "type": "TIME",
+            "timezone": bool(getattr(column_type, "timezone", False)),
+            "precision": getattr(column_type, "precision", None),
+        }
+    if isinstance(column_type, Date):
+        return {"type": "DATE"}
+    if isinstance(column_type, Numeric):
+        return {
+            "type": "NUMERIC",
+            "precision": getattr(column_type, "precision", None),
+            "scale": getattr(column_type, "scale", None),
+        }
+    if isinstance(column_type, Text):
+        return {"type": "TEXT"}
+    if isinstance(column_type, CHAR):
+        return {"type": "CHAR", "length": getattr(column_type, "length", None)}
+    if isinstance(column_type, String):
+        return {"type": "VARCHAR", "length": getattr(column_type, "length", None)}
+    return {"type": type(column_type).__name__.upper()}
 
 
 def _normalized_index_details(connection: Connection, table_name: str) -> list[dict[str, object]]:
@@ -503,6 +642,7 @@ def _normalized_index_details(connection: Connection, table_name: str) -> list[d
     rows = connection.execute(
         text(
             "SELECT idx.relname AS name, am.amname AS method, i.indisunique, "
+            "i.indisvalid, i.indisready, "
             "EXISTS (SELECT 1 FROM pg_constraint c "
             "WHERE c.conindid = i.indexrelid AND c.contype IN ('p', 'u')) "
             "AS constraint_backing, "
@@ -526,6 +666,8 @@ def _normalized_index_details(connection: Connection, table_name: str) -> list[d
             "method": row["method"],
             "keys": [normalize_sql_expression(key) for key in (row["keys"] or [])],
             "unique": bool(row["indisunique"]),
+            "valid": bool(row["indisvalid"]),
+            "ready": bool(row["indisready"]),
             "predicate": normalize_sql_expression(row["predicate"]),
         }
         for row in rows
@@ -539,6 +681,19 @@ def normalized_schema_description(connection: Connection) -> dict[str, object]:
     inspector = inspect(connection)
     inventory: dict[str, object] = {}
     for table_name in sorted(public_tables(connection)):
+        check_validation = {
+            row["name"]: bool(row["validated"])
+            for row in connection.execute(
+                text(
+                    "SELECT c.conname AS name, c.convalidated AS validated "
+                    "FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                    "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                    "WHERE n.nspname = 'public' AND t.relname = :table_name "
+                    "AND c.contype = 'c'"
+                ),
+                {"table_name": table_name},
+            ).mappings()
+        }
         columns = []
         for column in inspector.get_columns(table_name, schema="public"):
             columns.append(
@@ -553,6 +708,7 @@ def normalized_schema_description(connection: Connection) -> dict[str, object]:
         foreign_keys = [
             {
                 "name": foreign_key.get("name"),
+                "target_schema": foreign_key.get("referred_schema") or "public",
                 "local_columns": tuple(foreign_key.get("constrained_columns") or ()),
                 "target_table": foreign_key.get("referred_table"),
                 "target_columns": tuple(foreign_key.get("referred_columns") or ()),
@@ -572,13 +728,14 @@ def normalized_schema_description(connection: Connection) -> dict[str, object]:
             {
                 "name": constraint.get("name"),
                 "expression": normalize_sql_expression(constraint.get("sqltext")),
+                "validated": check_validation.get(constraint.get("name"), True),
             }
             for constraint in inspector.get_check_constraints(table_name, schema="public")
         ]
         inventory[table_name] = {
             "columns": sorted(columns, key=lambda item: str(item["name"])),
             "primary_key": {
-                "name": None if pk.get("name") == f"{table_name}_pkey" else pk.get("name"),
+                "name": pk.get("name"),
                 "columns": tuple(pk.get("constrained_columns") or ()),
             },
             "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
@@ -613,6 +770,11 @@ def normalized_orm_schema_description() -> dict[str, object]:
         foreign_keys = [
             {
                 "name": constraint.name,
+                "target_schema": (
+                    constraint.elements[0].target_fullname.split(".")[0]
+                    if len(constraint.elements[0].target_fullname.split(".")) == 3
+                    else "public"
+                ),
                 "local_columns": tuple(element.parent.name for element in constraint.elements),
                 "target_table": constraint.elements[0].target_fullname.split(".")[-2],
                 "target_columns": tuple(
@@ -635,6 +797,7 @@ def normalized_orm_schema_description() -> dict[str, object]:
             {
                 "name": constraint.name,
                 "expression": normalize_sql_expression(constraint.sqltext),
+                "validated": True,
             }
             for constraint in table.constraints
             if constraint.__class__.__name__ == "CheckConstraint"
@@ -651,13 +814,15 @@ def normalized_orm_schema_description() -> dict[str, object]:
                         for expression in index.expressions
                     ],
                     "unique": bool(index.unique),
+                    "valid": True,
+                    "ready": True,
                     "predicate": normalize_sql_expression(postgresql_options.get("where")),
                 }
             )
         inventory[table_name] = {
             "columns": sorted(columns, key=lambda item: str(item["name"])),
             "primary_key": {
-                "name": None,
+                "name": table.primary_key.name,
                 "columns": tuple(column.name for column in table.primary_key.columns),
             },
             "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
@@ -675,8 +840,26 @@ def compare_schema_descriptions(
 
     differences: list[str] = []
 
+    def compare_primary_key(
+        actual_value: Mapping[str, object], expected_value: Mapping[str, object], path: str
+    ) -> None:
+        actual_name = actual_value.get("name")
+        expected_name = expected_value.get("name")
+        table_name = path.split(".")[-2]
+        if expected_name is None:
+            if actual_name not in {None, f"{table_name}_pkey"}:
+                differences.append(
+                    f"{path}.name: actual={actual_name!r}, expected unnamed or {table_name}_pkey"
+                )
+        elif actual_name != expected_name:
+            differences.append(f"{path}.name: actual={actual_name!r}, expected={expected_name!r}")
+        compare(actual_value.get("columns"), expected_value.get("columns"), f"{path}.columns")
+
     def compare(actual_value: object, expected_value: object, path: str) -> None:
         if isinstance(actual_value, Mapping) and isinstance(expected_value, Mapping):
+            if path.endswith(".primary_key"):
+                compare_primary_key(actual_value, expected_value, path)
+                return
             for key in sorted(set(actual_value) | set(expected_value), key=str):
                 if key not in actual_value:
                     differences.append(f"{path}.{key}: missing actual value")

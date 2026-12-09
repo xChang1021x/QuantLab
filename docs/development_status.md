@@ -1148,3 +1148,17 @@ current branch: `0011_numeric_finite_checks` is the offline Alembic head and
 R23–R26 are complete for offline scope. Corrected PostgreSQL verification is
 still `NOT_VERIFIED`; P5-05-04 remains `NOT_CLOSED`, P5-05-05 remains
 `NOT_STARTED`, and Live Trading remains `DISABLED`.
+
+## P5-05-04-02-E Final Review Fixes
+
+R27–R31 offline fixes are complete. The harness now performs symmetric
+timestamp/type normalization, bounded SQL canonicalization, explicit primary-
+key handling, and complete catalog-state comparison. Integration coverage
+collects exactly 28 financial NUMERIC cases, four independent nullable cases,
+the isolated 0010↔0011 boundary, and atomic invalid-data migration behavior.
+
+No Docker or PostgreSQL was started. Corrected PostgreSQL integration is
+`NOT_VERIFIED`; collected integration cases are not counted as passed. Current
+position: `P5-05-04-02-E COMPLETED_FOR_OFFLINE_SCOPE`, head
+`0011_numeric_finite_checks`, P5-05-04 `NOT_CLOSED`, P5-05-05 `NOT_STARTED`,
+and Live Trading `DISABLED`.

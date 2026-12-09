@@ -5,7 +5,9 @@ from __future__ import annotations
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from sqlalchemy import Date, DateTime, Text, Time
 from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.engine import make_url
 from sqlalchemy.schema import DefaultClause
 
@@ -59,9 +61,7 @@ def _container_payload(**overrides: object) -> dict[str, object]:
             }
         },
         "State": {"Running": True},
-        "NetworkSettings": {
-            "Ports": {"5432/tcp": [{"HostIp": "127.0.0.1", "HostPort": "55432"}]}
-        },
+        "NetworkSettings": {"Ports": {"5432/tcp": [{"HostIp": "127.0.0.1", "HostPort": "55432"}]}},
     }
     payload.update(overrides)
     return payload
@@ -205,9 +205,10 @@ def test_downgrade_dispatch_requires_authorization_and_uses_downgrade(monkeypatc
     monkeypatch.setattr(support, "_verify_identity", Mock())
     monkeypatch.setattr(support, "_verify_runtime_target", Mock())
     monkeypatch.setattr(support, "alembic_config", Mock(return_value=config))
-    with patch.object(support.command, "upgrade") as upgrade, patch.object(
-        support.command, "downgrade"
-    ) as downgrade:
+    with (
+        patch.object(support.command, "upgrade") as upgrade,
+        patch.object(support.command, "downgrade") as downgrade,
+    ):
         support.run_downgrade(engine, "0001_baseline")
     downgrade.assert_called_once_with(config, "0001_baseline")
     upgrade.assert_not_called()
@@ -322,8 +323,192 @@ def test_schema_expression_normalization_handles_defaults_and_casts() -> None:
     assert support.normalize_sql_expression("CHECK ((currency = 'USD'::bpchar))") == (
         "currency = 'USD'"
     )
-    assert support.normalize_default_clause(DefaultClause(sql_text("0::bigint"))) == "0"
+    assert support.normalize_default_clause(DefaultClause(sql_text("0::bigint"))) == "0::bigint"
     assert support.normalize_default_clause(None) is None
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ("TRIM(value)", "TRIM(BOTH FROM value)"),
+        (
+            "side IN ('buy', 'sell')",
+            "side = ANY (ARRAY['buy'::text, 'sell'::text])",
+        ),
+        (
+            "value NOT IN ('NaN'::numeric, 'Infinity'::numeric)",
+            "value <> ALL (ARRAY['NaN'::numeric, 'Infinity'::numeric])",
+        ),
+        ("((value = 1))", "value = 1"),
+        ("value IS NULL", "(value IS NULL)"),
+    ],
+)
+def test_schema_expression_normalization_golden_equivalences(left: str, right: str) -> None:
+    assert support.normalize_sql_expression(left) == support.normalize_sql_expression(right)
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ("'USD'", "'usd'"),
+        ("'a  b'", "'a b'"),
+        ("'a,b'", "'a,b,c'"),
+        ("'a)'", "'a('"),
+        ('"QuotedName"', '"quotedname"'),
+        ("TRIM(BOTH FROM value)", "TRIM(LEADING FROM value)"),
+        ("TRIM(value)", "TRIM('x' FROM value)"),
+        ("value IN ('a')", "value NOT IN ('a')"),
+        ("value = ANY (ARRAY['a'])", "value = ALL (ARRAY['a'])"),
+        ("value IN ('a', 'b')", "value IN ('a', 'c')"),
+        ("value IS NULL", "value IS NOT NULL"),
+        ("amount::numeric", "amount::text"),
+        ("'x'::varchar(2)", "'x'"),
+        ("a AND (b OR c)", "(a AND b) OR c"),
+        ("entry_type = 'opening_cash'", "entry_type = 'buy'"),
+    ],
+)
+def test_schema_expression_normalization_negative_cases(left: str, right: str) -> None:
+    assert support.normalize_sql_expression(left) != support.normalize_sql_expression(right)
+
+
+def test_type_description_is_symmetric_and_structured() -> None:
+    assert support._type_description(DateTime(timezone=True)) == support._type_description(
+        TIMESTAMP(timezone=True)
+    )
+    assert support._type_description(DateTime(timezone=True)) != support._type_description(
+        DateTime(timezone=False)
+    )
+    assert support._type_description(TIMESTAMP(precision=3)) != support._type_description(
+        TIMESTAMP(precision=6)
+    )
+    assert support._type_description(DateTime()) != support._type_description(Date())
+    assert support._type_description(DateTime()) != support._type_description(Text())
+    assert support._type_description(Time(timezone=True)) != support._type_description(
+        DateTime(timezone=True)
+    )
+
+
+@pytest.mark.parametrize(
+    ("actual_name", "expected_name", "expected_difference"),
+    [
+        ("orders_pkey", None, False),
+        ("orders_custom_pk", "orders_custom_pk", False),
+        ("orders_actual_pk", "orders_expected_pk", True),
+    ],
+)
+def test_primary_key_identity_comparison(
+    actual_name: str | None, expected_name: str | None, expected_difference: bool
+) -> None:
+    actual = {
+        "orders": {"primary_key": {"name": actual_name, "columns": ("account_id", "order_id")}}
+    }
+    expected = {
+        "orders": {"primary_key": {"name": expected_name, "columns": ("account_id", "order_id")}}
+    }
+    differences = support.compare_schema_descriptions(actual, expected)
+    assert bool(differences) is expected_difference
+
+
+@pytest.mark.parametrize(
+    ("actual_columns", "expected_columns"),
+    [
+        (("order_id", "account_id"), ("account_id", "order_id")),
+        (("account_id",), ("account_id", "order_id")),
+        ((), ("account_id", "order_id")),
+    ],
+)
+def test_primary_key_columns_and_presence_are_not_hidden(
+    actual_columns: tuple[str, ...], expected_columns: tuple[str, ...]
+) -> None:
+    actual = {"orders": {"primary_key": {"name": "orders_pkey", "columns": actual_columns}}}
+    expected = {"orders": {"primary_key": {"name": None, "columns": expected_columns}}}
+    assert support.compare_schema_descriptions(actual, expected)
+
+
+def test_schema_comparison_reports_unexpected_index_and_catalog_state() -> None:
+    actual = {
+        "orders": {
+            "indexes": [
+                {
+                    "name": "unexpected_idx",
+                    "method": "btree",
+                    "keys": ["symbol DESC"],
+                    "unique": False,
+                    "valid": False,
+                    "ready": False,
+                    "predicate": "side = 'buy'",
+                }
+            ]
+        }
+    }
+    expected = {"orders": {"indexes": []}}
+    differences = support.compare_schema_descriptions(actual, expected)
+    assert any("indexes" in difference for difference in differences)
+
+
+def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
+    actual = {
+        "orders": {
+            "foreign_keys": [
+                {
+                    "name": "fk_orders_account",
+                    "target_schema": "other",
+                    "local_columns": ("account_id",),
+                    "target_table": "accounts",
+                    "target_columns": ("account_id",),
+                    "on_delete": "CASCADE",
+                    "on_update": None,
+                }
+            ],
+            "check_constraints": [
+                {"name": "ck_orders", "expression": "quantity > 0", "validated": False}
+            ],
+            "indexes": [
+                {
+                    "name": "ix_orders",
+                    "method": "btree",
+                    "keys": ["order_id"],
+                    "unique": False,
+                    "valid": False,
+                    "ready": False,
+                    "predicate": None,
+                }
+            ],
+        }
+    }
+    expected = {
+        "orders": {
+            "foreign_keys": [
+                {
+                    "name": "fk_orders_account",
+                    "target_schema": "public",
+                    "local_columns": ("account_id",),
+                    "target_table": "accounts",
+                    "target_columns": ("account_id",),
+                    "on_delete": "CASCADE",
+                    "on_update": None,
+                }
+            ],
+            "check_constraints": [
+                {"name": "ck_orders", "expression": "quantity > 0", "validated": True}
+            ],
+            "indexes": [
+                {
+                    "name": "ix_orders",
+                    "method": "btree",
+                    "keys": ["order_id"],
+                    "unique": False,
+                    "valid": True,
+                    "ready": True,
+                    "predicate": None,
+                }
+            ],
+        }
+    }
+    differences = support.compare_schema_descriptions(actual, expected)
+    assert any("target_schema" in difference for difference in differences)
+    assert any("validated" in difference for difference in differences)
+    assert any("valid" in difference or "ready" in difference for difference in differences)
 
 
 def test_schema_comparison_reports_semantic_drift() -> None:

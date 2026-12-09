@@ -203,3 +203,11 @@ online revision-chain test are synchronized, and a VARCHAR(32) regression
 guard is added. The 0006/0007 business migration operations and 0001 baseline
 are unchanged. Offline/full validation and the PostgreSQL 17 rerun remain
 pending; P5-05-04 is not closed.
+
+## P5-05-04-02-E Final Review Fixes
+
+R27–R31 are complete for offline scope: safe schema normalization, complete
+catalog parity, the 28-field finite-NUMERIC matrix, nullable regressions, and
+atomic 0011 migration-boundary tests. PostgreSQL 17 verification remains
+`NOT_VERIFIED`; P5-05-04 remains open. The next authorized action is a human-
+approved PostgreSQL verification retry, not P5-05-05 implementation.

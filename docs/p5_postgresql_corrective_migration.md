@@ -58,3 +58,13 @@ Current status:
 - P5-05-04: `NOT_CLOSED`
 - P5-05-05: `NOT_STARTED`
 - Live Trading: `DISABLED`
+
+## P5-05-04-02-E Final Review Fixes (R27–R31)
+
+The final offline review hardened symmetric temporal type normalization, bounded
+SQL expression canonicalization, explicit primary-key identity, and complete
+catalog comparison. It adds the complete 28-field NUMERIC matrix, independent
+nullable-field cases, the isolated 0010↔0011 boundary test, and the atomic
+invalid-data migration test. These PostgreSQL cases remain `NOT_VERIFIED`
+without the explicitly authorized environment. See
+`docs/p5_postgresql_corrective_final_review.md` for the full evidence boundary.
