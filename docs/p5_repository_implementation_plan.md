@@ -110,3 +110,19 @@ boundary. It must not begin automatically after this document is committed.
 The separate registry is `docs/p5_repository_human_approval_registry.md`.
 Only the listed new interface/semantic choices require approval. The frozen
 TD-P5-001 through TD-P5-041 rules are constraints, not open design options.
+
+## 7. P5-05-05-01-A final dependency correction
+
+R-REPO-001 through R-REPO-009 are now recorded as scoped approvals. The next
+authorized package is P5-05-05-02: offline Protocols, immutable DTOs, typed
+outcomes/errors, injected transaction ports, UoW lifecycle guards and fake
+tests. It excludes SQLAlchemy repositories, PostgreSQL wiring, DDL/DML, ORM or
+migration changes, full Decimal validation/serialization, durable command
+evidence, roles/triggers, ledger runtime, account runtime and UNKNOWN recovery.
+
+The later packages are split so Repository primitives cannot be mistaken for
+financial runtime completion: P5-05-06 owns durable Ledger behavior; P5-05-07
+owns atomic account transactions; P5-05-08 owns UNKNOWN reconciliation and
+State-only recovery; and P5-05-09 owns cross-process PostgreSQL business races.
+The runtime fixture, command-evidence, append-only and Durable Commit Handoff
+gates must be satisfied at their stated boundaries.

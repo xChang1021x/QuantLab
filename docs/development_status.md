@@ -1215,3 +1215,31 @@ Current position:
 No Python code, ORM, migration, database, Docker resource, `.env`, P4 code or
 Paper runtime behavior was changed. Historical status entries above remain
 audit records; this section is the current recovery position.
+
+## Current recovery position — P5-05-05-01-A
+
+Repository Human Approval & Design Freeze is complete for documentation scope
+against baseline 322b0b4. R-REPO-001 through R-REPO-009 are recorded with
+scoped statuses; the Repository architecture and contracts are frozen only for
+that approved scope. DR-01 through DR-04 are resolved for design scope, with
+unsupported schema mutations and specialist evidence gates explicitly blocked.
+
+- P5-05-05-01-A: COMPLETED_FOR_DESIGN_FREEZE_SCOPE
+- Repository Architecture: FROZEN_FOR_APPROVED_SCOPE
+- Repository Contracts: FROZEN_FOR_APPROVED_SCOPE
+- P5-05-05-02: READY_FOR_HUMAN_IMPLEMENTATION_APPROVAL — NOT_STARTED
+- Repository Implementation: NOT_IMPLEMENTED
+- Command Evidence Sufficiency: PENDING_SPECIALIST_REVIEW
+- Physical Append-only Enforcement: NOT_IMPLEMENTED
+- Durable Commit Handoff: PENDING_SPECIALIST_FREEZE
+- PostgreSQL Runtime Fixture: DESIGN_APPROVED_NOT_IMPLEMENTED
+- Durable Ledger Runtime: NOT_IMPLEMENTED
+- Durable Account Transaction Integration: NOT_VERIFIED
+- PostgreSQL Migration Integration: VERIFIED_FOR_RETRY_3_SCOPE
+- P5-05-04: CLOSED_FOR_APPROVED_MIGRATION_VERIFICATION_SCOPE
+- Alembic Head: 0011_numeric_finite_checks
+- Live Trading: DISABLED
+
+No Python, ORM, migration, P4, Paper runtime, .env, Docker or database
+operation was performed. The next action requires separate human
+implementation approval for P5-05-05-02.

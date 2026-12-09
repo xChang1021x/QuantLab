@@ -598,3 +598,19 @@ P5-05-05-01 is `COMPLETED_FOR_DESIGN_SCOPE` and
 `READY_FOR_HUMAN_REVIEW`. P5-05-05-02 remains `NOT_STARTED`. No Python
 Repository/UoW code, ORM change, Migration, database write, Docker operation,
 or runtime trading change is authorized by this amendment.
+
+## 18. P5-05-05-01-A design-freeze amendment
+
+The owner has approved the nine Repository design items with the scoped states
+in docs/p5_repository_human_approval_registry.md. This changes the design
+status from READY_FOR_HUMAN_REVIEW to FROZEN_FOR_APPROVED_SCOPE; it does not
+authorize implementation. P5-05-05-02 is ready for a separate human
+implementation approval.
+
+The corrected dependency order is: offline UoW/contracts; Decimal and
+versioned persistence serialization; runtime fixture gate; reference
+repositories; command-evidence gate; order/command/reservation repositories;
+Fill/Ledger/projection primitives; risk/audit/attempt/recovery repositories;
+identity/idempotency and approved append-only protection; PostgreSQL
+integration; final acceptance. Durable Ledger, atomic account transactions,
+UNKNOWN recovery and full concurrency remain separate work packages.

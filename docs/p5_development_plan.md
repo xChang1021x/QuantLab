@@ -267,3 +267,15 @@ Current status:
 The historical pre-freeze sections above are retained for audit. No code or
 schema work begins until the Repository Architecture, contracts and Human
 Approval Registry are reviewed.
+
+## P5-05-05-01-A Repository design freeze
+
+The project-owner approval gate is complete for design scope. R-REPO-001 to
+R-REPO-009 are recorded with their limits; no new TD-P5 decision was created,
+TD-P5-013 remains PROPOSED, TD-P5-016/017 remain DEFERRED, and no code, ORM,
+migration, SQL, Docker or database operation was authorized.
+
+Next position: P5-05-05-02 READY_FOR_HUMAN_IMPLEMENTATION_APPROVAL. The package
+remains unstarted until separately authorized. Command evidence, physical
+append-only protection, Durable Commit Handoff and the PostgreSQL runtime
+fixture remain explicit gates.

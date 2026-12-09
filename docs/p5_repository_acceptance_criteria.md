@@ -95,3 +95,17 @@ new migration without approval.
 - PostgreSQL Migration Integration: `VERIFIED_FOR_RETRY_3_SCOPE`.
 - Alembic Head: `0011_numeric_finite_checks`.
 - Live Trading: `DISABLED`.
+
+## 7. P5-05-05-01-A design-freeze acceptance
+
+- [x] R-REPO-001 through R-REPO-009 are recorded with scoped approval states.
+- [x] Repository layout, ownership, dependency direction and UoW semantics are frozen for design.
+- [x] DR-01 exact Decimal representability and versioned identity compatibility are resolved for design scope.
+- [x] Ledger policy is separated by entry type and remains an append-only financial authority.
+- [x] Actual schema version support and unsupported mutation interfaces are recorded without invented columns.
+- [x] P5-05-05-02 scope and the Runtime Fixture, Command Evidence, Append-only and Durable Commit Handoff gates are explicit.
+- [ ] Repository implementation, Repository tests and PostgreSQL Repository integration remain not implemented/not verified.
+- [ ] Durable Ledger Runtime and Atomic Account Transactions remain later work packages.
+
+This package passes the Design Freeze gate only. It does not close any runtime
+financial or recovery acceptance gate.

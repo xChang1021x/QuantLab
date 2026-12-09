@@ -112,3 +112,13 @@ backend persistence adapters only after contracts and Decimal policy are
 approved. Do not replace the in-memory writer in place. The first durable
 Account Writer must be a separate application service using Transaction A/B,
 with integration tests against a dedicated PostgreSQL 17 resource.
+
+## 7. P5-05-05-01-A freeze disposition
+
+The project-owner design approval freezes the Repository boundary and records
+the nine R-REPO items with limits; it does not resolve the runtime blockers
+listed above. In particular, process-local Attempt/Fill state, incomplete
+durable financial settlement, fill-time account gates, and cross-process race
+handling remain unimplemented or unverified. These findings are carried into
+the corrected P5-05-05-02 through P5-05-09 dependency plan and are not
+reclassified as Repository acceptance evidence.

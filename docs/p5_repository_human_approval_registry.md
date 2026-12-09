@@ -1,20 +1,23 @@
 # P5-05-05 Repository Human Approval Registry
 
-Status: `OPEN — NO NEW DECISION APPROVED`
-This registry records choices that must be reviewed before Repository code is
-implemented. It does not alter the 41-entry P5 technical-decision registry.
+Status: `FROZEN_FOR_APPROVED_SCOPE — 9/9 RECORDED`
+Approval baseline: `322b0b4 docs: design p5 persistence repository architecture and contracts`
+Approval date: 2026-12-09, by explicit project-owner authorization in
+P5-05-05-01-A. This registry records scoped approval of Repository design
+choices. It does not alter the 41-entry P5 technical-decision registry and does
+not authorize Repository implementation.
 
 | Decision ID | Question | Existing evidence | Options | Recommended option | Required before |
 | --- | --- | --- | --- | --- | --- |
-| R-REPO-001 | Should the proposed `backend/app/persistence/` layout be adopted? | `quant_core` is pure Python; ORM is under `backend/app/db`; no persistence layer exists | Keep all code in `db/`; add `persistence/` boundary; split into service packages | Add `persistence/` with contracts/mappers/repositories/validation/serialization/identity/errors/UoW | P5-05-02 |
-| R-REPO-002 | Which public Unit of Work API and state names are frozen? | TD-P5-041 requires separate A/B transactions and UNKNOWN handling | Context manager only; explicit lifecycle methods; hybrid explicit commit plus context cleanup | Explicit `begin/flush/commit/rollback/close` with `UNKNOWN` state and no implicit commit | P5-05-02 |
-| R-REPO-003 | How should persistence Decimal identity treat trailing zeros? | Existing P4 canonical JSON preserves Decimal scale (`1.2300`); NUMERIC equality is numeric | Preserve representation; normalize all financial values; versioned fact-vs-identity policy | Versioned policy: storage validates exact scale; business identity normalization is explicit and does not alter P4/P5 IDs | P5-05-03 |
-| R-REPO-004 | Is `content_digest` plus immutable evidence sufficient for original command replay? | `paper_command_records` has digest/type/first result but no full payload/result diagnostic columns | Use digest only; store versioned payload/result evidence; add schema fields in a later revision | First perform a schema sufficiency review; if complete evidence cannot be reconstructed, propose additive fields before runtime enablement | P5-05-05 / before durable command acceptance |
-| R-REPO-005 | What database enforcement is required for append-only facts? | Repository contracts can omit update/delete; migration verification did not prove database privileges | Application contract only; separate application role privileges; triggers; combined roles/triggers | Separate application role without UPDATE/DELETE plus migration role, with targeted trigger only if privilege analysis leaves a gap | P5-05-05-08 |
-| R-REPO-006 | How is the durable commit handoff exposed to callers? | TD-P5-041 requires Attempt Evidence and account gate; current runtime is in-memory | Synchronous receipt only; explicit `UNKNOWN`; durable reconciliation command/query | Explicit `UNKNOWN` receipt with original identities and read-only reconciliation boundary; no blind retry | P5-05-05-08 |
-| R-REPO-007 | What is the repository runtime PostgreSQL fixture policy? | Migration Harness is identity-guarded and temporary; runtime tests need rows and concurrency | Reuse migration fixture; new per-test DB; session/schema isolation | Separate identity-guarded runtime fixture derived from Harness safety, with no Volume and deterministic cleanup | P5-05-05-09 |
-| R-REPO-008 | Are current schema fields sufficient for rejected command diagnostics? | Rejected commands may have no order; `first_result` is TEXT | Encode all diagnostics in existing result; add JSONB evidence; separate rejection table | Do not change schema now; document a versioned evidence requirement and approve an additive change only if implementation proves necessary | P5-05-05-05 |
-| R-REPO-009 | What operational boundary owns projection rebuild? | TD-P5-040 requires verified projections and pause on mismatch; no rebuild service exists | Repository helper; account service; recovery service | Recovery service owns rebuild orchestration; repositories only stream immutable ledger/evidence and apply controlled projection writes | P5-05-05-06/08 |
+| R-REPO-001 | Which persistence layout is adopted? | `quant_core` is pure Python; ORM is under `backend/app/db`; no persistence layer exists | Keep all code in `db/`; add `persistence/` boundary; split into service packages | `APPROVED`: add the documented `persistence/` boundary with contracts/mappers/repositories/validation/serialization/identity/errors/UoW. Layout only; no skeleton here. | P5-05-05-02 |
+| R-REPO-002 | Which public Unit of Work API and state names are frozen? | TD-P5-041 requires separate A/B transactions and UNKNOWN handling | Context manager only; explicit lifecycle methods; hybrid explicit commit plus context cleanup | `APPROVED_WITH_LIFECYCLE_CONSTRAINTS`: explicit `begin/flush/commit/rollback/close`, no implicit commit, separate resource/outcome states, UNKNOWN preserved. | P5-05-05-02 |
+| R-REPO-003 | How should persistence Decimal identity treat trailing zeros? | Existing P4 canonical JSON preserves Decimal scale; NUMERIC equality is numeric | Preserve representation; normalize all financial values; versioned fact-vs-identity policy | `APPROVED_WITH_COMPATIBILITY_CONSTRAINTS`: exact representability plus a versioned identity policy; do not alter P4/P5 IDs or original evidence. | P5-05-05-03 |
+| R-REPO-004 | Is digest/evidence sufficient for original command replay? | `paper_command_records` has digest/type/first result but no full payload/result diagnostic columns | Digest only; versioned payload/result evidence; additive fields later | `APPROVED_FOR_EVIDENCE_REVIEW_ONLY`: perform the sufficiency review; no durable command acceptance until evidence is proven or separately approved. | Before P5-05-05-05 |
+| R-REPO-005 | What database enforcement is required for append-only facts? | Repository omission of update/delete is not physical protection | Application contract; role privileges; triggers; combined roles/triggers | `APPROVED_DIRECTION_ONLY`: separate application/migration roles and targeted protection are the direction; no role, grant, trigger or migration change here. | P5-05-05-08 |
+| R-REPO-006 | How is durable commit handoff exposed? | TD-P5-041 requires Attempt Evidence and an account gate; current runtime is in-memory | Synchronous receipt; explicit UNKNOWN; reconciliation command/query | `APPROVED_INTERFACE_DIRECTION`: explicit UNKNOWN receipt with original identities and read-only reconciliation boundary; handoff/ownership remains a gate. | Before P5-05-07 |
+| R-REPO-007 | What is the repository runtime PostgreSQL fixture policy? | Migration Harness is identity-guarded and temporary; runtime needs rows/concurrency | Reuse migration fixture; per-test DB; session/schema isolation | `APPROVED_FOR_FIXTURE_DESIGN`: separate identity-guarded PostgreSQL 17 runtime fixture, deterministic and volume-free; no implementation here. | Before first Repository DB test |
+| R-REPO-008 | Are current fields sufficient for rejected-command diagnostics? | Rejected commands may have no order; `first_result` is TEXT | Encode in existing result; JSONB evidence; separate rejection table | `APPROVED_FOR_JOINT_EVIDENCE_REVIEW_ONLY`: review with R-REPO-004; no schema change or claim of sufficiency yet. | Before P5-05-05-05 |
+| R-REPO-009 | What owns projection rebuild? | TD-P5-040 requires verified projections and pause on mismatch; no rebuild service exists | Repository helper; account service; recovery service | `APPROVED`: Recovery Service orchestrates rebuild; repositories stream immutable evidence and apply controlled projection writes only. | P5-05-05-06/08 |
 
 ## Non-decisions
 
@@ -27,5 +30,17 @@ The following are not open options because they are already frozen:
 - No automatic Live Trading, broker or real credentials.
 - No `0012` migration in this review.
 
-No item above may be marked `APPROVED` by implementation work. The project
-owner must review the registry before P5-05-05-02 starts.
+## Freeze and remaining gates
+
+The nine approvals are recorded with the scope shown above. They do not
+authorize Python implementation, SQLAlchemy changes, migrations, database
+writes, roles/grants/triggers, Docker operations, or runtime trading behavior.
+
+Remaining gates are: command first-result/rejected-evidence sufficiency,
+physical append-only enforcement, Durable Commit Handoff and ownership
+transfer, PostgreSQL runtime fixture implementation/execution, and any
+additive Schema Gap requiring a separately approved migration. `P5-05-05-02`
+is ready for a separate implementation authorization but has not started.
+
+The frozen P5 registry remains 41 entries: 38 `APPROVED`, TD-P5-013
+`PROPOSED`, and TD-P5-016/017 `DEFERRED`.

@@ -174,3 +174,25 @@ durable ledger settlement and UNKNOWN recovery remain unimplemented.
 The open interface and semantic choices are listed in
 `docs/p5_repository_human_approval_registry.md`. This review does not approve a
 new TD, alter the 41-entry P5 registry, or authorize P5-05-05-02.
+
+## 9. P5-05-05-01-A design-freeze amendment
+
+The project owner approved R-REPO-001 through R-REPO-009 with scoped statuses;
+the authoritative matrix is in docs/p5_repository_design_freeze.md. The
+layout and dependency direction are frozen for design, but no
+backend/app/persistence package is created by the freeze. The UoW must keep
+resource lifecycle separate from transaction outcome, preserve UNKNOWN, and
+never commit implicitly on context-manager exit.
+
+The actual 22-table ownership matrix in this document remains authoritative.
+No contract may assume a generic version column: account locking, existing
+account/version fields, expected-state predicates, row-count checks and
+immutable event sequences must be selected only where the inspected ORM schema
+supports them. Unsupported mutation interfaces are blocked pending evidence.
+
+This amendment supersedes the former READY_FOR_HUMAN_REVIEW wording:
+Repository Architecture: FROZEN_FOR_APPROVED_SCOPE. P5-05-05-02 is
+READY_FOR_HUMAN_IMPLEMENTATION_APPROVAL, not started. Command evidence,
+physical append-only enforcement, Durable Commit Handoff and the runtime
+PostgreSQL fixture remain separate gates. TD-P5-001 through TD-P5-041 are
+unchanged.

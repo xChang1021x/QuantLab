@@ -245,3 +245,14 @@ Trading `DISABLED`.
 
 Do not begin Repository implementation until the Architecture, Contracts and
 Human Approval Registry are reviewed.
+
+## P5-05-05-01-A design-freeze position
+
+The owner-approved Repository design freeze is recorded in
+docs/p5_repository_design_freeze.md. R-REPO-001 through R-REPO-009 are scoped
+approvals, not blanket runtime authorization. The next planned package is
+P5-05-05-02 (offline contracts/UoW lifecycle and fake tests), pending a
+separate human implementation approval. Command evidence, physical
+append-only protection, Durable Commit Handoff and PostgreSQL runtime fixture
+remain gates. No Repository code, ORM change, migration, SQL, Docker operation
+or database write is part of the freeze.

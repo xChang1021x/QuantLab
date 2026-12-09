@@ -614,3 +614,17 @@ and Live Trading remains `DISABLED`.
 Current state: `P5-05-05-01 COMPLETED_FOR_DESIGN_SCOPE`; Repository Design
 `READY_FOR_HUMAN_REVIEW`; P5-05-05-02 `NOT_STARTED`; Repository Implementation
 `NOT_IMPLEMENTED`; Live Trading `DISABLED`.
+
+## P5-05-05-01-A Repository Human Approval & Design Freeze
+
+The owner-approved design freeze is complete for documentation scope. The nine
+R-REPO approvals retain their individual limits; this is not Repository
+implementation, PostgreSQL integration, Durable Ledger Runtime, Atomic
+Account Transactions, UNKNOWN Recovery or Live Trading acceptance.
+
+Current status is: Repository Architecture FROZEN_FOR_APPROVED_SCOPE;
+Repository Contracts FROZEN_FOR_APPROVED_SCOPE; P5-05-05-02
+READY_FOR_HUMAN_IMPLEMENTATION_APPROVAL and NOT_STARTED; Repository
+Implementation NOT_IMPLEMENTED; Durable Ledger Runtime NOT_IMPLEMENTED;
+Durable Account Transaction Integration NOT_VERIFIED; PostgreSQL Migration
+Integration VERIFIED_FOR_RETRY_3_SCOPE; Live Trading DISABLED.

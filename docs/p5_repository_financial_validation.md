@@ -157,3 +157,17 @@ NULL and sign rules, read-back mismatch and Decimal trailing-zero policy.
 PostgreSQL tests must additionally prove that invalid input is rejected before
 typmod rounding and that a valid round trip preserves the approved canonical
 value.
+
+## 8. P5-05-05-01-A financial identity freeze
+
+R-REPO-003 is approved with compatibility constraints. Exact NUMERIC(38,10)
+representability, finite-value checks and calculation context 80 remain
+unchanged. Persistence numeric identity is versioned and may normalize numeric
+trailing zeros or signed zero for identity comparison; it must not rewrite
+original evidence and must not replace P4/P5 Fill IDs, Candidate Digests, Run
+Fingerprints or other existing identities. The complete 28-field matrix is
+interpreted by Ledger Entry Type (OPENING_CASH, OPENING_POSITION, BUY, SELL),
+not by one column-wide sign rule.
+
+This is a design freeze only. The validator and persistence serializer are not
+implemented, and no PostgreSQL value is being written or read by this task.

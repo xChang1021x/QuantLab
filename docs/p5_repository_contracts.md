@@ -115,3 +115,19 @@ There is no `Repository.update(any_fields)`, `delete()`, `merge()` or
 `upsert()` for append-only facts. There is no repository method that calls a
 Provider, Broker, strategy, clock wait, Kill Switch workflow or external API.
 P5-05-05-02 must first receive human review of these contracts.
+
+## 8. P5-05-05-01-A contract freeze amendment
+
+The contracts are frozen only for the scoped design approved in
+docs/p5_repository_design_freeze.md. STAGED/INSERTED_IN_TRANSACTION is not
+COMMITTED; DUPLICATE_SAME_CONTENT, IDENTITY_CONFLICT, NOT_FOUND,
+VERSION_CONFLICT, INTEGRITY_FAILURE, RECONCILIATION_REQUIRED and UNKNOWN_COMMIT
+remain distinct. Account-owned mutations require explicit account identity and
+ownership validation.
+
+Any method using expected_version must be backed by an actual inspected version
+field or an explicitly documented account lock, expected-state or event
+sequence mechanism. No updated_at, PostgreSQL xmin or process counter may be
+silently substituted. Command first-result evidence, physical append-only
+enforcement and Durable Commit Handoff are blocked gates, not complete
+contracts. No Repository implementation is authorized by this amendment.
