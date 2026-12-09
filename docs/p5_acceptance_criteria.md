@@ -592,3 +592,25 @@ The following implementation and verification gates remain open:
 Retry 3 is `COMPLETED_FOR_ACTUAL_POSTGRESQL_SCOPE`; P5-05-04 is closed only
 for this approved migration-verification scope. P5-05-05 remains `NOT_STARTED`
 and Live Trading remains `DISABLED`.
+
+## P5-05-05-01 Repository Design Gate
+
+- [x] Existing Domain, ORM, Migration, Paper runtime and test Harness review
+  is documented.
+- [x] All 22 ORM tables have one primary Repository owner and mutability policy.
+- [x] Domain-to-ORM mapping, Repository contracts and Unit of Work ownership
+  are documented.
+- [x] Transaction A/Transaction B separation and UNKNOWN semantics are
+  documented.
+- [x] All 28 financial NUMERIC fields have a Decimal persistence policy.
+- [x] Canonical serialization, identity/idempotency and append-only gaps are
+  documented.
+- [x] Future unit/PostgreSQL acceptance scenarios are designed.
+- [ ] Repository code is implemented.
+- [ ] Repository tests are executed.
+- [ ] Durable Ledger Runtime is implemented.
+- [ ] Durable Account Transaction Integration is verified.
+
+Current state: `P5-05-05-01 COMPLETED_FOR_DESIGN_SCOPE`; Repository Design
+`READY_FOR_HUMAN_REVIEW`; P5-05-05-02 `NOT_STARTED`; Repository Implementation
+`NOT_IMPLEMENTED`; Live Trading `DISABLED`.

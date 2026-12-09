@@ -125,7 +125,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-05-03 | SQLAlchemy domain models and mappings | Static ORM plus R5–R12 review fixes complete; Alembic and PostgreSQL verification remain |
 | P5-05-04 | Ordered Alembic migrations | Closed for approved migration-verification scope after P5-05-04-02-B Retry 3 PostgreSQL 17 verification; durable persistence remains separate |
 | P5-05-04-02-D | PostgreSQL failure evidence classification and corrective migration design | Complete for analysis/design; 0011 implementation awaiting human approval |
-| P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
+| P5-05-05 | Persistence repositories and identity queries | In progress — P5-05-05-01 design complete, pending human review; implementation not started |
 | P5-05-06 | Durable ledger and normalized projections | Pending P5-05-05 |
 | P5-05-07 | Atomic account transactions | Pending P5-05-06 |
 | P5-05-08 | UNKNOWN reconciliation and State-only recovery | Pending P5-05-07 |
@@ -226,3 +226,22 @@ lifecycle, schema parity, constraints, NUMERIC finite checks, R31 atomicity,
 fresh-connection evidence and cleanup passed. P5-05-04 is closed for this
 verification scope. P5-05-05 remains `NOT_STARTED` and requires a separate
 human-approved persistence implementation task.
+
+## P5-05-05-01 Repository Architecture & Existing Code Review
+
+Completed for design scope. The review covers the actual 22-table ORM metadata,
+pure-Python Paper components, Repository ownership, Domain mapping, Unit of
+Work/Transaction A-B boundaries, 28-field Decimal policy, canonical
+serialization, identity/idempotency, append-only enforcement, schema gaps and
+future acceptance tests.
+
+Current status: `P5-05-05 IN_PROGRESS — DESIGN ONLY`; `P5-05-05-01
+COMPLETED_FOR_DESIGN_SCOPE`; Repository Design `READY_FOR_HUMAN_REVIEW`;
+P5-05-05-02 `NOT_STARTED`; Repository Implementation `NOT_IMPLEMENTED`;
+Durable Ledger Runtime `NOT_IMPLEMENTED`; Durable Account Transaction
+Integration `NOT_VERIFIED`; PostgreSQL Migration Integration
+`VERIFIED_FOR_RETRY_3_SCOPE`; Alembic Head `0011_numeric_finite_checks`; Live
+Trading `DISABLED`.
+
+Do not begin Repository implementation until the Architecture, Contracts and
+Human Approval Registry are reviewed.

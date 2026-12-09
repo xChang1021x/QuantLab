@@ -32,8 +32,8 @@ live trading.
 | P5-05-01 | P5-04 | PostgreSQL persistence design review and implementation plan | Complete as documentation; implementation remains gated by approved design blockers. |
 | P5-05-02 | P5-05-01 | Technical decision approval and precision/schema freeze | Complete; TD-P5-034 through TD-P5-041 approved; implementation not started. |
 | P5-05-03 | P5-05-02 | SQLAlchemy domain models and mappings | Static ORM scope complete; model constraints/import checks pass without side effects. |
-| P5-05-04 | P5-05-03 | Ordered Alembic migrations | Pending; fresh upgrade/downgrade tests pass without destructive operations. |
-| P5-05-05 | P5-05-04 | Persistence repositories and identity queries | Pending; cross-process idempotency tests pass. |
+| P5-05-04 | P5-05-03 | Ordered Alembic migrations | Closed for approved PostgreSQL 17 Retry 3 migration-verification scope; durable persistence remains separate. |
+| P5-05-05 | P5-05-04 | Persistence repositories and identity queries | In progress — P5-05-05-01 design complete, pending human review; implementation not started. |
 | P5-05-06 | P5-05-05 | Durable ledger, Fill and normalized projections | Pending; replay and integrity tests pass. |
 | P5-05-07 | P5-05-06 | Atomic Account Writer transactions | Pending; lock/version/race and durable FILLED tests pass. |
 | P5-05-08 | P5-05-07 | UNKNOWN reconciliation and State-only recovery | Pending; restart/lost-response/mismatch tests pass. |
@@ -241,3 +241,29 @@ revision, synchronizes 28 ORM finite-value checks, corrects the two diagnostic
 fixtures, and strengthens schema parity normalization. It does not claim
 PostgreSQL enforcement. The next gate is a separately authorized PostgreSQL 17
 verification of the corrected head; P5-05-05 must not start before that gate.
+
+## P5-05-05-01 Repository Architecture Review
+
+The PostgreSQL 17 Retry 3 migration verification is complete for its approved
+scope, but durable repositories remain unimplemented. P5-05-05-01 completed a
+documentation-only review of the actual 22-table ORM metadata, pure-Python
+Paper runtime, migration chain and test Harness. It produced the Repository
+ownership matrix, Domain-to-ORM mapping boundary, Repository contracts,
+Unit-of-Work/Transaction A-B design, Decimal/serialization policy, schema-gap
+review and acceptance matrix.
+
+Current status:
+
+- P5-05-05-01: `COMPLETED_FOR_DESIGN_SCOPE`
+- Repository Design: `READY_FOR_HUMAN_REVIEW`
+- P5-05-05-02: `NOT_STARTED`
+- Repository Implementation: `NOT_IMPLEMENTED`
+- Durable Ledger Runtime: `NOT_IMPLEMENTED`
+- Durable Account Transaction Integration: `NOT_VERIFIED`
+- PostgreSQL Migration Integration: `VERIFIED_FOR_RETRY_3_SCOPE`
+- Alembic Head: `0011_numeric_finite_checks`
+- Live Trading: `DISABLED`
+
+The historical pre-freeze sections above are retained for audit. No code or
+schema work begins until the Repository Architecture, contracts and Human
+Approval Registry are reviewed.

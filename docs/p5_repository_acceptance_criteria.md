@@ -1,0 +1,97 @@
+# P5-05-05 Repository Acceptance Criteria
+
+Status: `DESIGN_ONLY — TESTS NOT IMPLEMENTED OR RUN`
+This is an acceptance design for future Repository packages. It is not
+evidence that Repository or durable account behavior exists.
+
+## 1. Scope gate
+
+- [x] 22-table ownership and mutability design is documented.
+- [x] Domain-to-ORM mapping boundary is documented.
+- [x] Unit of Work and Transaction A/B ownership is documented.
+- [x] Decimal and canonical serialization policy is documented.
+- [x] Identity/idempotency and append-only boundaries are documented.
+- [x] Existing runtime blockers and schema gaps are recorded.
+- [ ] Repository code exists.
+- [ ] Durable ledger/account transaction exists.
+- [ ] UNKNOWN recovery exists.
+- [ ] Live Trading is enabled; it must remain disabled.
+
+## 2. Unit acceptance matrix
+
+| Area | Required scenarios | Pass evidence |
+| --- | --- | --- |
+| Domain mapper | Every supported Domain ↔ ORM mapping round-trips without identity loss; ORM instances do not escape | Immutable value equality and explicit field audit |
+| Decimal validation | All 28 fields reject NaN, sNaN, infinities, float/bool, excess scale, overflow and invalid sign | Focused field-policy matrix; no silent quantization |
+| Decimal read-back | Valid values survive round trip; unexpected scale/range/non-finite value raises integrity failure | Read validator tests |
+| Canonical serialization | Sorted keys, UTC times, enums, nulls, Unicode, arrays, Decimal strings and version are stable | Same input digest across processes; unsupported values rejected |
+| Identity | Same identity/content returns original; same identity/different content raises `IDENTITY_CONFLICT` | Identity matrix for command/order/Fill/ledger/attempt/checkpoint |
+| Account scope | Global IDs cannot mutate a different account; composite scope mismatch fails closed | Negative account-scope tests |
+| Not found | Missing account/order/reservation/fact returns typed `NOT_FOUND` without mutation | No staged writes after failure |
+| UoW lifecycle | Commit, rollback, close, double commit, post-close use, savepoint and exception exit | Repository never commits; UoW owns transaction |
+| UNKNOWN | Lost commit response is not converted to rollback/rejection; original identity is retained | Explicit `UNKNOWN` state and reconciliation receipt |
+| Append-only | Fill, Ledger, status, risk, event, Attempt and checkpoint repositories do not expose update/delete/replace/upsert | API inspection plus attempted mutation tests |
+| Expected version | Stale account/order/reservation/projection version aborts without partial mutation | Version conflict and rollback tests |
+| Error mapping | SQLSTATE and constraint identity are preserved and sensitive values are redacted | Typed error assertions and log inspection |
+
+## 3. PostgreSQL acceptance matrix
+
+These tests require a dedicated PostgreSQL 17 runtime fixture. The migration
+Harness Fixture cannot be reused as an implicit initial state; Repository tests
+must prepare their own verified schema/data and clean only owned resources.
+
+| Area | Required scenarios | Evidence requirement |
+| --- | --- | --- |
+| Round-trip | Actual INSERT/SELECT for every immutable fact and projection DTO | PostgreSQL 17 output and read-back comparison |
+| Duplicate command | Same `(account_id,command_id)` and digest returns original first result | Two independent connections |
+| Conflicting command | Same command identity with different digest is rejected and original remains | SQLSTATE/result plus unchanged row |
+| Account isolation | Same global child ID with wrong account is rejected | Composite FK and service check evidence |
+| Fill identity | Same Fill/content is idempotent; different content or second order Fill conflicts | Unique identities and query result |
+| Ledger identity | Same Fill/idempotency key cannot create a second financial effect | Unique violation classification and unchanged account |
+| Locking | Concurrent BUY and SELL serialize on Account row | Two connections, lock order and final version |
+| Expected version | Stale update fails without overwriting projection | Rowcount/version evidence |
+| Append-only protection | Application role cannot update/delete immutable facts after insert | Role/privilege/trigger evidence; currently not implemented |
+| Reservation | Acceptance, consumption, release and terminal state are atomic | Same transaction visibility and rollback |
+| Transaction rollback | Constraint failure rolls back all rows in one business transaction | Independent connection confirms no partial state |
+| Savepoint | Local duplicate/constraint probe does not poison outer transaction | Commit/rollback evidence |
+| Cross-process idempotency | Same command/Fill/ledger effect submitted concurrently | Actual multi-connection result; no duplicate effect |
+| Lost response | Connection loss after commit is classified UNKNOWN and reconciled by original identity | Server-side evidence plus client classification |
+| Recovery | State-only replay rebuilds projections without new Fill/commission/slippage | Ledger/projection digest and event evidence |
+
+## 4. Financial and accounting gate
+
+Before durable Fill is enabled, tests must prove:
+
+- BUY cash delta is `-(quantity × execution_price + commission)`.
+- SELL cash delta is `(quantity × execution_price - commission)`.
+- SELL realized PnL is `cash_delta - sold_cost_basis`.
+- Commission and slippage are applied exactly once.
+- Partial SELL uses residual-preserving `ROUND_HALF_EVEN` policy.
+- Full close writes exact zero quantity and cost basis.
+- Reservation consumption, projection update, ledger and `FILLED` are atomic.
+- A pending order cannot be cancelled after its financial effect is committed.
+
+The current in-memory SELL branch and pending-order Fill boundary do not satisfy
+this gate; they are documented blockers, not acceptance evidence.
+
+## 5. Safety and regression gate
+
+Every implementation package must also run the existing P4 Golden, Runner,
+Cross-process Reproducibility and Canonical Serialization suites, P5 skeleton,
+market-data, order, coordinator and account tests, plus the migration/schema
+suite. Unavailable PostgreSQL must be reported `SKIPPED / NOT_VERIFIED`.
+
+No test may weaken an existing P4 or P5 assertion, widen skip scope, use a
+real broker, enable Live Trading, alter `.env`, delete a Volume or create a
+new migration without approval.
+
+## 6. Current acceptance status
+
+- Repository Architecture: `DESIGN_READY_FOR_REVIEW`.
+- Repository Contracts: `NOT_IMPLEMENTED`.
+- Repository Integration: `NOT_VERIFIED`.
+- Durable Ledger Runtime: `NOT_IMPLEMENTED`.
+- Durable Account Transaction Integration: `NOT_VERIFIED`.
+- PostgreSQL Migration Integration: `VERIFIED_FOR_RETRY_3_SCOPE`.
+- Alembic Head: `0011_numeric_finite_checks`.
+- Live Trading: `DISABLED`.

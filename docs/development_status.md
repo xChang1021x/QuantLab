@@ -1189,3 +1189,29 @@ COMPLETED_FOR_ACTUAL_POSTGRESQL_SCOPE`; `P5-05-04 CLOSED_FOR_APPROVED_MIGRATION
 VERIFICATION_SCOPE`; `P5-05-05 NOT_STARTED`; durable account transaction
 integration `NOT_VERIFIED`; Live Trading `DISABLED`. P5-05-05 requires a
 separate human-approved implementation task.
+
+## P5-05-05-01 Repository Architecture & Existing Code Review
+
+The documentation-only Repository review is complete. The actual ORM metadata
+contains 22 tables and 28 `NUMERIC(38,10)` fields. The review documented
+ownership, mutability, Domain-to-ORM mapping, Repository contracts, Unit of
+Work and Transaction A/B ownership, strict Decimal validation, canonical
+serialization, durable identity/idempotency, append-only protection, schema
+gaps and the implementation acceptance matrix.
+
+Current position:
+
+- P5-05-05-01: `COMPLETED_FOR_DESIGN_SCOPE`
+- Repository Design: `READY_FOR_HUMAN_REVIEW`
+- P5-05-05-02: `NOT_STARTED`
+- P5-05-05: `IN_PROGRESS — DESIGN ONLY`
+- Repository Implementation: `NOT_IMPLEMENTED`
+- Durable Ledger Runtime: `NOT_IMPLEMENTED`
+- Durable Account Transaction Integration: `NOT_VERIFIED`
+- PostgreSQL Migration Integration: `VERIFIED_FOR_RETRY_3_SCOPE`
+- Alembic Head: `0011_numeric_finite_checks`
+- Live Trading: `DISABLED`
+
+No Python code, ORM, migration, database, Docker resource, `.env`, P4 code or
+Paper runtime behavior was changed. Historical status entries above remain
+audit records; this section is the current recovery position.

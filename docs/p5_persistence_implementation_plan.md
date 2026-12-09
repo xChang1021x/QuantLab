@@ -577,3 +577,24 @@ transaction plan, ledger authority, precision policy, or recovery semantics.
 The corrected head must be verified against PostgreSQL 17 in a separately
 authorized run before P5-05-04 can close. P5-05-05 remains blocked until that
 verification gate is resolved.
+
+## 17. P5-05-05-01 Repository Architecture Review — current amendment
+
+Retry 3 subsequently verified the corrected migration/schema Harness against
+PostgreSQL 17 for its approved scope. This does not imply that a Repository,
+durable Ledger, durable Account Writer or UNKNOWN recovery exists.
+
+The current Repository design is documented in:
+
+- `docs/p5_repository_architecture.md`
+- `docs/p5_repository_contracts.md`
+- `docs/p5_repository_existing_code_review.md`
+- `docs/p5_repository_financial_validation.md`
+- `docs/p5_repository_implementation_plan.md`
+- `docs/p5_repository_acceptance_criteria.md`
+- `docs/p5_repository_human_approval_registry.md`
+
+P5-05-05-01 is `COMPLETED_FOR_DESIGN_SCOPE` and
+`READY_FOR_HUMAN_REVIEW`. P5-05-05-02 remains `NOT_STARTED`. No Python
+Repository/UoW code, ORM change, Migration, database write, Docker operation,
+or runtime trading change is authorized by this amendment.
