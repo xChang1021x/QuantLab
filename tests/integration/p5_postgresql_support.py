@@ -287,6 +287,16 @@ def reset_to_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV)
             raise HarnessSecurityError("business tables remain at the verified baseline")
 
 
+def prepare_verified_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV) -> None:
+    """Reset and independently prove an owned database is at empty baseline."""
+
+    reset_to_baseline(engine, environment_name=environment_name)
+    with engine.connect() as connection:
+        _verify_identity(connection, environment_name=environment_name, require_empty=True)
+        if current_revision(connection) != "0001_baseline":
+            raise HarnessSecurityError("database was not prepared at the verified baseline")
+
+
 def require_migration_head(connection: Connection) -> None:
     """Fail closed when a head-prepared fixture does not actually reach head."""
 
@@ -322,14 +332,14 @@ def migrated_head_database(verified_test_engine: Engine) -> Iterator[Engine]:
 
 @pytest.fixture(scope="module")
 def direct_upgrade_database() -> Iterator[Engine]:
-    """Prepare an independently declared database for direct head upgrade."""
+    """Prepare an independently declared database for one test invocation."""
 
     engine = _engine_from_environment(DIRECT_DATABASE_ENV)
-    reset_to_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
+    prepare_verified_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
     try:
         yield engine
     finally:
-        reset_to_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
+        prepare_verified_baseline(engine, environment_name=DIRECT_DATABASE_ENV)
         engine.dispose()
 
 
@@ -604,6 +614,13 @@ def normalize_default_clause(default: object | None) -> str | None:
     if default is None:
         return None
     return normalize_sql_expression(getattr(default, "arg", default))
+
+
+def stable_schema_snapshot(description: Mapping[str, object]) -> dict[str, object]:
+    """Canonicalize a catalog-only description without including business data."""
+
+    encoded = json.dumps(description, sort_keys=True, default=str, separators=(",", ":"))
+    return json.loads(encoded)
 
 
 def _type_description(column_type: object) -> dict[str, object | None]:

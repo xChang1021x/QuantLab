@@ -270,6 +270,25 @@ def test_failed_identity_prevents_cleanup_dispatch(monkeypatch) -> None:
     downgrade.assert_not_called()
 
 
+def test_reset_to_baseline_downgrades_a_head_database(monkeypatch) -> None:
+    engine = Mock()
+    connection = MagicMock()
+    connection_context = MagicMock()
+    connection_context.__enter__.return_value = connection
+    engine.connect.return_value = connection_context
+    monkeypatch.setattr(support, "_verify_runtime_target", Mock())
+    monkeypatch.setattr(support, "_verify_identity", Mock())
+    monkeypatch.setattr(
+        support,
+        "current_revision",
+        Mock(side_effect=["0011_numeric_finite_checks", "0001_baseline"]),
+    )
+    monkeypatch.setattr(support, "public_tables", Mock(return_value=set()))
+    with patch.object(support, "run_downgrade") as downgrade:
+        support.reset_to_baseline(engine, environment_name="DIRECT_ENV")
+    downgrade.assert_called_once_with(engine, "0001_baseline", environment_name="DIRECT_ENV")
+
+
 def test_runtime_identity_failure_prevents_upgrade_dispatch(monkeypatch) -> None:
     monkeypatch.setattr(
         support,
@@ -310,6 +329,52 @@ def test_runtime_identity_failure_prevents_reset_dispatch(monkeypatch) -> None:
             support.reset_to_baseline(engine)
     engine.connect.assert_not_called()
     downgrade.assert_not_called()
+
+
+def test_prepare_verified_baseline_rechecks_state_after_reset(monkeypatch) -> None:
+    engine = Mock()
+    connection = MagicMock()
+    connection_context = MagicMock()
+    connection_context.__enter__.return_value = connection
+    engine.connect.return_value = connection_context
+    reset = Mock()
+    identity = Mock()
+    monkeypatch.setattr(support, "reset_to_baseline", reset)
+    monkeypatch.setattr(support, "_verify_identity", identity)
+    monkeypatch.setattr(support, "current_revision", Mock(return_value="0001_baseline"))
+    support.prepare_verified_baseline(engine, environment_name="DIRECT_ENV")
+    reset.assert_called_once_with(engine, environment_name="DIRECT_ENV")
+    identity.assert_called_once_with(connection, environment_name="DIRECT_ENV", require_empty=True)
+
+
+def test_prepare_verified_baseline_rejects_nonbaseline_revision(monkeypatch) -> None:
+    engine = Mock()
+    connection = MagicMock()
+    connection_context = MagicMock()
+    connection_context.__enter__.return_value = connection
+    engine.connect.return_value = connection_context
+    monkeypatch.setattr(support, "reset_to_baseline", Mock())
+    monkeypatch.setattr(support, "_verify_identity", Mock())
+    monkeypatch.setattr(
+        support, "current_revision", Mock(return_value="0011_numeric_finite_checks")
+    )
+    with pytest.raises(support.HarnessSecurityError, match="verified baseline"):
+        support.prepare_verified_baseline(engine)
+
+
+def test_stable_schema_snapshot_is_sorted_and_catalog_only() -> None:
+    left = {
+        "orders": {"columns": [{"name": "order_id"}], "indexes": []},
+        "accounts": {"columns": [{"name": "account_id"}], "indexes": []},
+    }
+    right = {
+        "accounts": {"columns": [{"name": "account_id"}], "indexes": []},
+        "orders": {"columns": [{"name": "order_id"}], "indexes": []},
+    }
+    snapshot = support.stable_schema_snapshot(left)
+    assert snapshot == support.stable_schema_snapshot(right)
+    assert list(snapshot) == ["accounts", "orders"]
+    assert all("rows" not in table for table in snapshot.values())
 
 
 def test_head_requirement_is_fail_closed() -> None:
@@ -449,6 +514,7 @@ def test_schema_comparison_reports_unexpected_index_and_catalog_state() -> None:
 def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
     actual = {
         "orders": {
+            "columns": [{"name": "order_id", "type": "integer"}],
             "foreign_keys": [
                 {
                     "name": "fk_orders_account",
@@ -460,6 +526,7 @@ def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
                     "on_update": None,
                 }
             ],
+            "unique_constraints": [{"name": "uq_orders_client", "columns": ["client_id"]}],
             "check_constraints": [
                 {"name": "ck_orders", "expression": "quantity > 0", "validated": False}
             ],
@@ -478,6 +545,7 @@ def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
     }
     expected = {
         "orders": {
+            "columns": [{"name": "order_id", "type": "bigint"}],
             "foreign_keys": [
                 {
                     "name": "fk_orders_account",
@@ -489,6 +557,7 @@ def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
                     "on_update": None,
                 }
             ],
+            "unique_constraints": [],
             "check_constraints": [
                 {"name": "ck_orders", "expression": "quantity > 0", "validated": True}
             ],
@@ -509,6 +578,8 @@ def test_schema_comparison_reports_fk_check_and_index_state_drift() -> None:
     assert any("target_schema" in difference for difference in differences)
     assert any("validated" in difference for difference in differences)
     assert any("valid" in difference or "ready" in difference for difference in differences)
+    assert any("columns" in difference for difference in differences)
+    assert any("unique_constraints" in difference for difference in differences)
 
 
 def test_schema_comparison_reports_semantic_drift() -> None:

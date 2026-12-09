@@ -1162,3 +1162,18 @@ No Docker or PostgreSQL was started. Corrected PostgreSQL integration is
 position: `P5-05-04-02-E COMPLETED_FOR_OFFLINE_SCOPE`, head
 `0011_numeric_finite_checks`, P5-05-04 `NOT_CLOSED`, P5-05-05 `NOT_STARTED`,
 and Live Trading `DISABLED`.
+
+## P5-05-04-02-F Final Review Fixes
+
+R31-A lifecycle isolation and R31-B complete Schema Snapshot coverage are
+implemented for offline scope. The direct-upgrade Fixture is function-scoped,
+explicitly resets and verifies an owned empty `0001_baseline`, and R31 repeats
+that preparation before building its `0010` history. The Snapshot is a stable,
+catalog-only normalized description covering columns/types, precision/scale,
+nullability/defaults, PK/FK/unique/check/index semantics. Post-failure checks
+use a fresh Connection.
+
+F validation did not start Docker or PostgreSQL. Current position:
+`P5-05-04-02-F COMPLETED_FOR_OFFLINE_SCOPE`; PostgreSQL Integration
+`NOT_VERIFIED`; P5-05-04 `NOT_CLOSED`; P5-05-05 `NOT_STARTED`; Live Trading
+`DISABLED`.

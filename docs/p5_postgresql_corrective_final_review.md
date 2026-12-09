@@ -117,3 +117,26 @@ unchanged. Current SHA-256 values are:
 No `0012` was added. No P4 code, `.env`, Docker Compose, Volume, frozen TD,
 or live-trading path changed. Human authorization is still required for the
 PostgreSQL 17 verification retry; P5-05-05 must not start before that gate.
+
+## P5-05-04-02-F Final Review Fixes
+
+R31-A now uses a function-scoped direct-database Fixture. Each invocation
+creates an identity-verified engine, explicitly resets the owned database to
+`0001_baseline`, verifies the revision and absence of business tables, and
+cleans up through the same verified baseline path. R31 itself repeats this
+preparation before upgrading through `0010`, so it does not depend on a prior
+test or on the database's starting revision.
+
+R31-B now snapshots the complete normalized catalog description: tables,
+columns and structured types, NUMERIC precision/scale, nullability, defaults,
+primary keys, foreign keys and actions, unique constraints, CHECK expressions
+and validation, and complete explicit index properties. The snapshot is
+catalog-only, canonically JSON ordered, and is reread using a new connection
+after the failed migration. The test verifies revision `0010`, SQLSTATE
+`23514`, the named cost-basis finite constraint, no partial finite checks,
+unchanged catalog, and retained `NaN` data.
+
+Offline tests cover baseline preparation, head-to-baseline reset independence,
+stable catalog ordering, and detection of column, foreign-key, unique,
+CHECK-validation, and index drift. PostgreSQL execution remains
+`NOT_VERIFIED`.

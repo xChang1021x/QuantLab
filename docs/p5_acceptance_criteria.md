@@ -564,3 +564,17 @@ The following implementation and verification gates remain open:
 - [x] Migration files `0001`–`0011` remain hash-identical.
 - [ ] Corrected PostgreSQL 17 integration remains `NOT_VERIFIED`; P5-05-04 is
   not closed.
+
+## P5-05-04-02-F Final Review Gate
+
+- [x] Direct-upgrade Fixture is function-scoped and independently prepared at
+  empty `0001_baseline`.
+- [x] R31 explicitly revalidates identity, revision, and no business tables
+  before its upgrade path.
+- [x] R31 Schema Snapshot covers all required catalog objects and semantics,
+  is deterministic, and excludes business data.
+- [x] Failure results are checked through a fresh Connection, including
+  revision, SQLSTATE, constraint identity, unchanged schema, and retained
+  invalid data.
+- [x] Offline unit tests cover preparation, ordering, and catalog drift.
+- [ ] PostgreSQL Retry 3 remains `NOT_VERIFIED`; P5-05-04 is not closed.

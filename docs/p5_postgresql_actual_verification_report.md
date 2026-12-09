@@ -98,3 +98,15 @@ modified. The temporary container was absent after cleanup verification.
 The previous attempt's `0005 → 0006` version-width failure and this retry's
 downstream failures are both retained in the working evidence; the migration
 package is not being altered in this task to reconcile them.
+
+## P5-05-04-02-F offline review boundary
+
+F fixes are offline-only and do not revise the historical PostgreSQL failures
+above. The direct-upgrade Fixture is now function-scoped and explicitly
+prepares an identity-verified empty `0001_baseline` before each use. R31 also
+repeats that preparation before the `0010` setup. Its failure assertion now
+uses a complete normalized, catalog-only Schema Snapshot read through a fresh
+Connection after the failed `0011` upgrade.
+
+No PostgreSQL retry was run for F. PostgreSQL Integration remains
+`NOT_VERIFIED`; P5-05-04 remains `NOT_CLOSED`.

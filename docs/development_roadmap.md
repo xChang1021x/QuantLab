@@ -211,3 +211,9 @@ catalog parity, the 28-field finite-NUMERIC matrix, nullable regressions, and
 atomic 0011 migration-boundary tests. PostgreSQL 17 verification remains
 `NOT_VERIFIED`; P5-05-04 remains open. The next authorized action is a human-
 approved PostgreSQL verification retry, not P5-05-05 implementation.
+
+## P5-05-04-02-F Final Review Fixes
+
+R31 Fixture lifecycle isolation and complete atomicity Schema Snapshot checks
+are complete for offline scope. PostgreSQL Retry 3 remains `NOT_VERIFIED` and
+requires human authorization. P5-05-04 remains open; do not begin P5-05-05.

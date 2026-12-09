@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,10 +16,13 @@ from tests.integration.p5_postgresql_support import (
     MUST_TABLES,
     _verify_identity,
     current_revision,
+    normalized_schema_description,
+    prepare_verified_baseline,
     public_tables,
     run_downgrade,
     run_upgrade,
     schema_fingerprint,
+    stable_schema_snapshot,
 )
 from tests.integration.test_p5_postgresql_schema_constraints import NOW, _seed_core
 
@@ -48,44 +53,30 @@ def _tables_through(revision: str) -> set[str]:
     }
 
 
-def _catalog_snapshot(connection) -> dict[str, frozenset[tuple[str, ...]]]:
-    """Capture object identity needed for the isolated 0011 boundary."""
+def _catalog_snapshot(connection) -> dict[str, object]:
+    """Capture the complete normalized catalog without reading business rows."""
 
-    checks = frozenset(
-        tuple(row)
-        for row in connection.execute(
-            text(
-                "SELECT n.nspname, t.relname, c.conname, c.contype "
-                "FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
-                "JOIN pg_namespace n ON n.oid = t.relnamespace "
-                "WHERE n.nspname = 'public' AND c.contype = 'c'"
-            )
-        )
-    )
-    indexes = frozenset(
-        tuple(row)
-        for row in connection.execute(
-            text(
-                "SELECT n.nspname, t.relname, i.relname, x.indisunique "
-                "FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid "
-                "JOIN pg_class t ON t.oid = x.indrelid "
-                "JOIN pg_namespace n ON n.oid = t.relnamespace "
-                "WHERE n.nspname = 'public'"
-            )
-        )
-    )
+    return stable_schema_snapshot(normalized_schema_description(connection))
+
+
+def _check_identity(snapshot: dict[str, object]) -> set[tuple[str, str, str, bool]]:
     return {
-        "tables": frozenset(
-            (table,)
-            for table in connection.execute(
-                text(
-                    "SELECT table_name FROM information_schema.tables "
-                    "WHERE table_schema = 'public' AND table_name <> 'alembic_version'"
-                )
-            ).scalars()
-        ),
-        "checks": checks,
-        "indexes": indexes,
+        (
+            table_name,
+            str(check["name"]),
+            str(check["expression"]),
+            bool(check["validated"]),
+        )
+        for table_name, raw_table in snapshot.items()
+        for check in cast(dict[str, Any], raw_table)["check_constraints"]
+    }
+
+
+def _index_identity(snapshot: dict[str, object]) -> set[tuple[str, str]]:
+    return {
+        (table_name, str(index["name"]))
+        for table_name, raw_table in snapshot.items()
+        for index in cast(dict[str, Any], raw_table)["indexes"]
     }
 
 
@@ -171,11 +162,11 @@ def test_postgresql_0011_independent_upgrade_downgrade_boundary(
         after = _catalog_snapshot(connection)
         first_head_fingerprint = schema_fingerprint(connection)
     finite_names = {item[2] for item in MIGRATION_FINITE_NUMERIC_CHECKS}
-    added_checks = after["checks"] - before["checks"]
+    added_checks = _check_identity(after) - _check_identity(before)
     assert len(added_checks) == 28
-    assert {item[2] for item in added_checks} == finite_names
-    assert after["tables"] == before["tables"]
-    assert after["indexes"] == before["indexes"]
+    assert {item[1] for item in added_checks} == finite_names
+    assert set(after) == set(before)
+    assert _index_identity(after) == _index_identity(before)
 
     run_downgrade(empty_migration_database, "0010_operational_indexes")
     with empty_migration_database.connect() as connection:
@@ -190,6 +181,10 @@ def test_postgresql_0011_rejects_existing_nonfinite_data_atomically(
 ) -> None:
     """Existing 0010 data makes the whole 0011 transaction fail closed."""
 
+    prepare_verified_baseline(
+        direct_upgrade_database,
+        environment_name="QUANTLAB_P5_TEST_DIRECT_DATABASE_URL",
+    )
     for revision in REVISION_CHAIN[1:-1]:
         run_upgrade(
             direct_upgrade_database,
@@ -232,9 +227,8 @@ def test_postgresql_0011_rejects_existing_nonfinite_data_atomically(
             ).scalar_one()
             == "NaN"
         )
-        assert (
-            connection.execute(
-                text("SELECT count(*) FROM pg_constraint WHERE conname LIKE '%_finite'")
-            ).scalar_one()
-            == 0
+        assert not any(
+            check["name"].endswith("_finite")
+            for raw_table in _catalog_snapshot(connection).values()
+            for check in cast(dict[str, Any], raw_table)["check_constraints"]
         )

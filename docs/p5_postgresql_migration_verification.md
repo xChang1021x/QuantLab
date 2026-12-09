@@ -242,3 +242,16 @@ NUMERIC matrix, independent NULL cases, the 0010↔0011 boundary, and atomic
 invalid-data migration behavior are covered by code and tests. No PostgreSQL 17
 run was performed; corrected integration remains `NOT_VERIFIED`. Earlier
 PostgreSQL failures remain historical evidence.
+
+## P5-05-04-02-F final offline review
+
+R31-A is isolated by a function-scoped direct-database Fixture and an explicit
+identity-checked reset to empty `0001_baseline` before each direct-upgrade use.
+R31 repeats the preparation itself, so it does not depend on test order or a
+previous head upgrade.
+
+R31-B now compares a canonical, catalog-only normalized Schema Snapshot with
+columns/types/precision, nullability/defaults, PK/FK/unique objects, CHECK
+validation, and complete index properties. The failed migration result is
+read through a fresh Connection. No PostgreSQL run occurred for F; integration
+remains `NOT_VERIFIED` and P5-05-04 remains `NOT_CLOSED`.
