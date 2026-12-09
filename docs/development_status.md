@@ -1104,6 +1104,25 @@ changed. P5-05-04-02-D is `COMPLETED`; P5-05-04-02-B remains `FAILED`;
 P5-05-04 remains `NOT_CLOSED`; P5-05-05 is `NOT_STARTED`; Live Trading remains
 `DISABLED`.
 
+## P5-05-04-02-E corrective migration and fixture fixes
+
+Implemented for offline scope: `0011_numeric_finite_checks` is now the Alembic
+head, with exactly 28 fixed finite-value checks mirrored by ORM metadata. The
+parity normalizer now handles semantic PostgreSQL/SQLAlchemy differences and
+compares all explicit indexes. R25 and R26 fixtures now isolate the intended
+unique constraints. The 0001–0010 migration hash inventory was captured before
+the change and no historical revision was modified.
+
+Offline Alembic, ORM, harness, and fixture evidence is complete. Docker was not
+started and no real PostgreSQL migration was run, so corrected PostgreSQL
+schema parity and finite-value enforcement are `NOT_VERIFIED`.
+
+P5-05-04-02-E: `COMPLETED_FOR_OFFLINE_SCOPE`; Alembic head:
+`0011_numeric_finite_checks`; R23–R26: `COMPLETED_FOR_OFFLINE_SCOPE`;
+P5-05-04-02-B Retry 3: `NOT_STARTED`; P5-05-04: `NOT_CLOSED`;
+P5-05-05: `NOT_STARTED`; Durable Account Transaction Integration:
+`NOT_VERIFIED`; Live Trading: `DISABLED`.
+
 ## P5-05-04-02-C Revision ID length correction
 
 方案 A was implemented on the current branch after the PostgreSQL 17
@@ -1121,3 +1140,11 @@ actual online verification remains `NOT_VERIFIED` pending that rerun.
 P5-05-04-02-C: `IMPLEMENTED_PENDING_VALIDATION`; P5-05-04 remains
 `NOT_CLOSED`; P5-05-05 remains `NOT_STARTED`; Live Trading remains
 `DISABLED`.
+
+## Current recovery position after P5-05-04-02-E
+
+The later corrective package supersedes the historical C pending note for the
+current branch: `0011_numeric_finite_checks` is the offline Alembic head and
+R23–R26 are complete for offline scope. Corrected PostgreSQL verification is
+still `NOT_VERIFIED`; P5-05-04 remains `NOT_CLOSED`, P5-05-05 remains
+`NOT_STARTED`, and Live Trading remains `DISABLED`.

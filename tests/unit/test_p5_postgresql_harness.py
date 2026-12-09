@@ -320,7 +320,7 @@ def test_head_requirement_is_fail_closed() -> None:
 
 def test_schema_expression_normalization_handles_defaults_and_casts() -> None:
     assert support.normalize_sql_expression("CHECK ((currency = 'USD'::bpchar))") == (
-        "(currency = 'usd')"
+        "currency = 'USD'"
     )
     assert support.normalize_default_clause(DefaultClause(sql_text("0::bigint"))) == "0"
     assert support.normalize_default_clause(None) is None

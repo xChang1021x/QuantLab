@@ -12,7 +12,11 @@ from alembic.script import ScriptDirectory
 
 import backend.app.db.models  # noqa: F401  # register metadata for parity checks
 from backend.app.db.base import Base
-from backend.app.db.models.migration_plan import MIGRATION_INDEXES, MIGRATION_TABLES
+from backend.app.db.models.migration_plan import (
+    MIGRATION_FINITE_NUMERIC_CHECKS,
+    MIGRATION_INDEXES,
+    MIGRATION_TABLES,
+)
 
 ROOT = Path(__file__).parents[2]
 BASELINE_REVISION = "0001_baseline"
@@ -407,11 +411,11 @@ def test_revision_chain_is_single_head_and_baseline_is_preserved() -> None:
     """All revisions load into one linear chain rooted at the empty baseline."""
 
     script = _script()
-    assert script.get_heads() == ["0010_operational_indexes"]
+    assert script.get_heads() == ["0011_numeric_finite_checks"]
     revisions = {item.revision: item for item in script.walk_revisions()}
     assert revisions[BASELINE_REVISION].down_revision is None
-    assert len(revisions) == 10
-    current = "0010_operational_indexes"
+    assert len(revisions) == 11
+    current = "0011_numeric_finite_checks"
     visited: set[str] = set()
     while current is not None:
         assert current not in visited
@@ -534,7 +538,8 @@ def test_migration_and_orm_metadata_have_matching_columns_constraints_and_indexe
         table = _table_sql(sql, table_name)
         for constraint in orm_table.constraints:
             if constraint.name:
-                assert f"CONSTRAINT {constraint.name}" in table
+                target = sql if constraint.name.endswith("_finite") else table
+                assert f"CONSTRAINT {constraint.name}" in target
         for index in orm_table.indexes:
             assert index.name in sql
 
@@ -581,3 +586,32 @@ def test_migration_source_does_not_import_current_orm_or_create_metadata() -> No
         assert "Base.metadata" not in source
         assert "create_all" not in source
         assert "drop_all" not in source
+
+
+def test_finite_numeric_registry_is_fixed_and_emitted_by_0011() -> None:
+    """The corrective revision owns exactly the reviewed 28 numeric fields."""
+
+    assert len(MIGRATION_FINITE_NUMERIC_CHECKS) == 28
+    assert len({item[2] for item in MIGRATION_FINITE_NUMERIC_CHECKS}) == 28
+    sql = _offline("upgrade", "0010_operational_indexes:0011_numeric_finite_checks")
+    for _table, column, constraint_name, nullable in MIGRATION_FINITE_NUMERIC_CHECKS:
+        assert f"CONSTRAINT {constraint_name}" in sql
+        if nullable:
+            assert f"{column} IS NULL OR" in sql
+        else:
+            assert f"{column} NOT IN" in sql
+
+
+def test_orm_has_exactly_the_fixed_finite_numeric_registry() -> None:
+    """ORM metadata mirrors every corrective check without adding extras."""
+
+    actual = {
+        (table.name, constraint.name)
+        for table in Base.metadata.tables.values()
+        for constraint in table.constraints
+        if constraint.name and constraint.name.endswith("_finite")
+    }
+    expected = {
+        (table, name) for table, _column, name, _nullable in MIGRATION_FINITE_NUMERIC_CHECKS
+    }
+    assert actual == expected

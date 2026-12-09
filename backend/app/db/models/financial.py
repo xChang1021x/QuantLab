@@ -18,7 +18,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
-from backend.app.db.models.common import JSONB, financial_numeric, non_empty_check, utc_datetime
+from backend.app.db.models.common import (
+    JSONB,
+    financial_numeric,
+    finite_numeric_check,
+    non_empty_check,
+    utc_datetime,
+)
 
 
 class PaperFill(Base):
@@ -49,6 +55,10 @@ class PaperFill(Base):
         ),
         UniqueConstraint("account_id", "fill_id", name="uq_paper_fills_account_fill"),
         UniqueConstraint("order_id", name="uq_paper_fills_order_success"),
+        finite_numeric_check("reference_price", "ck_paper_fills_reference_price_finite"),
+        finite_numeric_check("execution_price", "ck_paper_fills_execution_price_finite"),
+        finite_numeric_check("quantity", "ck_paper_fills_quantity_finite"),
+        finite_numeric_check("commission", "ck_paper_fills_commission_finite"),
         CheckConstraint("quantity > 0", name="ck_paper_fills_quantity_positive"),
         CheckConstraint("reference_price > 0", name="ck_paper_fills_reference_price_positive"),
         CheckConstraint("execution_price > 0", name="ck_paper_fills_execution_price_positive"),
@@ -128,6 +138,20 @@ class PaperLedgerEntry(Base):
         UniqueConstraint("account_id", "ledger_entry_id", name="uq_ledger_account_entry"),
         UniqueConstraint("account_id", "ledger_sequence", name="uq_ledger_account_sequence"),
         UniqueConstraint("account_id", "idempotency_key", name="uq_ledger_account_idempotency"),
+        finite_numeric_check(
+            "quantity_delta", "ck_paper_ledger_entries_quantity_delta_finite"
+        ),
+        finite_numeric_check("cash_delta", "ck_paper_ledger_entries_cash_delta_finite"),
+        finite_numeric_check("fee_delta", "ck_paper_ledger_entries_fee_delta_finite"),
+        finite_numeric_check(
+            "realized_pnl_delta", "ck_paper_ledger_entries_realized_pnl_delta_finite"
+        ),
+        finite_numeric_check(
+            "cost_basis_delta", "ck_paper_ledger_entries_cost_basis_delta_finite"
+        ),
+        finite_numeric_check(
+            "sold_cost_basis", "ck_paper_ledger_entries_sold_cost_basis_finite", nullable=True
+        ),
         Index(
             "uq_ledger_one_opening_cash_per_account",
             "account_id",
@@ -201,6 +225,12 @@ class PaperAccountSnapshot(Base):
             ["account_id"], ["paper_accounts.account_id"], name="fk_snapshots_account"
         ),
         UniqueConstraint("account_id", "account_version", name="uq_snapshots_account_version"),
+        finite_numeric_check(
+            "cash_balance", "ck_paper_account_snapshots_cash_balance_finite"
+        ),
+        finite_numeric_check(
+            "total_reserved_cash", "ck_paper_account_snapshots_total_reserved_cash_finite"
+        ),
         CheckConstraint("account_version >= 0", name="ck_snapshots_account_version_nonnegative"),
         CheckConstraint("ledger_sequence >= 0", name="ck_snapshots_ledger_sequence_nonnegative"),
         CheckConstraint("cash_balance >= 0", name="ck_snapshots_cash_nonnegative"),
@@ -236,6 +266,9 @@ class PaperPosition(Base):
         ForeignKeyConstraint(
             ["instrument_id"], ["instruments.instrument_id"], name="fk_positions_instrument"
         ),
+        finite_numeric_check("quantity", "ck_paper_positions_quantity_finite"),
+        finite_numeric_check("reserved_quantity", "ck_paper_positions_reserved_quantity_finite"),
+        finite_numeric_check("cost_basis", "ck_paper_positions_cost_basis_finite"),
         CheckConstraint("quantity >= 0", name="ck_positions_quantity_nonnegative"),
         CheckConstraint("reserved_quantity >= 0", name="ck_positions_reserved_nonnegative"),
         CheckConstraint("reserved_quantity <= quantity", name="ck_positions_reserved_lte_quantity"),
@@ -274,6 +307,11 @@ class PaperStrategyPosition(Base):
             ["instruments.instrument_id"],
             name="fk_strategy_positions_instrument",
         ),
+        finite_numeric_check("quantity", "ck_paper_strategy_positions_quantity_finite"),
+        finite_numeric_check(
+            "reserved_quantity", "ck_paper_strategy_positions_reserved_quantity_finite"
+        ),
+        finite_numeric_check("cost_basis", "ck_paper_strategy_positions_cost_basis_finite"),
         CheckConstraint("quantity >= 0", name="ck_strategy_positions_quantity_nonnegative"),
         CheckConstraint(
             "reserved_quantity >= 0", name="ck_strategy_positions_reserved_nonnegative"

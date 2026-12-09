@@ -286,3 +286,20 @@ implementation.
 P5-05-04: `NOT_CLOSED`.
 P5-05-05: `NOT_STARTED`.
 Live Trading: `DISABLED`.
+
+## 9. P5-05-04-02-E corrective implementation
+
+The human-approved offline corrective scope is complete. A new independent
+revision `0011_numeric_finite_checks` adds the 28 fixed finite-value checks and
+the ORM metadata mirrors them. The parity harness now normalizes semantic
+equivalents and reports unknown explicit indexes. R25 and R26 use distinct
+identities so their negative assertions reach the intended unique rules.
+
+Historical migrations `0001`–`0010` were not modified; their pre-change SHA-256
+inventory was recorded before implementation. No Docker resource, PostgreSQL
+database, `.env`, Volume, P4 code, or production database was touched.
+
+P5-05-04-02-E is `COMPLETED_FOR_OFFLINE_SCOPE`. Alembic head is
+`0011_numeric_finite_checks`. Corrected PostgreSQL verification is
+`NOT_VERIFIED`; P5-05-04 remains `NOT_CLOSED` and P5-05-05 remains
+`NOT_STARTED`.

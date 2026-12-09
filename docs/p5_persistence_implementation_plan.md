@@ -567,3 +567,13 @@ The current machine cannot connect to Docker Desktop's Linux Engine, so the
 actual PostgreSQL migration, schema parity, SQLSTATE, NUMERIC, rollback,
 downgrade and re-upgrade evidence remains `NOT_VERIFIED`. See
 `docs/p5_postgresql_migration_verification.md`.
+
+## P5-05-04-02-E corrective migration gate
+
+The offline corrective package adds `0011_numeric_finite_checks`, synchronizes
+28 ORM finite-value checks, corrects R25/R26 fixture identities, and strengthens
+schema parity normalization. It does not alter the approved persistence
+transaction plan, ledger authority, precision policy, or recovery semantics.
+The corrected head must be verified against PostgreSQL 17 in a separately
+authorized run before P5-05-04 can close. P5-05-05 remains blocked until that
+verification gate is resolved.

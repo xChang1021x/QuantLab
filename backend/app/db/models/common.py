@@ -32,12 +32,27 @@ def non_empty_check(column: str, name: str) -> CheckConstraint:
     return CheckConstraint(f"length(trim({column})) > 0", name=name)
 
 
+def finite_numeric_check(column: str, name: str, *, nullable: bool = False) -> CheckConstraint:
+    """Reject PostgreSQL NUMERIC NaN and infinity values.
+
+    Nullable financial columns retain their existing NULL semantics while
+    rejecting all non-finite numeric sentinels.
+    """
+
+    finite_values = "'NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric"
+    expression = f"{column} IS NULL OR {column} NOT IN ({finite_values})" if nullable else (
+        f"{column} NOT IN ({finite_values})"
+    )
+    return CheckConstraint(expression, name=name)
+
+
 __all__ = [
     "BigInteger",
     "JSONB",
     "Text",
     "bps_numeric",
     "financial_numeric",
+    "finite_numeric_check",
     "non_empty_check",
     "utc_datetime",
 ]

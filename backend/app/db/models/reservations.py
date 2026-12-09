@@ -16,7 +16,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
-from backend.app.db.models.common import financial_numeric, non_empty_check, utc_datetime
+from backend.app.db.models.common import (
+    financial_numeric,
+    finite_numeric_check,
+    non_empty_check,
+    utc_datetime,
+)
 
 
 class PaperCashReservation(Base):
@@ -38,6 +43,12 @@ class PaperCashReservation(Base):
             ["account_id", "strategy_run_id"],
             ["strategy_runs.account_id", "strategy_runs.strategy_run_id"],
             name="fk_cash_reservations_account_strategy_run",
+        ),
+        finite_numeric_check(
+            "original_amount", "ck_paper_cash_reservations_original_amount_finite"
+        ),
+        finite_numeric_check(
+            "remaining_amount", "ck_paper_cash_reservations_remaining_amount_finite"
         ),
         UniqueConstraint("account_id", "order_id", name="uq_cash_reservations_account_order"),
         CheckConstraint("original_amount > 0", name="ck_cash_reservations_original_positive"),
@@ -100,6 +111,12 @@ class PaperPositionReservation(Base):
             ["account_id", "strategy_run_id"],
             ["strategy_runs.account_id", "strategy_runs.strategy_run_id"],
             name="fk_position_reservations_account_strategy_run",
+        ),
+        finite_numeric_check(
+            "original_quantity", "ck_paper_position_reservations_original_quantity_finite"
+        ),
+        finite_numeric_check(
+            "remaining_quantity", "ck_paper_position_reservations_remaining_quantity_finite"
         ),
         UniqueConstraint("account_id", "order_id", name="uq_position_reservations_account_order"),
         CheckConstraint("original_quantity > 0", name="ck_position_reservations_original_positive"),

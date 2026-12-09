@@ -180,6 +180,20 @@ the remove exit code, and proves the container is absent afterward.
 These are offline-scope changes only. No Docker container or PostgreSQL
 migration was run for this review.
 
+## P5-05-04-02-E corrective implementation
+
+The approved corrective offline scope is implemented. The chain now has head
+`0011_numeric_finite_checks`, which follows unchanged revisions `0001`–`0010`
+and adds 28 finite-value checks. Schema parity normalization now preserves
+literal case, canonicalizes equivalent PostgreSQL/SQLAlchemy expressions and
+types, and compares all explicit indexes rather than a fixed index-name list.
+The R25 Opening Cash and R26 Runtime Checkpoint fixtures isolate their intended
+unique constraints.
+
+This is not actual PostgreSQL evidence: Docker was not started and no online
+Alembic command was executed. Corrected PostgreSQL schema parity, NUMERIC
+rejection, and SQLSTATE evidence remain `NOT_VERIFIED`.
+
 ## P5-05-04-02-B actual verification attempt
 
 The retry reached real PostgreSQL 17, but the online migration failed at
@@ -210,3 +224,12 @@ intended unique rules and produced the expected SQLSTATE/diagnostic names.
 No implementation, ORM change or historical Migration change was performed.
 P5-05-04-02-D analysis is complete and awaits human approval before corrective
 implementation.
+
+## Current position after P5-05-04-02-E
+
+The historical D text above is retained as evidence. It is superseded for the
+current branch by the offline corrective implementation: head
+`0011_numeric_finite_checks`, 28 ORM/migration finite checks, corrected R25/R26
+fixtures, and semantic schema normalization are complete for offline scope.
+Docker was not started and corrected PostgreSQL parity remains `NOT_VERIFIED`.
+P5-05-04 is `NOT_CLOSED`; P5-05-05 is `NOT_STARTED`.

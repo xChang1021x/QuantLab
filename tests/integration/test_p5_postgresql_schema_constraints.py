@@ -514,7 +514,7 @@ def test_fill_and_ledger_identity_constraints(p5_connection) -> None:
         p5_connection,
         "INSERT INTO paper_ledger_entries VALUES "
         "('ledger-opening-2', 'acct-1', 'opening_cash', NULL, NULL, NULL, NULL, 0, 1000, "
-        "0, 0, 0, NULL, 'decimal-v1', :now, :now, 0, 2, 'opening-2')",
+        "0, 0, 0, NULL, 'decimal-v1', :now, :now, 0, 3, 'opening-2')",
         {"now": NOW},
         "uq_ledger_one_opening_cash_per_account",
         sqlstate="23505",
@@ -607,7 +607,7 @@ def test_runtime_checkpoint_history_and_watermark_constraints(p5_connection) -> 
     assert_integrity_failure(
         p5_connection,
         "INSERT INTO strategy_runtime_checkpoints VALUES "
-        "('checkpoint-2', 'acct-1', 'run-1', 'strategy-v1', 'contract-v1', 1, 'event-1', "
+        "('checkpoint-3', 'acct-1', 'run-1', 'strategy-v1', 'contract-v1', 1, 'event-1', "
         "'provider', 'inst-1', 'event-1', 1, :available, :processing, 'session-1', "
         "'context-2', 0, :now)",
         {"available": NOW, "processing": NOW, "now": NOW},

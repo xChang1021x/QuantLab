@@ -17,6 +17,7 @@ account, order, Fill or Ledger business facts are seeded.
   -> 0008_ledger_projections
   -> 0009_attempts_recovery
   -> 0010_operational_indexes
+  -> 0011_numeric_finite_checks
 ```
 
 The chain has one head, preserves the unchanged empty `0001_baseline`, and
@@ -33,6 +34,7 @@ contains the 22 MUST tables exactly once:
 | 0008 | paper_ledger_entries, paper_account_snapshots, paper_positions, paper_strategy_positions |
 | 0009 | paper_command_attempt_events, recovery_checkpoints, strategy_runtime_checkpoints |
 | 0010 | Reviewed operational indexes and the Opening Cash partial unique index |
+| 0011 | Finite-value checks for reviewed financial NUMERIC fields |
 
 All current FK parents are created before their children. No deferred FK is
 needed. Account gate owner IDs intentionally remain service/locked-transaction
@@ -61,6 +63,12 @@ check constraints directly. NUMERIC financial values use `NUMERIC(38,10)`;
 timestamps use `TIMESTAMP WITH TIME ZONE`; provider and audit payloads use
 PostgreSQL `JSONB`. `0010` creates the reviewed indexes, including the partial
 unique index allowing one `opening_cash` fact per account.
+
+`0011_numeric_finite_checks` adds exactly 28 named checks for financial
+`NUMERIC(38,10)` columns. Four nullable fields allow NULL but reject
+`NaN`/infinity; all other reviewed numeric fields reject all three non-finite
+sentinels. The revision is independent of ORM inspection and has no table
+ownership.
 
 Downgrades remove objects in reverse dependency order without `DROP CASCADE`,
 TRUNCATE, DELETE, role changes or schema/database removal. Downgrade support

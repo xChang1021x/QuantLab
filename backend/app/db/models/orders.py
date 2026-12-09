@@ -16,7 +16,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
-from backend.app.db.models.common import JSONB, financial_numeric, non_empty_check, utc_datetime
+from backend.app.db.models.common import (
+    JSONB,
+    financial_numeric,
+    finite_numeric_check,
+    non_empty_check,
+    utc_datetime,
+)
 
 
 class PaperOrder(Base):
@@ -41,6 +47,7 @@ class PaperOrder(Base):
         UniqueConstraint(
             "account_id", "accepted_sequence", name="uq_paper_orders_account_accept_sequence"
         ),
+        finite_numeric_check("quantity", "ck_paper_orders_quantity_finite"),
         CheckConstraint("quantity > 0", name="ck_paper_orders_quantity_positive"),
         CheckConstraint("order_type = 'market'", name="ck_paper_orders_market_only"),
         CheckConstraint(

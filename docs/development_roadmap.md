@@ -131,6 +131,12 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-05-08 | UNKNOWN reconciliation and State-only recovery | Pending P5-05-07 |
 | P5-05-09 | PostgreSQL integration and concurrency tests | Pending P5-05-08 |
 | P5-05-10 | Final persistence acceptance | Pending P5-05-09 |
+
+P5-05-04-02-E corrective migration and fixture fixes are complete for offline
+scope. The Alembic head is `0011_numeric_finite_checks`; PostgreSQL 17
+enforcement and corrected schema parity remain `NOT_VERIFIED`. P5-05-04 is not
+closed and P5-05-05 must not start until the separately authorized integration
+gate is completed.
 | P5-06 | Continuous strategy runtime and recovery | Planned |
 | P5-07 | API, WebSocket and paper workbench | Planned |
 | P5-08 | End-to-end Paper Trading acceptance | Planned |

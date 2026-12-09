@@ -233,3 +233,11 @@ evidence and Decimal NUMERIC boundary tests. The executable resource script is
 implemented but was not run because Docker Engine is unavailable. Actual
 PostgreSQL evidence remains `NOT_VERIFIED`; P5-05-04-02-B is the next
 authorized execution package and P5-05-05 remains not started.
+
+## P5-05-04-02-E corrective migration
+
+The offline corrective package adds the independent `0011_numeric_finite_checks`
+revision, synchronizes 28 ORM finite-value checks, corrects the two diagnostic
+fixtures, and strengthens schema parity normalization. It does not claim
+PostgreSQL enforcement. The next gate is a separately authorized PostgreSQL 17
+verification of the corrected head; P5-05-05 must not start before that gate.

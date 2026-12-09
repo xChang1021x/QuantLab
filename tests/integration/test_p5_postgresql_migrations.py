@@ -29,6 +29,7 @@ REVISION_CHAIN = (
     "0008_ledger_projections",
     "0009_attempts_recovery",
     "0010_operational_indexes",
+    "0011_numeric_finite_checks",
 )
 
 
@@ -79,7 +80,7 @@ def test_postgresql_upgrade_downgrade_and_reupgrade(empty_migration_database) ->
 
     run_upgrade(empty_migration_database, "head")
     with empty_migration_database.connect() as connection:
-        assert current_revision(connection) == "0010_operational_indexes"
+        assert current_revision(connection) == "0011_numeric_finite_checks"
         assert schema_fingerprint(connection) == first_fingerprint
 
 
@@ -88,9 +89,9 @@ def test_postgresql_alembic_version_is_single_head(migrated_head_database) -> No
 
     with migrated_head_database.connect() as connection:
         _verify_identity(connection)
-        assert current_revision(connection) == "0010_operational_indexes"
+        assert current_revision(connection) == "0011_numeric_finite_checks"
         versions = connection.execute(text("SELECT version_num FROM alembic_version")).all()
-        assert versions == [("0010_operational_indexes",)]
+        assert versions == [("0011_numeric_finite_checks",)]
 
 
 def test_postgresql_direct_upgrade_matches_lifecycle(
@@ -107,6 +108,6 @@ def test_postgresql_direct_upgrade_matches_lifecycle(
     )
     with direct_upgrade_database.connect() as direct_connection:
         _verify_identity(direct_connection, environment_name="QUANTLAB_P5_TEST_DIRECT_DATABASE_URL")
-        assert current_revision(direct_connection) == "0010_operational_indexes"
+        assert current_revision(direct_connection) == "0011_numeric_finite_checks"
         assert public_tables(direct_connection) == MUST_TABLES
         assert schema_fingerprint(direct_connection) == lifecycle_fingerprint

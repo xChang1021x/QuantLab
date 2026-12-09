@@ -16,7 +16,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
-from backend.app.db.models.common import JSONB, financial_numeric, non_empty_check, utc_datetime
+from backend.app.db.models.common import (
+    JSONB,
+    financial_numeric,
+    finite_numeric_check,
+    non_empty_check,
+    utc_datetime,
+)
 
 
 class RiskDecision(Base):
@@ -68,6 +74,11 @@ class RiskDecision(Base):
             "execution_price IS NULL OR execution_price > 0",
             name="ck_risk_decisions_execution_price",
         ),
+        finite_numeric_check("quantity", "ck_risk_decisions_quantity_finite", nullable=True),
+        finite_numeric_check(
+            "execution_price", "ck_risk_decisions_execution_price_finite", nullable=True
+        ),
+        finite_numeric_check("notional", "ck_risk_decisions_notional_finite", nullable=True),
         CheckConstraint(
             "status <> 'approved' OR "
             "(session_id IS NOT NULL AND input_snapshot IS NOT NULL "

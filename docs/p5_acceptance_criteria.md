@@ -537,3 +537,18 @@ The following implementation and verification gates remain open:
 - [ ] PostgreSQL 17 upgrade through 0010, downgrade/re-upgrade, direct upgrade,
   schema parity, constraints, NUMERIC and verified cleanup are rerun. The
   previous B failure is historical and is not counted as a pass.
+
+## P5-05-04-02-E Corrective Migration
+
+- [x] Historical migrations `0001`–`0010` remain unchanged and the single head
+  is `0011_numeric_finite_checks`.
+- [x] The fixed financial NUMERIC inventory contains exactly 28 fields and
+  ORM metadata contains the same named finite-value checks.
+- [x] Four nullable fields preserve NULL while rejecting `NaN` and infinity;
+  non-null fields reject all three non-finite numeric sentinels.
+- [x] Schema normalization compares semantic types, defaults, CHECK
+  expressions, generated PK names, and all explicit index properties.
+- [x] Opening Cash and Runtime Checkpoint negative fixtures isolate their
+  intended constraints.
+- [ ] Corrected PostgreSQL 17 upgrade, finite-value enforcement and live schema
+  parity remain `NOT_VERIFIED`; P5-05-04 is not closed.

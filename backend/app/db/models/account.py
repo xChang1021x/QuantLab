@@ -18,7 +18,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import Base
-from backend.app.db.models.common import JSONB, financial_numeric, non_empty_check, utc_datetime
+from backend.app.db.models.common import (
+    JSONB,
+    financial_numeric,
+    finite_numeric_check,
+    non_empty_check,
+    utc_datetime,
+)
 
 
 class PaperAccount(Base):
@@ -27,6 +33,10 @@ class PaperAccount(Base):
     __tablename__ = "paper_accounts"
     __table_args__ = (
         CheckConstraint("currency = 'USD'", name="ck_paper_accounts_usd"),
+        finite_numeric_check("cash_balance", "ck_paper_accounts_cash_balance_finite"),
+        finite_numeric_check(
+            "total_reserved_cash", "ck_paper_accounts_total_reserved_cash_finite"
+        ),
         CheckConstraint("cash_balance >= 0", name="ck_paper_accounts_cash_nonnegative"),
         CheckConstraint(
             "total_reserved_cash >= 0", name="ck_paper_accounts_reserved_cash_nonnegative"

@@ -18,7 +18,7 @@ from sqlalchemy import Connection, Engine, create_engine, inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.app.db.models.migration_plan import MIGRATION_INDEXES, MIGRATION_TABLES
+from backend.app.db.models.migration_plan import MIGRATION_TABLES
 
 ROOT = Path(__file__).parents[2]
 TEST_DATABASE_ENV = "QUANTLAB_P5_TEST_DATABASE_URL"
@@ -281,7 +281,7 @@ def reset_to_baseline(engine: Engine, environment_name: str = TEST_DATABASE_ENV)
 def require_migration_head(connection: Connection) -> None:
     """Fail closed when a head-prepared fixture does not actually reach head."""
 
-    if current_revision(connection) != "0010_operational_indexes":
+    if current_revision(connection) != "0011_numeric_finite_checks":
         raise HarnessSecurityError("head fixture did not reach the approved migration head")
 
 
@@ -402,12 +402,79 @@ def normalize_sql_expression(expression: object | None) -> str | None:
 
     if expression is None:
         return None
-    normalized = re.sub(r"\s+", " ", str(expression).strip()).lower()
-    normalized = re.sub(r"\s*::\s*[a-z_][a-z0-9_]*(?:\s*\[\])?", "", normalized)
-    normalized = re.sub(r"\bcheck\s*\(", "", normalized)
-    if normalized.endswith(")"):
-        normalized = normalized[:-1].rstrip()
-    return normalized
+    raw = str(expression).strip()
+    had_check_wrapper = re.match(r"^\s*check\s*\(", raw, flags=re.I) is not None
+    raw = re.sub(r"^\s*check\s*\(", "", raw, count=1, flags=re.I)
+    if had_check_wrapper and raw.endswith(")"):
+        raw = raw[:-1]
+
+    # PostgreSQL emits casts and keywords in a form that differs from the
+    # SQLAlchemy source expression. Tokenize quoted literals so normalization
+    # never changes case-sensitive payload values.
+    tokens = re.split(r"('(?:''|[^'])*')", raw)
+    for index in range(0, len(tokens), 2):
+        token = tokens[index]
+        token = re.sub(r"\s*::\s*[a-z_][a-z0-9_]*(?:\s*\[\])?", "", token, flags=re.I)
+        token = re.sub(r"\bTRIM\s*\(\s*BOTH\s+FROM\s+", "trim(", token, flags=re.I)
+        tokens[index] = token.lower()
+    normalized = "".join(tokens)
+    normalized = re.sub(
+        r"(\(?[a-z_][a-z0-9_.]*\)?)\s*=\s*any\s*\(*\s*array\s*\[([^\]]*)\]\s*\)",
+        r"\1 in (\2)",
+        normalized,
+        flags=re.I,
+    )
+    normalized = re.sub(r"\s*,\s*", ",", normalized)
+    normalized = re.sub(r"\s*([()])\s*", r"\1", normalized)
+    tokens = re.split(r"('(?:''|[^'])*')", normalized)
+    for index in range(0, len(tokens), 2):
+        token = tokens[index]
+        for keyword in ("and", "or", "in", "is", "not", "null"):
+            token = re.sub(rf"(?<![a-z0-9_]){keyword}(?![a-z0-9_])", f" {keyword} ", token)
+        token = re.sub(r"\s*(<>|<=|>=|=)\s*", r" \1 ", token)
+        tokens[index] = token
+    normalized = re.sub(r"\s+", " ", "".join(tokens)).strip()
+
+    def strip_outer(value: str) -> str:
+        while value.startswith("(") and value.endswith(")"):
+            depth = 0
+            quoted = False
+            enclosed = True
+            for position, character in enumerate(value):
+                if character == "'":
+                    quoted = not quoted
+                elif not quoted and character == "(":
+                    depth += 1
+                elif not quoted and character == ")":
+                    depth -= 1
+                    if depth == 0 and position != len(value) - 1:
+                        enclosed = False
+                        break
+            if not enclosed:
+                break
+            value = value[1:-1].strip()
+        return value
+
+    normalized = re.sub(
+        r"\(\s*([a-z_][a-z0-9_.]*\s+is\s+(?:not\s+)?null)\s*\)",
+        r"\1",
+        normalized,
+    )
+    normalized = re.sub(
+        r"\(\s*([a-z_][a-z0-9_.]*\s+not\s+in\s+\([^()]*\))\s*\)",
+        r"\1",
+        normalized,
+    )
+    normalized = re.sub(
+        r"(?<![a-z0-9_])\(([a-z_][a-z0-9_.]*)\)", r"\1", normalized
+    )
+    if " in (" in normalized and not normalized.endswith(")"):
+        normalized += ")"
+    open_count = normalized.count("(")
+    close_count = normalized.count(")")
+    if close_count > open_count and normalized.endswith(")"):
+        normalized = normalized[: -(close_count - open_count)]
+    return strip_outer(normalized)
 
 
 def normalize_default_clause(default: object | None) -> str | None:
@@ -419,8 +486,11 @@ def normalize_default_clause(default: object | None) -> str | None:
 
 
 def _type_description(column_type: object) -> dict[str, object | None]:
+    type_name = re.sub(r"\s+", "", str(column_type).upper())
+    if type_name == "DATETIME" and bool(getattr(column_type, "timezone", False)):
+        type_name = "TIMESTAMPWITHTIMEZONE"
     return {
-        "type": re.sub(r"\s+", "", str(column_type).upper()),
+        "type": type_name,
         "precision": getattr(column_type, "precision", None),
         "scale": getattr(column_type, "scale", None),
         "length": getattr(column_type, "length", None),
@@ -432,29 +502,34 @@ def _normalized_index_details(connection: Connection, table_name: str) -> list[d
 
     rows = connection.execute(
         text(
-            "SELECT idx.relname AS name, i.indisunique, "
+            "SELECT idx.relname AS name, am.amname AS method, i.indisunique, "
+            "EXISTS (SELECT 1 FROM pg_constraint c "
+            "WHERE c.conindid = i.indexrelid AND c.contype IN ('p', 'u')) "
+            "AS constraint_backing, "
             "pg_get_expr(i.indpred, i.indrelid) AS predicate, "
             "array_agg(pg_get_indexdef(i.indexrelid, key_no, true) "
             "ORDER BY key_no) AS keys "
             "FROM pg_index i "
             "JOIN pg_class idx ON idx.oid = i.indexrelid "
+            "JOIN pg_am am ON am.oid = idx.relam "
             "JOIN pg_class tbl ON tbl.oid = i.indrelid "
             "JOIN pg_namespace ns ON ns.oid = tbl.relnamespace "
             "CROSS JOIN LATERAL generate_series(1, i.indnkeyatts) AS keys(key_no) "
             "WHERE ns.nspname = 'public' AND tbl.relname = :table_name "
-            "GROUP BY idx.relname, i.indisunique, i.indpred, i.indrelid"
+            "GROUP BY idx.relname, am.amname, i.indisunique, i.indexrelid, i.indpred, i.indrelid"
         ),
         {"table_name": table_name},
     ).mappings()
     return [
         {
             "name": row["name"],
+            "method": row["method"],
             "keys": [normalize_sql_expression(key) for key in (row["keys"] or [])],
             "unique": bool(row["indisunique"]),
             "predicate": normalize_sql_expression(row["predicate"]),
         }
         for row in rows
-        if row["name"] in MIGRATION_INDEXES["0010"]
+        if not row["constraint_backing"]
     ]
 
 
@@ -503,7 +578,7 @@ def normalized_schema_description(connection: Connection) -> dict[str, object]:
         inventory[table_name] = {
             "columns": sorted(columns, key=lambda item: str(item["name"])),
             "primary_key": {
-                "name": pk.get("name"),
+                "name": None if pk.get("name") == f"{table_name}_pkey" else pk.get("name"),
                 "columns": tuple(pk.get("constrained_columns") or ()),
             },
             "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
@@ -570,8 +645,9 @@ def normalized_orm_schema_description() -> dict[str, object]:
             indexes.append(
                 {
                     "name": index.name,
+                    "method": postgresql_options.get("using", "btree"),
                     "keys": [
-                        normalize_sql_expression(getattr(expression, "name", expression))
+                        normalize_sql_expression(str(expression))
                         for expression in index.expressions
                     ],
                     "unique": bool(index.unique),
@@ -581,7 +657,7 @@ def normalized_orm_schema_description() -> dict[str, object]:
         inventory[table_name] = {
             "columns": sorted(columns, key=lambda item: str(item["name"])),
             "primary_key": {
-                "name": table.primary_key.name,
+                "name": None,
                 "columns": tuple(column.name for column in table.primary_key.columns),
             },
             "foreign_keys": sorted(foreign_keys, key=lambda item: str(item["name"])),
