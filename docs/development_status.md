@@ -3,15 +3,13 @@
 ## Current position
 
 - Current phase: P5 — Paper Trading.
-- Current task: P5-05-04-02-A PostgreSQL Integration Harness review fixes
-  implemented;
-  actual PostgreSQL verification is `NOT_VERIFIED` because Docker Engine is
-  unavailable.
+- Current task: P5-05-04-02-B Retry 3 PostgreSQL 17 actual verification
+  completed for the approved migration Harness scope.
 - Completed: P5-05-01 Persistence Design Review; P5-05-02 Technical Decision
   Review; P5-05-02 Final Decision Review Fixes; P5-05-02 Final Freeze;
   P5-05-03 static ORM scope.
 - ORM Models: `STATIC_SCOPE_COMPLETE`.
-- PostgreSQL Integration: `NOT_VERIFIED`.
+- PostgreSQL Integration: `VERIFIED_FOR_RETRY_3_SCOPE`.
 - Live Trading: `DISABLED`.
 - Working branch: `codex/p5-01-paper-trading-architecture`.
 - P4 design baseline: `docs/backtesting_contracts.md`, plus TD-021 through
@@ -1177,3 +1175,17 @@ F validation did not start Docker or PostgreSQL. Current position:
 `P5-05-04-02-F COMPLETED_FOR_OFFLINE_SCOPE`; PostgreSQL Integration
 `NOT_VERIFIED`; P5-05-04 `NOT_CLOSED`; P5-05-05 `NOT_STARTED`; Live Trading
 `DISABLED`.
+
+## P5-05-04-02-B Retry 3
+
+Actual PostgreSQL 17 verification completed through the existing isolated
+Harness. The migration/schema suite passed with `54 passed, 443 deselected, 2
+warnings`; targeted Schema Parity passed independently. R31 lifecycle
+preparation, complete catalog snapshot, numeric matrix, constraint behavior,
+rollback evidence and cleanup were verified against PostgreSQL 17.
+
+Current position: `P5-05-04-02-B Retry 3
+COMPLETED_FOR_ACTUAL_POSTGRESQL_SCOPE`; `P5-05-04 CLOSED_FOR_APPROVED_MIGRATION
+VERIFICATION_SCOPE`; `P5-05-05 NOT_STARTED`; durable account transaction
+integration `NOT_VERIFIED`; Live Trading `DISABLED`. P5-05-05 requires a
+separate human-approved implementation task.

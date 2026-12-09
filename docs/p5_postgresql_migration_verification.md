@@ -255,3 +255,23 @@ columns/types/precision, nullability/defaults, PK/FK/unique objects, CHECK
 validation, and complete index properties. The failed migration result is
 read through a fresh Connection. No PostgreSQL run occurred for F; integration
 remains `NOT_VERIFIED` and P5-05-04 remains `NOT_CLOSED`.
+
+## Retry 3 actual verification result — 2026-12-09
+
+The existing secure Harness was executed against a temporary PostgreSQL 17
+container. The full migration/schema suite completed with:
+
+```text
+54 passed, 443 deselected, 2 warnings
+```
+
+The temporary container used a random identity, loopback-only port and no
+Volume. Identity-checked cleanup verified that it was absent afterward. The
+R31 test independently prepared an empty `0001_baseline`, upgraded through
+`0010_operational_indexes`, inserted the invalid historical value, and verified
+the expected `23514` rollback and complete catalog/data preservation through a
+fresh connection.
+
+Retry 3 is verified for the approved PostgreSQL migration Harness scope. It
+does not start P5-05-05, implement repositories or durable account
+transactions, or enable Live Trading. Earlier failure evidence remains above.

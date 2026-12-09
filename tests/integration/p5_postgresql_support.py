@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import subprocess
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -16,6 +15,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import (
     CHAR,
+    BigInteger,
     Connection,
     Date,
     DateTime,
@@ -460,6 +460,12 @@ def _tokenize_sql_expression(expression: str) -> list[_SqlToken]:
             tokens.append(("word", expression[position:end].lower()))
             position = end
             continue
+        if character == "." and (
+            position + 1 >= len(expression) or not expression[position + 1].isdigit()
+        ):
+            tokens.append(("symbol", character))
+            position += 1
+            continue
         if character.isdigit() or character == ".":
             end = position + 1
             while end < len(expression) and (
@@ -505,8 +511,11 @@ def _strip_redundant_parentheses(tokens: list[_SqlToken]) -> list[_SqlToken]:
         if closing is None:
             break
         inside = tokens[index + 1 : closing]
-        top_level_boolean = any(token[1] in {"and", "or"} for token in inside)
+        contains_and = any(token[1] == "and" for token in inside)
+        contains_or = any(token[1] == "or" for token in inside)
+        top_level_boolean = contains_and or contains_or
         previous = tokens[index - 1][1] if index else None
+        following = tokens[closing + 1][1] if closing + 1 < len(tokens) else None
         is_function_call = previous is not None and previous not in {
             "and",
             "or",
@@ -514,6 +523,15 @@ def _strip_redundant_parentheses(tokens: list[_SqlToken]) -> list[_SqlToken]:
             "in",
         }
         if inside and not top_level_boolean and not is_function_call:
+            tokens = tokens[:index] + inside + tokens[closing + 1 :]
+            continue
+        if (
+            inside
+            and contains_and
+            and not contains_or
+            and (previous == "or" or following == "or")
+            and previous != "not"
+        ):
             tokens = tokens[:index] + inside + tokens[closing + 1 :]
             continue
         index = closing + 1
@@ -533,6 +551,16 @@ def _normalize_safe_sql_tokens(tokens: list[_SqlToken]) -> list[_SqlToken]:
             and index + 2 < len(tokens)
             and tokens[index + 1][1] == "::"
             and tokens[index + 2][1] in safe_text_casts
+            and not (index + 3 < len(tokens) and tokens[index + 3][1] == "(")
+        ):
+            result.append(token)
+            index += 3
+            continue
+        if (
+            token[0] == "number"
+            and index + 2 < len(tokens)
+            and tokens[index + 1][1] == "::"
+            and tokens[index + 2][1] == "numeric"
             and not (index + 3 < len(tokens) and tokens[index + 3][1] == "(")
         ):
             result.append(token)
@@ -601,11 +629,62 @@ def normalize_sql_expression(expression: object | None) -> str | None:
         if closing == len(tokens) - 1:
             tokens = tokens[2:-1]
     tokens = _normalize_safe_sql_tokens(tokens)
-    serialized = " ".join(value for _kind, value in tokens)
-    serialized = re.sub(r"\s+([),\]])", r"\1", serialized)
-    serialized = re.sub(r"\s*([([])\s*", r"\1", serialized)
-    serialized = re.sub(r"\s*::\s*", "::", serialized)
-    return serialized.strip()
+    return _serialize_sql_tokens(tokens)
+
+
+def _serialize_sql_tokens(tokens: list[_SqlToken]) -> str:
+    serialized = ""
+    previous: str | None = None
+    for _kind, value in tokens:
+        if not serialized:
+            serialized = value
+        elif (
+            value
+            in {
+                ")",
+                "]",
+                ",",
+                "::",
+            }
+            or previous in {"(", "[", ",", "::"}
+            or previous == "."
+            or value == "."
+            or value == "("
+        ):
+            serialized += value
+        else:
+            serialized += f" {value}"
+        previous = value
+    return serialized
+
+
+def normalize_index_expression(expression: object | None, table_name: str) -> str | None:
+    """Normalize an index key while removing only its ORM table qualifier.
+
+    SQLAlchemy renders simple index columns as ``table.column`` while
+    PostgreSQL's ``pg_get_indexdef`` returns ``column``.  Only an unquoted,
+    exact table-name token followed by a dot is removed; quoted identifiers
+    and string literals remain untouched.
+    """
+
+    if expression is None:
+        return None
+    tokens = _normalize_safe_sql_tokens(_tokenize_sql_expression(str(expression).strip()))
+    table_token = table_name.lower()
+    normalized: list[_SqlToken] = []
+    index = 0
+    while index < len(tokens):
+        if (
+            tokens[index] == ("word", table_token)
+            and index + 2 < len(tokens)
+            and tokens[index + 1][1] == "."
+            and tokens[index + 2][0] in {"word", "identifier"}
+        ):
+            index += 2
+            continue
+        normalized.append(tokens[index])
+        index += 1
+    return _serialize_sql_tokens(normalized)
 
 
 def normalize_default_clause(default: object | None) -> str | None:
@@ -624,6 +703,8 @@ def stable_schema_snapshot(description: Mapping[str, object]) -> dict[str, objec
 
 
 def _type_description(column_type: object) -> dict[str, object | None]:
+    if isinstance(column_type, BigInteger):
+        return {"type": "BIGINT"}
     if isinstance(column_type, DateTime):
         return {
             "type": "TIMESTAMP",
@@ -681,7 +762,7 @@ def _normalized_index_details(connection: Connection, table_name: str) -> list[d
         {
             "name": row["name"],
             "method": row["method"],
-            "keys": [normalize_sql_expression(key) for key in (row["keys"] or [])],
+            "keys": [normalize_index_expression(key, table_name) for key in (row["keys"] or [])],
             "unique": bool(row["indisunique"]),
             "valid": bool(row["indisvalid"]),
             "ready": bool(row["indisready"]),
@@ -825,9 +906,9 @@ def normalized_orm_schema_description() -> dict[str, object]:
             indexes.append(
                 {
                     "name": index.name,
-                    "method": postgresql_options.get("using", "btree"),
+                    "method": postgresql_options.get("using") or "btree",
                     "keys": [
-                        normalize_sql_expression(str(expression))
+                        normalize_index_expression(str(expression), table_name)
                         for expression in index.expressions
                     ],
                     "unique": bool(index.unique),

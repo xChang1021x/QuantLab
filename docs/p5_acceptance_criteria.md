@@ -578,3 +578,17 @@ The following implementation and verification gates remain open:
   invalid data.
 - [x] Offline unit tests cover preparation, ordering, and catalog drift.
 - [ ] PostgreSQL Retry 3 remains `NOT_VERIFIED`; P5-05-04 is not closed.
+
+## P5-05-04-02-B Retry 3 Actual Gate
+
+- [x] PostgreSQL 17 migration/schema Harness completed with `54 passed, 443
+  deselected, 2 warnings`.
+- [x] Targeted Schema Parity completed independently.
+- [x] R31 lifecycle isolation, fresh-connection atomicity evidence and
+  complete catalog snapshot passed.
+- [x] Temporary container cleanup and migration integrity checks passed.
+- [x] Historical migration files `0001`–`0011` remain unchanged.
+
+Retry 3 is `COMPLETED_FOR_ACTUAL_POSTGRESQL_SCOPE`; P5-05-04 is closed only
+for this approved migration-verification scope. P5-05-05 remains `NOT_STARTED`
+and Live Trading remains `DISABLED`.

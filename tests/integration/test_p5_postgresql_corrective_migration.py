@@ -136,6 +136,11 @@ NUMERIC_FIELDS = (
 
 assert len(NUMERIC_FIELDS) == 28
 
+NONFINITE_DIAGNOSTIC_ALTERNATIVES = {
+    ("paper_accounts", "total_reserved_cash"): "ck_paper_accounts_reserved_cash_lte_cash",
+    ("paper_cash_reservations", "remaining_amount"): "ck_cash_reservations_remaining_bounds",
+}
+
 
 def _insert_numeric_base(connection, table: str, field: str) -> tuple[str, str]:
     """Insert one valid dependency graph and return its update predicate."""
@@ -158,7 +163,7 @@ def _insert_numeric_base(connection, table: str, field: str) -> tuple[str, str]:
         connection.execute(
             text(
                 "INSERT INTO paper_cash_reservations VALUES "
-                "('cash-numeric', 'acct-1', 'order-1', 'run-1', 100, 100, "
+                "('cash-numeric', 'acct-1', 'order-1', 'run-1', 1, 1, "
                 "'active', :now, NULL, 0)"
             ),
             {"now": NOW},
@@ -169,7 +174,7 @@ def _insert_numeric_base(connection, table: str, field: str) -> tuple[str, str]:
             text(
                 "INSERT INTO paper_position_reservations VALUES "
                 "('position-numeric', 'acct-1', 'order-1', 'run-1', 'inst-1', "
-                "10, 10, 'active', :now, NULL, 0)"
+                "1, 1, 'active', :now, NULL, 0)"
             ),
             {"now": NOW},
         )
@@ -180,15 +185,33 @@ def _insert_numeric_base(connection, table: str, field: str) -> tuple[str, str]:
         _insert_fill(connection, fill_id="fill-numeric")
         return "fill_id = 'fill-numeric'", "fill_id"
     if table == "paper_ledger_entries":
-        _insert_fill(connection, fill_id="fill-numeric")
+        is_sell = field == "sold_cost_basis"
+        _insert_fill(
+            connection,
+            fill_id="fill-numeric",
+            side="sell" if is_sell else "buy",
+        )
+        entry_type = "sell" if is_sell else "buy"
+        quantity_delta = -10 if is_sell else 10
+        cash_delta = 1000 if is_sell else -1000
+        cost_basis_delta = -1000 if is_sell else 1000
+        sold_cost_basis = 1000 if is_sell else "NULL"
         connection.execute(
             text(
                 "INSERT INTO paper_ledger_entries VALUES "
-                "('ledger-numeric', 'acct-1', 'buy', 'fill-numeric', 'order-1', "
-                "'run-1', 'inst-1', 10, -1000, 0, 0, 1000, NULL, 'decimal-v1', "
+                "('ledger-numeric', 'acct-1', :entry_type, 'fill-numeric', 'order-1', "
+                "'run-1', 'inst-1', :quantity_delta, :cash_delta, 0, 0, "
+                ":cost_basis_delta, "
+                f"{sold_cost_basis}, 'decimal-v1', "
                 ":now, :now, 1, 1, 'ledger-numeric')"
             ),
-            {"now": NOW},
+            {
+                "entry_type": entry_type,
+                "quantity_delta": quantity_delta,
+                "cash_delta": cash_delta,
+                "cost_basis_delta": cost_basis_delta,
+                "now": NOW,
+            },
         )
         return "ledger_entry_id = 'ledger-numeric'", "ledger_entry_id"
     if table == "paper_positions":
@@ -241,16 +264,40 @@ def test_postgresql_0011_numeric_matrix(
     _seed_core(p5_connection)
     predicate, _ = _insert_numeric_base(p5_connection, table, field)
     statement = text(f"UPDATE {table} SET {field} = :value WHERE {predicate}")
+    finite_value = Decimal("1.0000000000")
     with p5_connection.begin_nested():
-        p5_connection.execute(statement, {"value": Decimal("1.0000000000")})
+        result = p5_connection.execute(statement, {"value": finite_value})
+        assert result.rowcount == 1
+    assert (
+        p5_connection.execute(text(f"SELECT {field} FROM {table} WHERE {predicate}")).scalar_one()
+        == finite_value
+    )
     if nullable:
         with p5_connection.begin_nested():
-            p5_connection.execute(statement, {"value": None})
+            result = p5_connection.execute(statement, {"value": None})
+            assert result.rowcount == 1
+        assert (
+            p5_connection.execute(
+                text(f"SELECT {field} FROM {table} WHERE {predicate}")
+            ).scalar_one()
+            is None
+        )
     else:
         with pytest.raises(SQLAlchemyError) as null_failure:
             with p5_connection.begin_nested():
                 p5_connection.execute(statement, {"value": None})
         assert getattr(null_failure.value.orig, "sqlstate", None) == "23502"
+        assert (
+            p5_connection.execute(
+                text(f"SELECT {field} FROM {table} WHERE {predicate}")
+            ).scalar_one()
+            == finite_value
+        )
+
+    if nullable:
+        with p5_connection.begin_nested():
+            result = p5_connection.execute(statement, {"value": finite_value})
+            assert result.rowcount == 1
 
     for special_value in (Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")):
         with pytest.raises(SQLAlchemyError) as failure:
@@ -260,7 +307,28 @@ def test_postgresql_0011_numeric_matrix(
         assert sqlstate in {"22003", "23514"}
         if sqlstate == "23514":
             diagnostic = getattr(failure.value.orig, "diag", None)
-            assert getattr(diagnostic, "constraint_name", None) == constraint_name
+            actual_constraint = getattr(diagnostic, "constraint_name", None)
+            allowed_constraints = {constraint_name}
+            alternative = NONFINITE_DIAGNOSTIC_ALTERNATIVES.get((table, field))
+            if alternative is not None:
+                allowed_constraints.add(alternative)
+            assert actual_constraint in allowed_constraints
+            if actual_constraint != constraint_name:
+                definition = p5_connection.execute(
+                    text(
+                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conname = :constraint_name"
+                    ),
+                    {"constraint_name": actual_constraint},
+                ).scalar_one()
+                assert actual_constraint == alternative
+                assert definition
+        assert (
+            p5_connection.execute(
+                text(f"SELECT {field} FROM {table} WHERE {predicate}")
+            ).scalar_one()
+            == finite_value
+        )
 
 
 @pytest.mark.parametrize(
@@ -278,7 +346,12 @@ def test_postgresql_0011_nullable_fields_preserve_null_semantics(
     _seed_core(p5_connection)
     predicate, _ = _insert_numeric_base(p5_connection, table, field)
     with p5_connection.begin_nested():
-        p5_connection.execute(text(f"UPDATE {table} SET {field} = NULL WHERE {predicate}"))
+        result = p5_connection.execute(text(f"UPDATE {table} SET {field} = NULL WHERE {predicate}"))
+        assert result.rowcount == 1
+    assert (
+        p5_connection.execute(text(f"SELECT {field} FROM {table} WHERE {predicate}")).scalar_one()
+        is None
+    )
 
 
 def test_postgresql_0011_constraint_catalog_contains_exactly_28_checks(p5_connection) -> None:

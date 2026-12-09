@@ -110,3 +110,31 @@ Connection after the failed `0011` upgrade.
 
 No PostgreSQL retry was run for F. PostgreSQL Integration remains
 `NOT_VERIFIED`; P5-05-04 remains `NOT_CLOSED`.
+
+## Retry 3 — 2026-12-09
+
+Retry 3 was executed with the identity-guarded PostgreSQL 17 Harness after the
+R31 lifecycle and Schema Snapshot fixes. The full actual suite passed:
+
+```text
+54 passed, 443 deselected, 2 warnings
+```
+
+The targeted Schema Parity rerun passed independently with `1 passed, 496
+deselected, 1 warning`. The run verified the migration chain through
+`0011_numeric_finite_checks`, PostgreSQL constraints and numeric behavior,
+R31's expected atomic failure and fresh-connection catalog/data evidence, and
+ownership-checked cleanup. No temporary container or test Volume remained.
+
+The prior failed attempts remain historical evidence above. Retry 3 corrected
+the Harness normalization and fixture reliability defects without changing
+historical migrations, ORM models, P4 code, `.env`, or business database
+resources. See `docs/p5_postgresql_retry3_verification_report.md` for the
+complete evidence and command boundary.
+
+Current status after Retry 3:
+
+- P5-05-04-02-B Retry 3: `COMPLETED_FOR_ACTUAL_POSTGRESQL_SCOPE`
+- P5-05-04: `CLOSED_FOR_APPROVED_MIGRATION_VERIFICATION_SCOPE`
+- P5-05-05: `NOT_STARTED`
+- Live Trading: `DISABLED`

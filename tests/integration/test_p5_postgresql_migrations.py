@@ -153,6 +153,7 @@ def test_postgresql_0011_independent_upgrade_downgrade_boundary(
 ) -> None:
     """0010↔0011 changes exactly the approved checks and nothing else."""
 
+    prepare_verified_baseline(empty_migration_database)
     for revision in REVISION_CHAIN[1:-1]:
         run_upgrade(empty_migration_database, revision)
     with empty_migration_database.connect() as connection:

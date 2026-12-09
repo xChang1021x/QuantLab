@@ -21,7 +21,12 @@ SCOPE = "p5-05-04-02"
 IMAGE = "postgres:17"
 
 
-def _run(args: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def _run(
+    args: list[str],
+    *,
+    env: dict[str, str] | None = None,
+    timeout: float = 30,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         args,
         cwd=ROOT,
@@ -29,7 +34,7 @@ def _run(args: list[str], *, env: dict[str, str] | None = None) -> subprocess.Co
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=timeout,
     )
 
 
@@ -62,9 +67,14 @@ def _port(container_name: str) -> int:
 def _wait_ready(container_name: str, user: str, database: str) -> None:
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
-        result = _run(
-            ["docker", "exec", container_name, "pg_isready", "-U", user, "-d", database]
-        )
+        try:
+            result = _run(
+                ["docker", "exec", container_name, "pg_isready", "-U", user, "-d", database],
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            time.sleep(2)
+            continue
         if result.returncode == 0:
             return
         time.sleep(2)
@@ -174,6 +184,7 @@ def main() -> int:
                 IMAGE,
             ],
             env=child_env,
+            timeout=180,
         )
         if result.returncode != 0:
             raise RuntimeError("could not create the isolated PostgreSQL 17 container")
@@ -223,10 +234,14 @@ def main() -> int:
                 "-q",
             ],
             env=child_env,
+            timeout=180,
         )
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         exit_code = result.returncode
+    except subprocess.TimeoutExpired:
+        print("P5 PostgreSQL verification timed out; cleanup is still required.", file=sys.stderr)
+        exit_code = 1
     except (OSError, RuntimeError) as exc:
         print(f"P5 PostgreSQL verification did not run: {exc}", file=sys.stderr)
     finally:

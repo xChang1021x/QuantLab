@@ -1,7 +1,8 @@
-"""Offline safety tests for the opt-in PostgreSQL Docker verification script."""
+"""Offline checks for the opt-in PostgreSQL verification entry point."""
 
 from __future__ import annotations
 
+import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -87,3 +88,24 @@ def test_cleanup_fails_closed_when_docker_engine_is_unavailable() -> None:
         with pytest.raises(RuntimeError, match="inspection"):
             _cleanup()
     run.assert_not_called()
+
+
+def test_pytest_verification_timeout_is_explicitly_configurable() -> None:
+    completed = verification.subprocess.CompletedProcess([], 0, "", "")
+    with patch.object(verification.subprocess, "run", return_value=completed) as run:
+        result = verification._run(["pytest"], timeout=180)
+    assert result is completed
+    assert run.call_args.kwargs["timeout"] == 180
+
+
+def test_wait_ready_retries_after_single_probe_timeout() -> None:
+    ready = verification.subprocess.CompletedProcess([], 0, "", "")
+    timeout = subprocess.TimeoutExpired(["docker"], 5)
+    with (
+        patch.object(verification, "_run", side_effect=[timeout, ready]) as run,
+        patch.object(verification.time, "sleep") as sleep,
+    ):
+        verification._wait_ready("owned", "user", "database")
+    assert run.call_count == 2
+    assert run.call_args_list[0].kwargs["timeout"] == 5
+    sleep.assert_called_once_with(2)

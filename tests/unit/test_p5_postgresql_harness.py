@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
-from sqlalchemy import Date, DateTime, Text, Time
+from sqlalchemy import BigInteger, Date, DateTime, Text, Time
 from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.engine import make_url
@@ -406,6 +406,11 @@ def test_schema_expression_normalization_handles_defaults_and_casts() -> None:
         ),
         ("((value = 1))", "value = 1"),
         ("value IS NULL", "(value IS NULL)"),
+        ("cash_balance >= 0::numeric", "cash_balance >= 0"),
+        (
+            "execution_gate_state = 'normal' or (a and b)",
+            "execution_gate_state = 'normal' or a and b",
+        ),
     ],
 )
 def test_schema_expression_normalization_golden_equivalences(left: str, right: str) -> None:
@@ -419,6 +424,9 @@ def test_schema_expression_normalization_golden_equivalences(left: str, right: s
         ("'a  b'", "'a b'"),
         ("'a,b'", "'a,b,c'"),
         ("'a)'", "'a('"),
+        ("'a( b'", "'a(b'"),
+        ("'a ,b'", "'a,b'"),
+        ("'a :: b'", "'a::b'"),
         ('"QuotedName"', '"quotedname"'),
         ("TRIM(BOTH FROM value)", "TRIM(LEADING FROM value)"),
         ("TRIM(value)", "TRIM('x' FROM value)"),
@@ -437,6 +445,7 @@ def test_schema_expression_normalization_negative_cases(left: str, right: str) -
 
 
 def test_type_description_is_symmetric_and_structured() -> None:
+    assert support._type_description(BigInteger()) == {"type": "BIGINT"}
     assert support._type_description(DateTime(timezone=True)) == support._type_description(
         TIMESTAMP(timezone=True)
     )
@@ -451,6 +460,21 @@ def test_type_description_is_symmetric_and_structured() -> None:
     assert support._type_description(Time(timezone=True)) != support._type_description(
         DateTime(timezone=True)
     )
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("instruments.exchange", "exchange"),
+        ("instruments.symbol", "symbol"),
+        ("'instruments.exchange'", "'instruments.exchange'"),
+        ('"instruments"."exchange"', '"instruments"."exchange"'),
+    ],
+)
+def test_index_expression_normalization_is_table_aware(
+    expression: str, expected: str
+) -> None:
+    assert support.normalize_index_expression(expression, "instruments") == expected
 
 
 @pytest.mark.parametrize(

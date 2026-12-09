@@ -123,7 +123,7 @@ acceptance matrix and formally closed P4 for the approved pure-Python scope.
 | P5-05-01 | PostgreSQL persistence design review | Complete as documentation; implementation blockers remain |
 | P5-05-02 | Technical decision approval and schema/precision freeze | Complete; TD-P5-034 through TD-P5-041 APPROVED; implementation not started |
 | P5-05-03 | SQLAlchemy domain models and mappings | Static ORM plus R5–R12 review fixes complete; Alembic and PostgreSQL verification remain |
-| P5-05-04 | Ordered Alembic migrations | P5-05-04-01 offline complete; P5-05-04-02-A final Harness review complete for offline scope; P5-05-04-02-B FAILED during real PostgreSQL Schema/constraint verification; prior migration-width evidence retained |
+| P5-05-04 | Ordered Alembic migrations | Closed for approved migration-verification scope after P5-05-04-02-B Retry 3 PostgreSQL 17 verification; durable persistence remains separate |
 | P5-05-04-02-D | PostgreSQL failure evidence classification and corrective migration design | Complete for analysis/design; 0011 implementation awaiting human approval |
 | P5-05-05 | Persistence repositories and identity queries | Pending P5-05-04 |
 | P5-05-06 | Durable ledger and normalized projections | Pending P5-05-05 |
@@ -217,3 +217,12 @@ approved PostgreSQL verification retry, not P5-05-05 implementation.
 R31 Fixture lifecycle isolation and complete atomicity Schema Snapshot checks
 are complete for offline scope. PostgreSQL Retry 3 remains `NOT_VERIFIED` and
 requires human authorization. P5-05-04 remains open; do not begin P5-05-05.
+
+## P5-05-04-02-B Retry 3
+
+The authorized PostgreSQL 17 Retry 3 completed successfully for the approved
+integration Harness scope: `54 passed, 443 deselected, 2 warnings`. Migration
+lifecycle, schema parity, constraints, NUMERIC finite checks, R31 atomicity,
+fresh-connection evidence and cleanup passed. P5-05-04 is closed for this
+verification scope. P5-05-05 remains `NOT_STARTED` and requires a separate
+human-approved persistence implementation task.

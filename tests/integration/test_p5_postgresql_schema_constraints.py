@@ -142,7 +142,7 @@ def test_schema_parity_constraints_and_defaults(isolated_constraint_connection) 
         normalized_schema_description(isolated_constraint_connection),
         normalized_orm_schema_description(),
     )
-    assert differences == []
+    assert differences == [], "\n".join(differences)
     for table_name, expected_table in Base.metadata.tables.items():
         actual_columns = {
             column["name"]: column
