@@ -131,3 +131,11 @@ sequence mechanism. No updated_at, PostgreSQL xmin or process counter may be
 silently substituted. Command first-result evidence, physical append-only
 enforcement and Durable Commit Handoff are blocked gates, not complete
 contracts. No Repository implementation is authorized by this amendment.
+
+## 9. P5-05-05-02 implementation status
+
+Repository Protocols, immutable identity/result DTOs and the typed persistence
+error taxonomy are implemented without a database adapter. The Protocols
+remain transaction participants only: they do not create sessions, commit,
+rollback, retry, or leak ORM values. SQLAlchemy Repository implementation is
+NOT_STARTED.

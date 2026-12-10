@@ -256,3 +256,12 @@ separate human implementation approval. Command evidence, physical
 append-only protection, Durable Commit Handoff and PostgreSQL runtime fixture
 remain gates. No Repository code, ORM change, migration, SQL, Docker operation
 or database write is part of the freeze.
+
+## P5-05-05-02 completion position
+
+P5-05-05-02 completed its approved offline scope: Persistence Contracts,
+immutable DTOs, typed Error Taxonomy and UoW lifecycle with Fake Backend tests.
+SQLAlchemy Repository, Decimal/Canonical serialization, PostgreSQL runtime
+fixture, Durable Ledger, Atomic Account Transactions and UNKNOWN Recovery are
+not implemented. The next planned package is P5-05-05-03, subject to the
+normal implementation gate; no automatic transition is performed.

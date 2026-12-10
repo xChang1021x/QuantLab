@@ -109,3 +109,17 @@ new migration without approval.
 
 This package passes the Design Freeze gate only. It does not close any runtime
 financial or recovery acceptance gate.
+
+## 8. P5-05-05-02 Contracts and UoW acceptance
+
+- [x] Database-independent Repository Protocols and immutable DTOs implemented.
+- [x] Explicit begin/flush/commit/rollback/close lifecycle implemented.
+- [x] Resource lifecycle and transaction outcome remain separate.
+- [x] Commit success, definite non-commit and UNKNOWN are distinct.
+- [x] UNKNOWN survives rollback cleanup and close.
+- [x] Context manager never implicitly commits.
+- [x] Repository access is rejected outside an active UoW.
+- [x] Fake Backend tests cover lifecycle ordering and UoW isolation.
+- [ ] SQLAlchemy Repository implementation remains not started.
+- [ ] PostgreSQL Repository integration remains not verified.
+- [ ] Durable Ledger and Atomic Account Transaction remain later packages.

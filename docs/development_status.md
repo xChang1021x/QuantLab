@@ -1243,3 +1243,26 @@ unsupported schema mutations and specialist evidence gates explicitly blocked.
 No Python, ORM, migration, P4, Paper runtime, .env, Docker or database
 operation was performed. The next action requires separate human
 implementation approval for P5-05-05-02.
+
+## P5-05-05-02 Contracts & Unit of Work lifecycle
+
+Pure-Python Persistence Contracts, immutable DTOs, typed Persistence Error
+Taxonomy and explicit Unit of Work lifecycle are implemented and tested with a
+Fake Transaction Backend. The package has no SQLAlchemy Repository, PostgreSQL
+connection, DDL/DML, migration, Decimal Validator or Canonical Serializer.
+
+- P5-05-05-02: COMPLETED_FOR_OFFLINE_CONTRACT_SCOPE
+- Repository Contracts: IMPLEMENTED
+- UoW Lifecycle: IMPLEMENTED
+- Persistence Error Taxonomy: IMPLEMENTED
+- SQLAlchemy Repository: NOT_STARTED
+- Durable Ledger: NOT_IMPLEMENTED
+- Durable Account Transaction: NOT_VERIFIED
+- UNKNOWN Recovery Runtime: NOT_IMPLEMENTED
+- PostgreSQL Integration: NOT_VERIFIED
+- Live Trading: DISABLED
+
+Validation: focused UoW tests 17 passed; full Pytest 465 passed and 54
+PostgreSQL tests skipped because the dedicated test URL was not configured;
+Ruff and Mypy passed; P4 cross-process reproducibility passed. The existing
+FastAPI/httpx deprecation warning remains non-fatal.

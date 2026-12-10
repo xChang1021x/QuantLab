@@ -196,3 +196,15 @@ READY_FOR_HUMAN_IMPLEMENTATION_APPROVAL, not started. Command evidence,
 physical append-only enforcement, Durable Commit Handoff and the runtime
 PostgreSQL fixture remain separate gates. TD-P5-001 through TD-P5-041 are
 unchanged.
+
+## 10. P5-05-05-02 implementation status
+
+The pure-Python Persistence Contracts and Unit of Work lifecycle are now
+implemented under backend/app/persistence. The implementation is limited to
+immutable DTOs, Repository Protocols, typed error taxonomy, and an injected
+transaction backend. It does not add SQLAlchemy repositories, sessions,
+database operations, migrations, or financial runtime behavior.
+
+SQLAlchemy Repository: NOT_STARTED. Durable Ledger: NOT_IMPLEMENTED. Durable
+Account Transaction: NOT_VERIFIED. Decimal Validator and Canonical Serializer
+remain the next dedicated package.

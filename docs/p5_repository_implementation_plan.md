@@ -126,3 +126,11 @@ owns atomic account transactions; P5-05-08 owns UNKNOWN reconciliation and
 State-only recovery; and P5-05-09 owns cross-process PostgreSQL business races.
 The runtime fixture, command-evidence, append-only and Durable Commit Handoff
 gates must be satisfied at their stated boundaries.
+
+## 8. P5-05-05-02 result
+
+The approved offline scope is complete: Repository Protocols, immutable DTOs,
+typed persistence errors, an injected transaction backend and UoW lifecycle
+tests are implemented. No concrete SQLAlchemy Repository, PostgreSQL wiring,
+DDL/DML, Decimal Validator or Canonical Serializer was included. The next
+package is P5-05-05-03, pending the normal implementation gate.
