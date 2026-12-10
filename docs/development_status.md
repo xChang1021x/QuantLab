@@ -704,6 +704,33 @@ PostgreSQL integration tests skipped as NOT_VERIFIED`; P5/P4 regression set
 the cross-process reproducibility script passed with no failures. The existing
 FastAPI/httpx deprecation warning remains non-fatal.
 
+## P5-05-05-02-A Final Review Fixes
+
+R32–R38 are complete for the approved offline scope. The UoW now has terminal
+begin-attempt semantics, BaseException-safe commit UNKNOWN handling,
+queryable primary/cleanup diagnostics, explicit SQLSTATE error classification,
+22-table Protocol coverage, exclusive TransactionBackend ownership and
+non-mutating immutable identity rules.
+
+- P5-05-05-02-A: COMPLETED_FOR_OFFLINE_REVIEW_SCOPE
+- Repository Contracts: IMPLEMENTED_FOR_APPROVED_SCOPE
+- UoW Lifecycle: VERIFIED_BY_OFFLINE_TESTS
+- SQLAlchemy Repository: NOT_STARTED
+- Decimal Validator: NOT_IMPLEMENTED
+- Canonical Serializer: NOT_IMPLEMENTED
+- PostgreSQL Repository Integration: NOT_VERIFIED
+- Durable Ledger: NOT_IMPLEMENTED
+- Durable Account Transaction: NOT_VERIFIED
+- Live Trading: DISABLED
+
+The final review document is docs/p5_repository_uow_final_review.md. No
+database, Docker, ORM, migration, P4 or Paper Runtime path was modified.
+
+Final review validation: 40 focused persistence tests passed; full Pytest
+reported 488 passed and 54 PostgreSQL tests skipped as NOT_VERIFIED; Ruff and
+Mypy passed; P4 cross-process reproducibility passed; Alembic Head remained
+0011_numeric_finite_checks; migration hashes 0001–0011 remained unchanged.
+
 ## P5-03-04 completed
 
 - Added immutable `PaperFillCandidate` and `PaperFill` contracts containing

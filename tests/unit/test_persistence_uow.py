@@ -6,13 +6,30 @@ import pytest
 
 from backend.app.persistence.contracts import (
     AccountRepository,
+    AccountSnapshotRepository,
+    CommandEvidenceRepository,
+    ExecutionAttemptRepository,
+    FillRepository,
+    LedgerRepository,
+    OrderRepository,
+    OrderStatusHistoryRepository,
     PersistenceIdentity,
     PersistenceOperationResult,
+    PersistenceRecord,
+    PositionProjectionRepository,
+    RecoveryRepository,
+    ReferenceRepository,
     RepositoryOperationStatus,
+    ReservationRepository,
+    RiskRepository,
+    StrategyPositionProjectionRepository,
+    StrategyRunRepository,
+    SystemEventRepository,
 )
 from backend.app.persistence.errors import (
     CommitNotAppliedError,
     CommitUnknownError,
+    ConcurrencyConflictError,
     InvalidLifecycleError,
     RepositoryClosedError,
     TransactionFailureError,
@@ -30,11 +47,11 @@ class FakeTransactionBackend:
     """Deterministic transaction port used instead of a database."""
 
     events: list[str] = field(default_factory=list)
-    begin_error: Exception | None = None
-    flush_error: Exception | None = None
-    commit_error: Exception | None = None
-    rollback_error: Exception | None = None
-    close_error: Exception | None = None
+    begin_error: BaseException | None = None
+    flush_error: BaseException | None = None
+    commit_error: BaseException | None = None
+    rollback_error: BaseException | None = None
+    close_error: BaseException | None = None
 
     def begin(self) -> None:
         self.events.append("begin")
@@ -74,8 +91,9 @@ class BoundFakeRepository:
 
 
 def test_contract_dtos_are_immutable_and_deterministic() -> None:
-    identity = PersistenceIdentity.from_pairs(order_id=" order-1 ", account_id="account-1")
-    already_sorted = PersistenceIdentity((("account_id", " account-1 "), ("order_id", "order-1")))
+    identity = PersistenceIdentity.from_pairs(order_id="order-1", account_id="account-1")
+    already_sorted = PersistenceIdentity((("account_id", "account-1"), ("order_id", "order-1")))
+    record = PersistenceRecord("order", identity, "digest", account_id="account-1")
     result = PersistenceOperationResult(
         status=RepositoryOperationStatus.STAGED,
         identity=identity,
@@ -83,15 +101,37 @@ def test_contract_dtos_are_immutable_and_deterministic() -> None:
 
     assert identity.values == (("account_id", "account-1"), ("order_id", "order-1"))
     assert already_sorted.values == identity.values
+    assert record.account_id == "account-1"
     assert result.status is RepositoryOperationStatus.STAGED
     with pytest.raises(AttributeError):
         identity.values = ()
     with pytest.raises(ValueError):
         PersistenceIdentity((("account_id", 1),))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        PersistenceIdentity.from_pairs(account_id=" account-1")
 
 
 def test_protocols_are_database_independent() -> None:
-    assert AccountRepository
+    assert all(
+        (
+            AccountRepository,
+            AccountSnapshotRepository,
+            CommandEvidenceRepository,
+            ExecutionAttemptRepository,
+            FillRepository,
+            LedgerRepository,
+            OrderRepository,
+            OrderStatusHistoryRepository,
+            PositionProjectionRepository,
+            RecoveryRepository,
+            ReferenceRepository,
+            ReservationRepository,
+            RiskRepository,
+            StrategyPositionProjectionRepository,
+            StrategyRunRepository,
+            SystemEventRepository,
+        )
+    )
 
 
 def test_begin_flush_commit_has_explicit_order_and_receipt() -> None:
@@ -139,7 +179,9 @@ def test_flush_failure_can_be_rolled_back() -> None:
 
 
 def test_commit_definitely_not_applied_is_distinct_from_unknown() -> None:
-    backend = FakeTransactionBackend(commit_error=CommitNotAppliedError("rejected"))
+    backend = FakeTransactionBackend(
+        commit_error=CommitNotAppliedError("rejected", evidence_confirmed=True)
+    )
     unit_of_work = UnitOfWork(backend)
     unit_of_work.begin()
 
@@ -312,3 +354,176 @@ def test_multiple_uows_do_not_share_transaction_state() -> None:
     assert second.transaction_outcome is TransactionOutcome.ROLLED_BACK
     assert first_backend.events == ["begin", "commit", "close"]
     assert second_backend.events == ["begin", "rollback", "close"]
+
+
+def test_begin_failure_is_terminal_and_begin_is_called_once() -> None:
+    backend = FakeTransactionBackend(begin_error=RuntimeError("begin failed"))
+    unit_of_work = UnitOfWork(backend)
+
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.begin()
+    with pytest.raises(InvalidLifecycleError):
+        unit_of_work.begin()
+
+    assert backend.events == ["begin"]
+    assert unit_of_work.primary_error is not None
+    unit_of_work.close()
+    assert backend.events == ["begin", "close"]
+
+
+def test_begin_failure_and_close_failure_are_both_queryable() -> None:
+    backend = FakeTransactionBackend(
+        begin_error=RuntimeError("begin failed"),
+        close_error=RuntimeError("close failed"),
+    )
+    unit_of_work = UnitOfWork(backend)
+
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.begin()
+    unit_of_work.close()
+
+    assert unit_of_work.resource_lifecycle is ResourceLifecycle.CLOSED
+    assert unit_of_work.resource_release_confirmed is False
+    assert unit_of_work.primary_error is not None
+    assert unit_of_work.primary_error.phase == "BEGIN"
+    assert len(unit_of_work.cleanup_diagnostics) == 1
+    assert unit_of_work.cleanup_diagnostics[0].operation == "CLOSE"
+    assert unit_of_work.cleanup_diagnostics[0].succeeded is False
+    assert backend.events == ["begin", "close"]
+
+
+@pytest.mark.parametrize("interruption", [KeyboardInterrupt, SystemExit])
+def test_commit_control_flow_interruption_is_propagated_as_unknown(
+    interruption: type[BaseException],
+) -> None:
+    backend = FakeTransactionBackend(commit_error=interruption("interrupted"))
+    identity = PersistenceIdentity.from_pairs(command_id="command-interrupted")
+    unit_of_work = UnitOfWork(backend, correlation_identity=identity)
+    unit_of_work.begin()
+
+    with pytest.raises(interruption):
+        unit_of_work.commit()
+
+    assert unit_of_work.transaction_outcome is TransactionOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt is not None
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt.reconciliation_required is True
+    assert unit_of_work.commit_receipt.correlation_identity == identity
+    assert unit_of_work.commit_receipt.diagnostic is not None
+    assert unit_of_work.commit_receipt.diagnostic.commit_uncertain is True
+    with pytest.raises(InvalidLifecycleError):
+        unit_of_work.flush()
+    unit_of_work.close()
+    assert backend.events == ["begin", "commit", "close"]
+
+
+def test_unconfirmed_commit_not_applied_is_fail_closed_unknown() -> None:
+    backend = FakeTransactionBackend(commit_error=CommitNotAppliedError("ambiguous"))
+    unit_of_work = UnitOfWork(backend)
+    unit_of_work.begin()
+
+    with pytest.raises(CommitUnknownError):
+        unit_of_work.commit()
+
+    assert unit_of_work.transaction_outcome is TransactionOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt is not None
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.UNKNOWN
+
+
+def test_flush_failure_prevents_commit() -> None:
+    backend = FakeTransactionBackend(flush_error=RuntimeError("flush failed"))
+    unit_of_work = UnitOfWork(backend)
+    unit_of_work.begin()
+
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.flush()
+    with pytest.raises(InvalidLifecycleError):
+        unit_of_work.commit()
+
+    assert backend.events == ["begin", "flush"]
+    unit_of_work.close()
+
+
+def test_business_rollback_and_close_errors_preserve_primary_and_cleanup_evidence() -> None:
+    backend = FakeTransactionBackend(
+        flush_error=RuntimeError("business failure"),
+        rollback_error=RuntimeError("rollback failure"),
+        close_error=RuntimeError("close failure"),
+    )
+    unit_of_work = UnitOfWork(backend)
+
+    with pytest.raises(TransactionFailureError):
+        with unit_of_work:
+            unit_of_work.flush()
+
+    assert unit_of_work.resource_lifecycle is ResourceLifecycle.CLOSED
+    assert unit_of_work.transaction_outcome is TransactionOutcome.FAILED
+    assert unit_of_work.primary_error is not None
+    assert unit_of_work.primary_error.phase == "FLUSH"
+    assert [item.operation for item in unit_of_work.cleanup_diagnostics] == [
+        "ROLLBACK",
+        "CLOSE",
+    ]
+    assert unit_of_work.resource_release_confirmed is False
+
+
+def test_unknown_close_failure_does_not_replace_unknown_receipt() -> None:
+    backend = FakeTransactionBackend(
+        commit_error=RuntimeError("commit response lost"),
+        close_error=RuntimeError("close failure"),
+    )
+    unit_of_work = UnitOfWork(backend)
+    unit_of_work.begin()
+    with pytest.raises(CommitUnknownError):
+        unit_of_work.commit()
+
+    unit_of_work.close()
+
+    assert unit_of_work.transaction_outcome is TransactionOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt is not None
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.UNKNOWN
+    assert unit_of_work.cleanup_diagnostics[-1].operation == "CLOSE"
+    assert unit_of_work.cleanup_diagnostics[-1].succeeded is False
+    assert unit_of_work.resource_release_confirmed is False
+
+
+def test_committed_close_failure_preserves_committed_receipt() -> None:
+    backend = FakeTransactionBackend(close_error=RuntimeError("close failure"))
+    unit_of_work = UnitOfWork(backend)
+    unit_of_work.begin()
+    unit_of_work.commit()
+
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.close()
+
+    assert unit_of_work.transaction_outcome is TransactionOutcome.COMMITTED
+    assert unit_of_work.commit_receipt is not None
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.COMMITTED
+    assert unit_of_work.resource_lifecycle is ResourceLifecycle.CLOSED
+    assert unit_of_work.resource_release_confirmed is False
+
+
+def test_close_after_failure_is_idempotent_and_does_not_retry_backend() -> None:
+    backend = FakeTransactionBackend(
+        begin_error=RuntimeError("begin failure"),
+        close_error=RuntimeError("close failure"),
+    )
+    unit_of_work = UnitOfWork(backend)
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.begin()
+    unit_of_work.close()
+    unit_of_work.close()
+
+    assert backend.events == ["begin", "close"]
+    assert len(unit_of_work.cleanup_diagnostics) == 1
+
+
+def test_backend_is_exclusively_owned_before_first_begin_and_after_close() -> None:
+    backend = FakeTransactionBackend()
+    first = UnitOfWork(backend)
+    with pytest.raises(ConcurrencyConflictError):
+        UnitOfWork(backend)
+
+    first.close()
+    with pytest.raises(ConcurrencyConflictError):
+        UnitOfWork(backend)

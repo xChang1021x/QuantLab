@@ -32,14 +32,16 @@ class PersistenceIdentity:
             for key, value in self.values
         ):
             raise ValueError("persistence identity keys and values must be strings")
-        normalized = tuple(
-            (key.strip(), value.strip()) for key, value in self.values
-        )
-        if any(not key or not value for key, value in normalized):
+        if any(not key or not value for key, value in self.values):
             raise ValueError("persistence identity keys and values cannot be blank")
-        if len({key for key, _ in normalized}) != len(normalized):
+        if any(
+            key != key.strip() or value != value.strip()
+            for key, value in self.values
+        ):
+            raise ValueError("persistence identity cannot contain surrounding whitespace")
+        if len({key for key, _ in self.values}) != len(self.values):
             raise ValueError("persistence identity keys must be unique")
-        object.__setattr__(self, "values", tuple(sorted(normalized)))
+        object.__setattr__(self, "values", tuple(sorted(self.values)))
 
     @classmethod
     def from_pairs(cls, **values: str) -> "PersistenceIdentity":
@@ -58,3 +60,22 @@ class PersistenceOperationResult[T]:
     status: RepositoryOperationStatus
     value: T | None = None
     identity: PersistenceIdentity | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PersistenceRecord:
+    """Immutable adapter DTO; concrete domain mapping remains future work."""
+
+    record_type: str
+    identity: PersistenceIdentity
+    content_digest: str
+    account_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.record_type.strip():
+            raise ValueError("record_type cannot be blank")
+        if not self.content_digest.strip():
+            raise ValueError("content_digest cannot be blank")
+        if self.account_id is not None:
+            if not self.account_id or self.account_id != self.account_id.strip():
+                raise ValueError("account_id cannot be blank or padded")

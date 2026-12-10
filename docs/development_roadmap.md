@@ -265,3 +265,11 @@ SQLAlchemy Repository, Decimal/Canonical serialization, PostgreSQL runtime
 fixture, Durable Ledger, Atomic Account Transactions and UNKNOWN Recovery are
 not implemented. The next planned package is P5-05-05-03, subject to the
 normal implementation gate; no automatic transition is performed.
+
+## P5-05-05-02-A final review position
+
+R32–R38 final review fixes are complete for offline scope. Contracts and UoW
+lifecycle remain implemented for the approved boundary; SQLAlchemy Repository,
+Decimal/Canonical serialization, PostgreSQL integration, Durable Ledger,
+Durable Account Transactions and UNKNOWN Recovery remain later work. P5-05-05-03
+has not started.

@@ -4,7 +4,7 @@ The backend protocol is intentionally tiny so tests can use a fake transaction
 implementation. SQLAlchemy and PostgreSQL adapters are future work.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal, Protocol
 
@@ -12,8 +12,10 @@ from backend.app.persistence.contracts.dtos import PersistenceIdentity
 from backend.app.persistence.errors import (
     CommitNotAppliedError,
     CommitUnknownError,
+    ConcurrencyConflictError,
     InvalidLifecycleError,
     PersistenceDiagnostic,
+    PersistenceError,
     RepositoryClosedError,
     TransactionFailureError,
 )
@@ -65,6 +67,13 @@ class TransactionBackend(Protocol):
         """Release backend resources."""
 
 
+class TransactionBackendFactory(Protocol):
+    """Factory contract for producing an exclusive backend per UoW."""
+
+    def __call__(self) -> TransactionBackend:
+        """Return a fresh, exclusively owned backend."""
+
+
 @dataclass(frozen=True, slots=True)
 class CommitReceipt:
     """Immutable evidence returned or retained after a commit attempt."""
@@ -76,6 +85,39 @@ class CommitReceipt:
     diagnostic: PersistenceDiagnostic | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class ErrorEvidence:
+    """Sanitized primary failure evidence retained after propagation."""
+
+    exception_type: str
+    phase: str
+    diagnostic: PersistenceDiagnostic | None
+
+
+@dataclass(frozen=True, slots=True)
+class CleanupDiagnostic:
+    """Observable result of one local cleanup operation."""
+
+    operation: str
+    succeeded: bool
+    exception_type: str | None
+    diagnostic: PersistenceDiagnostic | None
+
+
+# Strong references make identity comparison reliable even for unhashable or
+# non-weak-referenceable injected fakes. A backend is intentionally never
+# reusable after its first UoW claim; a factory must provide a fresh resource.
+_CLAIMED_BACKENDS: list[TransactionBackend] = []
+
+
+def _claim_backend(backend: TransactionBackend) -> None:
+    if any(claimed is backend for claimed in _CLAIMED_BACKENDS):
+        raise ConcurrencyConflictError(
+            "transaction backend is already claimed by another Unit of Work"
+        )
+    _CLAIMED_BACKENDS.append(backend)
+
+
 class UnitOfWork:
     """Own one injected transaction backend and expose explicit lifecycle rules."""
 
@@ -85,13 +127,18 @@ class UnitOfWork:
         *,
         correlation_identity: PersistenceIdentity | None = None,
     ) -> None:
+        _claim_backend(backend)
         self._backend = backend
         self._resource = ResourceLifecycle.NEW
         self._outcome = TransactionOutcome.NOT_STARTED
+        self._begin_attempted = False
         self._commit_started = False
         self._rollback_attempted = False
         self._commit_receipt: CommitReceipt | None = None
         self._correlation_identity = correlation_identity
+        self._primary_error: ErrorEvidence | None = None
+        self._cleanup_diagnostics: list[CleanupDiagnostic] = []
+        self._resource_release_confirmed = False
 
     @property
     def resource_lifecycle(self) -> ResourceLifecycle:
@@ -111,18 +158,48 @@ class UnitOfWork:
 
         return self._commit_receipt
 
+    @property
+    def primary_error(self) -> ErrorEvidence | None:
+        """Return sanitized primary failure evidence."""
+
+        return self._primary_error
+
+    @property
+    def cleanup_diagnostics(self) -> tuple[CleanupDiagnostic, ...]:
+        """Return all cleanup outcomes without exposing raw backend errors."""
+
+        return tuple(self._cleanup_diagnostics)
+
+    @property
+    def resource_release_confirmed(self) -> bool:
+        """Whether the backend confirmed successful local resource release."""
+
+        return self._resource_release_confirmed
+
     def begin(self) -> None:
         """Begin the transaction exactly once."""
 
-        self._require_resource(ResourceLifecycle.NEW)
+        if (
+            self._resource is not ResourceLifecycle.NEW
+            or self._outcome is not TransactionOutcome.NOT_STARTED
+            or self._begin_attempted
+        ):
+            raise InvalidLifecycleError(
+                "begin may be attempted only once from NEW/NOT_STARTED"
+            )
+        self._begin_attempted = True
         try:
             self._backend.begin()
-        except Exception as exc:
+        except BaseException as exc:
+            diagnostic = self._diagnostic("BEGIN", exc)
             self._outcome = TransactionOutcome.FAILED
-            raise TransactionFailureError(
-                "transaction begin failed",
-                diagnostic=self._diagnostic("BEGIN", exc),
-            ) from None
+            self._record_primary(type(exc).__name__, "BEGIN", diagnostic)
+            if isinstance(exc, Exception):
+                raise TransactionFailureError(
+                    "transaction begin failed",
+                    diagnostic=diagnostic,
+                ) from None
+            raise
         self._resource = ResourceLifecycle.ACTIVE
         self._outcome = TransactionOutcome.IN_PROGRESS
 
@@ -132,12 +209,16 @@ class UnitOfWork:
         self._require_active_transaction()
         try:
             self._backend.flush()
-        except Exception as exc:
+        except BaseException as exc:
+            diagnostic = self._diagnostic("FLUSH", exc)
             self._outcome = TransactionOutcome.FAILED
-            raise TransactionFailureError(
-                "transaction flush failed",
-                diagnostic=self._diagnostic("FLUSH", exc),
-            ) from None
+            self._record_primary(type(exc).__name__, "FLUSH", diagnostic)
+            if isinstance(exc, Exception):
+                raise TransactionFailureError(
+                    "transaction flush failed",
+                    diagnostic=diagnostic,
+                ) from None
+            raise
 
     def commit(self) -> CommitReceipt:
         """Attempt one commit and preserve unknown outcomes fail-closed."""
@@ -150,42 +231,38 @@ class UnitOfWork:
         try:
             self._backend.commit()
         except CommitNotAppliedError as exc:
+            if not exc.evidence_confirmed:
+                unknown = self._make_unknown_commit(exc)
+                raise unknown from None
+            diagnostic = self._diagnostic("COMMIT", exc)
             self._outcome = TransactionOutcome.FAILED
             receipt = CommitReceipt(
                 outcome=CommitReceiptOutcome.DEFINITELY_NOT_COMMITTED,
                 phase="COMMIT",
                 reconciliation_required=False,
                 correlation_identity=self._correlation_identity,
-                diagnostic=exc.diagnostic,
+                diagnostic=diagnostic,
             )
             self._commit_receipt = receipt
+            self._record_primary(type(exc).__name__, "COMMIT", diagnostic)
             raise
         except CommitUnknownError as exc:
-            self._outcome = TransactionOutcome.UNKNOWN
-            receipt = CommitReceipt(
-                outcome=CommitReceiptOutcome.UNKNOWN,
-                phase="COMMIT",
-                reconciliation_required=True,
-                correlation_identity=self._correlation_identity,
-                diagnostic=exc.diagnostic,
-            )
-            self._commit_receipt = receipt
-            raise
+            raise self._make_unknown_commit(exc) from None
         except Exception as exc:
-            self._outcome = TransactionOutcome.UNKNOWN
+            unknown = self._make_unknown_commit(exc)
+            raise unknown from None
+        except BaseException as exc:
             diagnostic = self._diagnostic("COMMIT", exc, commit_uncertain=True)
-            receipt = CommitReceipt(
+            self._outcome = TransactionOutcome.UNKNOWN
+            self._commit_receipt = CommitReceipt(
                 outcome=CommitReceiptOutcome.UNKNOWN,
                 phase="COMMIT",
                 reconciliation_required=True,
                 correlation_identity=self._correlation_identity,
                 diagnostic=diagnostic,
             )
-            self._commit_receipt = receipt
-            raise CommitUnknownError(
-                "commit result is unknown and requires reconciliation",
-                diagnostic=diagnostic,
-            ) from None
+            self._record_primary(type(exc).__name__, "COMMIT", diagnostic)
+            raise
 
         self._outcome = TransactionOutcome.COMMITTED
         receipt = CommitReceipt(
@@ -213,22 +290,26 @@ class UnitOfWork:
         self._rollback_attempted = True
         try:
             self._backend.rollback()
-        except Exception as exc:
-            if prior_unknown:
-                raise TransactionFailureError(
-                    "rollback cleanup failed; commit remains unknown",
-                    diagnostic=self._diagnostic(
-                        "ROLLBACK",
-                        exc,
-                        rollback_confirmed=False,
-                        commit_uncertain=True,
-                    ),
-                ) from None
-            self._outcome = TransactionOutcome.FAILED
-            raise TransactionFailureError(
-                "transaction rollback failed",
-                diagnostic=self._diagnostic("ROLLBACK", exc),
-            ) from None
+        except BaseException as exc:
+            diagnostic = self._diagnostic(
+                "ROLLBACK",
+                exc,
+                commit_uncertain=prior_unknown,
+            )
+            self._record_cleanup("ROLLBACK", exc, diagnostic)
+            if isinstance(exc, Exception):
+                error = TransactionFailureError(
+                    "rollback cleanup failed"
+                    if prior_unknown
+                    else "transaction rollback failed",
+                    diagnostic=diagnostic,
+                )
+                if not prior_unknown:
+                    self._outcome = TransactionOutcome.FAILED
+                    if self._primary_error is None:
+                        self._record_primary(type(error).__name__, "ROLLBACK", diagnostic)
+                raise error from None
+            raise
 
         if not prior_unknown:
             self._outcome = TransactionOutcome.ROLLED_BACK
@@ -238,40 +319,51 @@ class UnitOfWork:
 
         if self._resource is ResourceLifecycle.CLOSED:
             return
-        rollback_error: TransactionFailureError | None = None
+
+        rollback_error: BaseException | None = None
         if (
             self._resource is ResourceLifecycle.ACTIVE
             and not self._rollback_attempted
             and self._outcome
             not in {
-            TransactionOutcome.COMMITTED,
-            TransactionOutcome.UNKNOWN,
-            TransactionOutcome.ROLLED_BACK,
+                TransactionOutcome.COMMITTED,
+                TransactionOutcome.UNKNOWN,
+                TransactionOutcome.ROLLED_BACK,
             }
         ):
             try:
                 self.rollback()
-            except TransactionFailureError as exc:
+            except BaseException as exc:
                 rollback_error = exc
+
         try:
             self._backend.close()
-        except Exception as exc:
-            self._resource = ResourceLifecycle.CLOSED
-            cleanup_error = TransactionFailureError(
-                "transaction resource cleanup failed",
-                diagnostic=self._diagnostic(
-                    "CLOSE",
-                    exc,
-                    commit_uncertain=self._outcome is TransactionOutcome.UNKNOWN,
-                ),
+        except BaseException as exc:
+            diagnostic = self._diagnostic(
+                "CLOSE",
+                exc,
+                commit_uncertain=self._outcome is TransactionOutcome.UNKNOWN,
             )
+            self._record_cleanup("CLOSE", exc, diagnostic)
+            self._resource = ResourceLifecycle.CLOSED
+            self._resource_release_confirmed = False
             if rollback_error is not None:
                 raise rollback_error from None
-            raise cleanup_error from None
+            if self._primary_error is not None:
+                return
+            if isinstance(exc, Exception):
+                raise TransactionFailureError(
+                    "transaction resource cleanup failed",
+                    diagnostic=diagnostic,
+                ) from None
+            raise
 
+        self._record_cleanup("CLOSE", None, None)
         self._resource = ResourceLifecycle.CLOSED
+        self._resource_release_confirmed = True
         if rollback_error is not None:
-            raise rollback_error
+            if self._primary_error is None:
+                raise rollback_error
 
     def assert_repository_usable(self) -> None:
         """Guard a Repository operation against an ended or inactive UoW."""
@@ -291,10 +383,10 @@ class UnitOfWork:
 
         try:
             self.begin()
-        except Exception:
+        except BaseException:
             try:
                 self.close()
-            except Exception:
+            except BaseException:
                 pass
             raise
         return self
@@ -307,7 +399,7 @@ class UnitOfWork:
     ) -> Literal[False]:
         """Rollback uncommitted work and always release local resources."""
 
-        cleanup_error: Exception | None = None
+        cleanup_error: BaseException | None = None
         try:
             if (
                 self._resource is ResourceLifecycle.ACTIVE
@@ -315,12 +407,12 @@ class UnitOfWork:
                 in {TransactionOutcome.IN_PROGRESS, TransactionOutcome.FAILED}
             ):
                 self.rollback()
-        except Exception as error:
+        except BaseException as error:
             cleanup_error = error
         finally:
             try:
                 self.close()
-            except Exception as error:
+            except BaseException as error:
                 if cleanup_error is None:
                     cleanup_error = error
 
@@ -328,11 +420,74 @@ class UnitOfWork:
             raise cleanup_error
         return False
 
-    def _require_resource(self, expected: ResourceLifecycle) -> None:
-        if self._resource is not expected:
-            raise InvalidLifecycleError(
-                f"operation requires resource state {expected.value}"
+    def _make_unknown_commit(self, exc: BaseException) -> CommitUnknownError:
+        diagnostic = self._diagnostic("COMMIT", exc, commit_uncertain=True)
+        self._outcome = TransactionOutcome.UNKNOWN
+        self._commit_receipt = CommitReceipt(
+            outcome=CommitReceiptOutcome.UNKNOWN,
+            phase="COMMIT",
+            reconciliation_required=True,
+            correlation_identity=self._correlation_identity,
+            diagnostic=diagnostic,
+        )
+        error = CommitUnknownError(
+            "commit result is unknown and requires reconciliation",
+            diagnostic=diagnostic,
+        )
+        self._record_primary(type(exc).__name__, "COMMIT", diagnostic)
+        return error
+
+    def _record_primary(
+        self,
+        exception_type: str,
+        phase: str,
+        diagnostic: PersistenceDiagnostic | None,
+    ) -> None:
+        self._primary_error = ErrorEvidence(exception_type, phase, diagnostic)
+
+    def _record_cleanup(
+        self,
+        operation: str,
+        exc: BaseException | None,
+        diagnostic: PersistenceDiagnostic | None,
+    ) -> None:
+        self._cleanup_diagnostics.append(
+            CleanupDiagnostic(
+                operation=operation,
+                succeeded=exc is None,
+                exception_type=None if exc is None else type(exc).__name__,
+                diagnostic=diagnostic,
             )
+        )
+
+    def _diagnostic(
+        self,
+        phase: str,
+        exc: BaseException,
+        *,
+        commit_uncertain: bool = False,
+    ) -> PersistenceDiagnostic:
+        supplied = exc.diagnostic if isinstance(exc, PersistenceError) else None
+        if supplied is None:
+            return PersistenceDiagnostic(
+                transaction_phase=phase,
+                commit_uncertain=commit_uncertain,
+                original_exception_type=type(exc).__name__,
+            )
+        diagnostic = replace(
+            supplied,
+            transaction_phase=supplied.transaction_phase or phase,
+            original_exception_type=(
+                supplied.original_exception_type or type(exc).__name__
+            ),
+        )
+        if commit_uncertain:
+            diagnostic = replace(
+                diagnostic,
+                commit_uncertain=True,
+                rollback_confirmed=False,
+            )
+        return diagnostic
 
     def _require_active_transaction(self) -> None:
         if self._resource is ResourceLifecycle.CLOSED:
@@ -341,21 +496,4 @@ class UnitOfWork:
             self._resource is not ResourceLifecycle.ACTIVE
             or self._outcome is not TransactionOutcome.IN_PROGRESS
         ):
-            raise InvalidLifecycleError(
-                "operation requires an active transaction"
-            )
-
-    def _diagnostic(
-        self,
-        phase: str,
-        exc: Exception,
-        *,
-        rollback_confirmed: bool = False,
-        commit_uncertain: bool = False,
-    ) -> PersistenceDiagnostic:
-        return PersistenceDiagnostic(
-            transaction_phase=phase,
-            rollback_confirmed=rollback_confirmed,
-            commit_uncertain=commit_uncertain,
-            original_exception_type=type(exc).__name__,
-        )
+            raise InvalidLifecycleError("operation requires an active transaction")

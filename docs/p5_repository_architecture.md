@@ -208,3 +208,11 @@ database operations, migrations, or financial runtime behavior.
 SQLAlchemy Repository: NOT_STARTED. Durable Ledger: NOT_IMPLEMENTED. Durable
 Account Transaction: NOT_VERIFIED. Decimal Validator and Canonical Serializer
 remain the next dedicated package.
+
+## 11. P5-05-05-02-A final review amendment
+
+R32–R38 are fixed for the offline scope. Begin is terminal after one failed
+attempt; commit interruptions remain UNKNOWN; cleanup diagnostics preserve
+primary errors; Backend ownership is exclusive; and the Protocol coverage
+matrix is recorded in docs/p5_repository_uow_final_review.md. These changes do
+not add a generic version column, SQLAlchemy dependency, or database behavior.

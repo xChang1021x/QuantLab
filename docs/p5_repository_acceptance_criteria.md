@@ -123,3 +123,14 @@ financial or recovery acceptance gate.
 - [ ] SQLAlchemy Repository implementation remains not started.
 - [ ] PostgreSQL Repository integration remains not verified.
 - [ ] Durable Ledger and Atomic Account Transaction remain later packages.
+
+## 9. P5-05-05-02-A final review acceptance
+
+- [x] Begin failure is terminal and cannot be retried.
+- [x] Commit RuntimeError, KeyboardInterrupt and SystemExit preserve UNKNOWN.
+- [x] Primary and cleanup diagnostics are independently queryable.
+- [x] SQLSTATE classification and required typed errors are covered offline.
+- [x] All 22 tables have an explicit Protocol coverage owner or documented gate.
+- [x] One TransactionBackend cannot be claimed by multiple UoWs.
+- [x] Persistence identities reject unauthorized whitespace normalization and mutable history.
+- [ ] SQLAlchemy Repository, PostgreSQL integration, Decimal Validator and Canonical Serializer remain unimplemented.

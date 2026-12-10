@@ -139,3 +139,11 @@ error taxonomy are implemented without a database adapter. The Protocols
 remain transaction participants only: they do not create sessions, commit,
 rollback, retry, or leak ORM values. SQLAlchemy Repository implementation is
 NOT_STARTED.
+
+## 10. P5-05-05-02-A final review amendment
+
+Repository contracts now use immutable PersistenceRecord DTOs instead of object
+placeholders, and include explicit coverage for reference facts, strategy runs,
+status history, snapshots, projections and system events. Account scope and
+append-only boundaries remain explicit. Command evidence and Durable Commit
+Handoff remain blocked gates pending specialist review.

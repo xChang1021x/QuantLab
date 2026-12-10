@@ -6,19 +6,25 @@ implementation packages.
 """
 
 from backend.app.persistence.unit_of_work import (
+    CleanupDiagnostic,
     CommitReceipt,
     CommitReceiptOutcome,
+    ErrorEvidence,
     ResourceLifecycle,
     TransactionBackend,
+    TransactionBackendFactory,
     TransactionOutcome,
     UnitOfWork,
 )
 
 __all__ = [
+    "CleanupDiagnostic",
     "CommitReceipt",
     "CommitReceiptOutcome",
+    "ErrorEvidence",
     "ResourceLifecycle",
     "TransactionBackend",
+    "TransactionBackendFactory",
     "TransactionOutcome",
     "UnitOfWork",
 ]
