@@ -154,3 +154,20 @@ financial or recovery acceptance gate.
 The detailed design and open implementation questions are recorded in
 `docs/p5_decimal_canonicalization_design.md`. This acceptance section closes
 design review scope only; it does not authorize P5-05-05-03-02 automatically.
+
+## 11. P5-05-05-03-02 offline implementation acceptance
+
+- [x] Strict Decimal validation and exact `NUMERIC(38,10)` representability
+  are implemented and unit verified.
+- [x] Independent `NUMERIC(12,6)` BPS policy is implemented and tested.
+- [x] Immutable 28-field Registry covers 24 non-nullable and 4 nullable
+  fields and matches static ORM Metadata.
+- [x] Read-back validation distinguishes validation failure from integrity
+  failure.
+- [x] Typed `persistence-canonical-v1` envelope and deterministic bytes are
+  implemented and Golden-tested.
+- [x] `persistence-identity-v1` domain-separated SHA-256 digest is implemented.
+- [x] Cross-process persistence reproducibility is verified.
+- [x] Existing P4/P5 regression and identity paths remain unchanged.
+- [ ] PostgreSQL Decimal round-trip is not verified.
+- [ ] SQLAlchemy Repository remains not started.

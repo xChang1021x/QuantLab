@@ -5,6 +5,18 @@ the QuantLab domain runtime. Concrete database adapters belong to later
 implementation packages.
 """
 
+from backend.app.persistence.identity import (
+    IDENTITY_CONTRACT_VERSION,
+    PersistenceDigest,
+    compute_persistence_digest,
+)
+from backend.app.persistence.serialization import (
+    CANONICAL_SERIALIZER_VERSION,
+    CanonicalPersistenceSerializer,
+    canonical_bytes,
+    canonical_json,
+    canonical_payload,
+)
 from backend.app.persistence.unit_of_work import (
     CleanupDiagnostic,
     CommitReceipt,
@@ -15,6 +27,21 @@ from backend.app.persistence.unit_of_work import (
     TransactionBackendFactory,
     TransactionOutcome,
     UnitOfWork,
+)
+from backend.app.persistence.validation import (
+    ACCOUNTING_PRECISION_POLICY_VERSION,
+    BPS_POLICY,
+    DECIMAL_STORAGE_POLICY_VERSION,
+    FINANCIAL_FIELD_POLICIES,
+    FINANCIAL_FIELD_POLICY_REGISTRY,
+    FINANCIAL_NUMERIC_POLICY,
+    FinancialFieldPolicy,
+    NumericStoragePolicy,
+    SignPolicy,
+    get_financial_field_policy,
+    validate_decimal,
+    validate_decimal_readback,
+    validate_financial_field,
 )
 
 __all__ = [
@@ -27,4 +54,25 @@ __all__ = [
     "TransactionBackendFactory",
     "TransactionOutcome",
     "UnitOfWork",
+    "ACCOUNTING_PRECISION_POLICY_VERSION",
+    "BPS_POLICY",
+    "CANONICAL_SERIALIZER_VERSION",
+    "CanonicalPersistenceSerializer",
+    "DECIMAL_STORAGE_POLICY_VERSION",
+    "FINANCIAL_FIELD_POLICIES",
+    "FINANCIAL_FIELD_POLICY_REGISTRY",
+    "FINANCIAL_NUMERIC_POLICY",
+    "FinancialFieldPolicy",
+    "IDENTITY_CONTRACT_VERSION",
+    "NumericStoragePolicy",
+    "PersistenceDigest",
+    "SignPolicy",
+    "canonical_bytes",
+    "canonical_json",
+    "canonical_payload",
+    "compute_persistence_digest",
+    "get_financial_field_policy",
+    "validate_decimal",
+    "validate_decimal_readback",
+    "validate_financial_field",
 ]

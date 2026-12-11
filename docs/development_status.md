@@ -1313,3 +1313,31 @@ constraints and offline persistence contracts, but no Decimal Validator or
 Canonical Persistence Serializer. No Python, ORM, Migration, SQL, PostgreSQL,
 Docker, `.env` or trading-path change was performed. Pytest, Ruff and Mypy
 were not run because this task is documentation-only.
+
+## P5-05-05-03-02 Decimal validator and canonical serializer
+
+The offline implementation is complete. Pure-Python persistence validation,
+serialization and digest adapters were added without database or Repository
+integration.
+
+- `P5-05-05-03-02: COMPLETED_FOR_OFFLINE_IMPLEMENTATION_SCOPE`
+- `Decimal Validation: IMPLEMENTED_AND_UNIT_VERIFIED`
+- `Financial Field Policy Coverage: 28/28`
+- `Canonical Persistence Serializer: IMPLEMENTED_AND_UNIT_VERIFIED`
+- `Persistence Identity Digest: IMPLEMENTED`
+- `Persistence Cross-process Reproducibility: VERIFIED`
+- `P4/P5 Digest Compatibility: VERIFIED_FOR_EXISTING_REGRESSION_SCOPE`
+- `PostgreSQL Decimal Round-trip: NOT_VERIFIED`
+- `SQLAlchemy Repository: NOT_STARTED`
+- `PostgreSQL Runtime Fixture: DESIGN_APPROVED_NOT_IMPLEMENTED`
+- `Durable Ledger: NOT_IMPLEMENTED`
+- `Durable Account Transaction: NOT_VERIFIED`
+- `Alembic Head: 0011_numeric_finite_checks`
+- `Live Trading: DISABLED`
+
+Actual validation: Decimal/Canonical tests `49 passed`, persistence
+cross-process test `1 passed`, full Pytest `538 passed, 54 skipped, 1
+warning`, Ruff passed, Mypy passed for 102 source files, and both P4 and P5
+cross-process checks passed. PostgreSQL skips are `SKIPPED / NOT_VERIFIED`
+because no dedicated test URL was configured. The FastAPI/httpx warning is
+non-fatal. No automatic next-stage transition was made.

@@ -159,3 +159,11 @@ normalize numeric identity values only within its own digest domain. P4
 compatibility contracts and must not be replaced. See
 `docs/p5_decimal_canonicalization_design.md` for the field, byte and test
 contract.
+
+## 12. P5-05-05-03-02 implementation status
+
+The offline Decimal Validator and Canonical Persistence Serializer now exist as
+independent adapters. Repository contracts still do not create sessions,
+commit, rollback, connect PostgreSQL or import these adapters implicitly.
+Financial facts must pass exact validation before a future mapper bind; the
+new persistence digest does not replace any P4/P5 domain identity.

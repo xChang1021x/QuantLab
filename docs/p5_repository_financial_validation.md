@@ -1,6 +1,6 @@
 # P5-05-05 Financial Persistence Validation and Canonical Serialization
 
-Status: `DESIGN_ONLY — VALIDATION NOT IMPLEMENTED`
+Status: `OFFLINE_VALIDATION_IMPLEMENTED — POSTGRESQL ROUND-TRIP NOT_VERIFIED`
 Frozen source: TD-P5-034, TD-P5-035, TD-P5-036 and TD-P5-040.
 
 ## 1. Financial storage contract
@@ -185,3 +185,12 @@ implementation-gate questions for P5-05-05-03-02.
 The current state remains design-only: no Decimal Validator, persistence
 Canonical Serializer, ORM change, migration or PostgreSQL round trip was
 implemented.
+
+## 10. P5-05-05-03-02 implementation amendment
+
+The pure-Python Decimal Validator, 28-field Registry, read-back validator and
+versioned Canonical Persistence Serializer are implemented under
+`backend/app/persistence/`. The implementation preserves this field matrix,
+the frozen precision/rounding decisions and all existing P4/P5 identities.
+PostgreSQL round-trip validation and SQLAlchemy Repository integration remain
+not verified/not started.

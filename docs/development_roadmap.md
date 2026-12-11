@@ -292,3 +292,24 @@ Decimal and serializer policies.
 No Python, ORM, migration, SQL, Docker, database or `.env` change was made.
 The exact typed envelope, datetime precision and original lexical evidence
 retention remain open questions for the next separately authorized package.
+
+## P5-05-05-03-02 Decimal validator and persistence serialization
+
+The approved offline implementation is complete. It adds strict Decimal
+validation, the 28-field Registry, read-back validation, the versioned typed
+canonical serializer, a domain-separated SHA-256 digest adapter and a
+Windows-compatible cross-process verification script.
+
+- `P5-05-05-03-02`: COMPLETED_FOR_OFFLINE_IMPLEMENTATION_SCOPE
+- Decimal Validation: IMPLEMENTED_AND_UNIT_VERIFIED
+- Financial Field Policy Coverage: 28/28
+- Canonical Persistence Serializer: IMPLEMENTED_AND_UNIT_VERIFIED
+- Persistence Identity Digest: IMPLEMENTED
+- Persistence Cross-process Reproducibility: VERIFIED
+- P4/P5 Digest Compatibility: VERIFIED_FOR_EXISTING_REGRESSION_SCOPE
+- PostgreSQL Decimal Round-trip: NOT_VERIFIED
+- SQLAlchemy Repository: NOT_STARTED
+- Live Trading: DISABLED
+
+No ORM, Migration, PostgreSQL, Docker, `.env`, P4 business or existing P5
+identity path was modified.

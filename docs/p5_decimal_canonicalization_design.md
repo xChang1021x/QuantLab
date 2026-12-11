@@ -269,9 +269,9 @@ is changed by leaving the evidence-retention and schema questions open.
 ## 9. Status
 
 - `P5-05-05-03-01: COMPLETED_FOR_DESIGN_REVIEW_SCOPE`
-- `Decimal Validation Implementation: NOT_STARTED`
-- `Canonical Persistence Serializer: NOT_IMPLEMENTED`
-- `P4/P5 Digest Compatibility: PRESERVED / NOT_VERIFIED`
-- `P5-05-05-03-02: NOT_STARTED`
+- `Decimal Validation Implementation: IMPLEMENTED_FOR_OFFLINE_SCOPE`
+- `Canonical Persistence Serializer: IMPLEMENTED_FOR_OFFLINE_SCOPE`
+- `P4/P5 Digest Compatibility: VERIFIED_FOR_EXISTING_REGRESSION_SCOPE`
+- `P5-05-05-03-02: COMPLETED_FOR_OFFLINE_IMPLEMENTATION_SCOPE`
 - `Durable Repository: NOT_IMPLEMENTED`
 - `Live Trading: DISABLED`

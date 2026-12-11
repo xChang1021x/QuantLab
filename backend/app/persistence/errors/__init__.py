@@ -39,6 +39,22 @@ class PersistenceIntegrityError(PersistenceError):
     """Read-back or immutable-fact integrity verification failed."""
 
 
+class UnsupportedSerializationType(PersistenceError):
+    """A value type is outside the approved canonical serialization contract."""
+
+
+class UnsupportedSerializationVersion(PersistenceError):
+    """A serializer or identity version is not supported by this runtime."""
+
+
+class IdentityVersionConflict(PersistenceError):
+    """A persistence identity was requested under incompatible versions."""
+
+
+class CanonicalSerializationFailure(PersistenceError):
+    """A supported value cannot be represented by the canonical serializer."""
+
+
 class IdentityConflictError(PersistenceError):
     """An existing identity has different immutable content."""
 
@@ -133,10 +149,12 @@ __all__ = [
     "CommitNotAppliedError",
     "CommitUnknownError",
     "ConcurrencyConflictError",
+    "CanonicalSerializationFailure",
     "ConstraintViolationError",
     "build_sqlstate_error",
     "error_type_for_sqlstate",
     "IdentityConflictError",
+    "IdentityVersionConflict",
     "InvalidLifecycleError",
     "NotFoundError",
     "PersistenceDiagnostic",
@@ -144,6 +162,8 @@ __all__ = [
     "PersistenceIntegrityError",
     "PersistenceUnavailableError",
     "PersistenceValidationError",
+    "UnsupportedSerializationType",
+    "UnsupportedSerializationVersion",
     "ReconciliationRequiredError",
     "RepositoryClosedError",
     "SQLSTATE_ERROR_TYPES",
