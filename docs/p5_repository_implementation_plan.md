@@ -141,3 +141,15 @@ R32–R38 final review fixes are included in the offline contract package:
 terminal begin failure, BaseException commit classification, cleanup evidence,
 typed SQLSTATE taxonomy, immutable DTO coverage and exclusive backend ownership.
 The package remains limited to pure Python. P5-05-05-03 is not started.
+
+## 10. P5-05-05-03-01 design-review position
+
+The Decimal Validator and Canonical Persistence Serializer have been designed
+but not implemented. The authoritative design is
+`docs/p5_decimal_canonicalization_design.md`. The next implementation package
+must preserve P4/P5 Digest inputs, use exact pre-bind representability checks,
+keep Decimal calculation separate from persistence quantization, and add
+cross-process Golden tests before any Repository package consumes the adapters.
+The exact typed envelope and datetime precision remain open implementation-gate
+questions. No ORM, migration, database or SQLAlchemy Repository work is part
+of this package.

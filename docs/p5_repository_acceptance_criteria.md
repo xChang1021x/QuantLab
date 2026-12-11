@@ -134,3 +134,23 @@ financial or recovery acceptance gate.
 - [x] One TransactionBackend cannot be claimed by multiple UoWs.
 - [x] Persistence identities reject unauthorized whitespace normalization and mutable history.
 - [ ] SQLAlchemy Repository, PostgreSQL integration, Decimal Validator and Canonical Serializer remain unimplemented.
+
+## 10. P5-05-05-03-01 design-review acceptance
+
+- [x] Existing P4 Decimal and SHA-256 Digest behavior was inspected and
+  explicitly protected.
+- [x] P5 `NUMERIC(38,10)`, `NUMERIC(12,6)` BPS and precision-80 calculation
+  constraints are documented without changing frozen TD-P5 decisions.
+- [x] Exact representability, business calculation and explicit persistence
+  quantization are separate contracts.
+- [x] A versioned persistence Decimal identity and canonical byte contract is
+  documented without redefining existing P4/P5 identities.
+- [x] Compatibility matrix, Golden tests, cross-process tests and read-back
+  integrity tests are specified.
+- [ ] Decimal Validator implementation is not started.
+- [ ] Canonical Persistence Serializer implementation is not started.
+- [ ] PostgreSQL round-trip verification is not performed.
+
+The detailed design and open implementation questions are recorded in
+`docs/p5_decimal_canonicalization_design.md`. This acceptance section closes
+design review scope only; it does not authorize P5-05-05-03-02 automatically.

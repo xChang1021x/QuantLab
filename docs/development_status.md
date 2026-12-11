@@ -1293,3 +1293,23 @@ Validation: focused UoW tests 17 passed; full Pytest 465 passed and 54
 PostgreSQL tests skipped because the dedicated test URL was not configured;
 Ruff and Mypy passed; P4 cross-process reproducibility passed. The existing
 FastAPI/httpx deprecation warning remains non-fatal.
+
+## P5-05-05-03-01 Decimal and canonicalization design review
+
+The documentation-only review is complete for the approved design scope. The
+authoritative design is `docs/p5_decimal_canonicalization_design.md`.
+
+- `P5-05-05-03-01: COMPLETED_FOR_DESIGN_REVIEW_SCOPE`
+- `Decimal Validation Implementation: NOT_STARTED`
+- `Canonical Persistence Serializer: NOT_IMPLEMENTED`
+- `P4/P5 Digest Compatibility: PRESERVED / NOT_VERIFIED`
+- `P5-05-05-03-02: NOT_STARTED`
+- `Durable Repository: NOT_IMPLEMENTED`
+- `Live Trading: DISABLED`
+
+The review confirmed that P4 fixed-point Decimal strings and SHA-256 inputs
+must remain unchanged. P5 currently has the approved precision/schema
+constraints and offline persistence contracts, but no Decimal Validator or
+Canonical Persistence Serializer. No Python, ORM, Migration, SQL, PostgreSQL,
+Docker, `.env` or trading-path change was performed. Pytest, Ruff and Mypy
+were not run because this task is documentation-only.

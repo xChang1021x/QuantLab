@@ -171,3 +171,17 @@ not by one column-wide sign rule.
 
 This is a design freeze only. The validator and persistence serializer are not
 implemented, and no PostgreSQL value is being written or read by this task.
+
+## 9. P5-05-05-03-01 design-review amendment
+
+The detailed implementation baseline is now recorded in
+`docs/p5_decimal_canonicalization_design.md`. It separates exact
+representability, Decimal business calculation and explicit persistence
+quantization. The proposed persistence identity may normalize trailing zeros
+and signed zero only under a new versioned policy; existing P4/P5 identities
+remain unchanged. The exact typed JSON envelope and datetime precision remain
+implementation-gate questions for P5-05-05-03-02.
+
+The current state remains design-only: no Decimal Validator, persistence
+Canonical Serializer, ORM change, migration or PostgreSQL round trip was
+implemented.

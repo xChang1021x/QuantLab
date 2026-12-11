@@ -147,3 +147,15 @@ placeholders, and include explicit coverage for reference facts, strategy runs,
 status history, snapshots, projections and system events. Account scope and
 append-only boundaries remain explicit. Command evidence and Durable Commit
 Handoff remain blocked gates pending specialist review.
+
+## 11. P5-05-05-03-01 serialization boundary
+
+Decimal validation and canonical persistence serialization are a separate
+adapter boundary, not Repository behavior. Mappers must validate finite exact
+representability before `flush()` and must not silently quantize or recalculate
+financial facts. The proposed persistence serializer is versioned and may
+normalize numeric identity values only within its own digest domain. P4
+`canonical_json()` and existing P5 Fill/command/attempt/ledger identities are
+compatibility contracts and must not be replaced. See
+`docs/p5_decimal_canonicalization_design.md` for the field, byte and test
+contract.

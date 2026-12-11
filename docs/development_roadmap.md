@@ -273,3 +273,22 @@ lifecycle remain implemented for the approved boundary; SQLAlchemy Repository,
 Decimal/Canonical serialization, PostgreSQL integration, Durable Ledger,
 Durable Account Transactions and UNKNOWN Recovery remain later work. P5-05-05-03
 has not started.
+
+## P5-05-05-03-01 Decimal and canonicalization design review
+
+The design-only review is complete for its authorized scope. The detailed
+baseline is `docs/p5_decimal_canonicalization_design.md`; it preserves the
+existing P4/P5 Digest contracts and records the proposed versioned persistence
+Decimal and serializer policies.
+
+- `P5-05-05-03-01`: COMPLETED_FOR_DESIGN_REVIEW_SCOPE
+- Decimal Validation Implementation: NOT_STARTED
+- Canonical Persistence Serializer: NOT_IMPLEMENTED
+- P4/P5 Digest Compatibility: PRESERVED / NOT_VERIFIED
+- `P5-05-05-03-02`: NOT_STARTED
+- Durable Repository: NOT_IMPLEMENTED
+- Live Trading: DISABLED
+
+No Python, ORM, migration, SQL, Docker, database or `.env` change was made.
+The exact typed envelope, datetime precision and original lexical evidence
+retention remain open questions for the next separately authorized package.
