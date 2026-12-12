@@ -190,3 +190,23 @@ design review scope only; it does not authorize P5-05-05-03-02 automatically.
   content/order/domain cases.
 - [ ] PostgreSQL Decimal round-trip and SQLAlchemy Repository integration
   remain not verified/not started.
+
+## 13. P5-05-05-04-00 runtime fixture acceptance
+
+- [x] Default pytest does not start Docker and reports the runtime tests as
+  `SKIPPED / NOT_VERIFIED` without the dedicated runtime environment.
+- [x] The explicit fixture uses a random PostgreSQL 17 container, random
+  credentials, a loopback-only random host port and tmpfs storage.
+- [x] Runtime identity checks cover Docker resource, image, labels, mapping,
+  database, role, cluster and database OID before SQL execution.
+- [x] Existing Alembic migrations run normally through `0011_numeric_finite_checks`.
+- [x] Runtime schema verification compares normalized live PostgreSQL metadata
+  with ORM metadata rather than checking names only.
+- [x] Real PostgreSQL transaction, locking, Decimal, timestamp, JSONB and
+  cross-process visibility tests are implemented.
+- [x] Cleanup revalidates ownership, checks the removal exit code and confirms
+  the owned container is absent without deleting volumes.
+- [x] Final PostgreSQL 17 run: eight runtime tests passed and cleanup was
+  verified.
+- [ ] SQLAlchemy Repository implementation remains not started.
+- [ ] Durable account transaction and UNKNOWN recovery remain not verified.

@@ -14,6 +14,11 @@ from tests.integration.p5_postgresql_support import (
     p5_connection,  # noqa: F401
     verified_test_engine,  # noqa: F401
 )
+from tests.integration.p5_repository_postgresql_support import (
+    repository_runtime_config,  # noqa: F401
+    repository_runtime_connection,  # noqa: F401
+    repository_runtime_engine,  # noqa: F401
+)
 
 
 @pytest.fixture

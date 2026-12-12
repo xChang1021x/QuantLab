@@ -331,3 +331,24 @@ is made from this review.
 - Durable Ledger: `NOT_IMPLEMENTED`
 - Durable Account Transaction: `NOT_VERIFIED`
 - Live Trading: `DISABLED`
+
+## P5-05-05-04-00 PostgreSQL Repository runtime fixture
+
+The runtime fixture gate is complete for its approved scope. The explicit
+Windows runner creates a separate PostgreSQL 17 tmpfs container, verifies
+Docker and database identity, initializes the existing migration chain through
+`0011_numeric_finite_checks`, runs real transaction/Decimal/timestamp/JSONB and
+cross-process checks, and performs identity-verified cleanup. Default pytest
+remains Docker-free and skips these tests as `NOT_VERIFIED` when no dedicated
+runtime environment is supplied.
+
+- `P5-05-05-04-00`: `COMPLETED_FOR_APPROVED_RUNTIME_FIXTURE_SCOPE`
+- Runtime PostgreSQL verification: `VERIFIED_FOR_APPROVED_RUNTIME_FIXTURE_SCOPE`
+- SQLAlchemy Repository: `NOT_STARTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- UNKNOWN Recovery Runtime: `NOT_IMPLEMENTED`
+- Live Trading: `DISABLED`
+
+The next repository implementation package remains separately gated and must
+not weaken the fixture's identity, isolation or cleanup rules.

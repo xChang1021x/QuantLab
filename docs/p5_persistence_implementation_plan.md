@@ -614,3 +614,14 @@ Fill/Ledger/projection primitives; risk/audit/attempt/recovery repositories;
 identity/idempotency and approved append-only protection; PostgreSQL
 integration; final acceptance. Durable Ledger, atomic account transactions,
 UNKNOWN recovery and full concurrency remain separate work packages.
+
+## 12. Runtime fixture gate
+
+P5-05-05-04-00 completed the approved PostgreSQL runtime fixture gate. The
+fixture is separate from the migration harness, uses an identity-guarded
+temporary PostgreSQL 17 resource with tmpfs, and is skipped by default unless
+explicitly configured. Its final runtime evidence is recorded in
+`docs/p5_repository_runtime_fixture_verification_report.md`.
+
+The gate does not implement SQLAlchemy Repositories, Durable Ledger behavior,
+account transaction orchestration or UNKNOWN recovery.

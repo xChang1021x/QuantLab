@@ -171,3 +171,16 @@ classification and independent digest evidence tests. It does not authorize
 Repository implementation or PostgreSQL runtime verification. The next gate
 must retain the distinction between canonical payload bytes and the complete
 digest input envelope.
+
+## 13. P5-05-05-04-00 runtime fixture result
+
+The approved PostgreSQL runtime fixture is implemented in the integration
+support module and explicit Windows runner. It is identity-guarded, opt-in,
+volume-free and independent from the migration harness. The final PostgreSQL
+17 run upgraded the existing migration chain through `0011_numeric_finite_checks`
+and completed eight runtime tests with identity-verified cleanup.
+
+This result verifies the runtime fixture and persistence primitives only. It
+does not start SQLAlchemy Repository implementation, Durable Ledger runtime,
+account transactions or UNKNOWN recovery. The next package must retain the
+fixture's fail-closed target and cleanup rules.

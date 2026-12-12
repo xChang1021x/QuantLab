@@ -37,6 +37,7 @@ markers = [
     "integration: tests that require a running PostgreSQL instance",
     "p5_migration: destructive PostgreSQL migration integration tests",
     "p5_schema: PostgreSQL P5 schema and constraint integration tests",
+    "p5_repository_runtime: opt-in PostgreSQL 17 Repository runtime fixture tests",
 ]
 
 [tool.ruff]

@@ -215,3 +215,13 @@ bytes. Canonical payload bytes are distinct from the complete length-prefixed
 domain-separated digest input. Serializer depth and Decimal digit limits are
 safety guards, not financial precision rules. Original lexical Decimal
 evidence is preserved only when supplied by the caller.
+
+## 12. PostgreSQL runtime evidence
+
+The P5-05-05-04-00 runtime fixture exercised all 28 registered financial
+fields against a real PostgreSQL 17 database. Finite Decimal values, scale
+boundaries, signed zero and the maximum approved `NUMERIC(38,10)` value were
+round-tripped; NaN was rejected by the validator before a SQL bind. The run
+also verified typed JSONB and persistence digest round trips. This evidence
+does not replace the pure-Python policy tests and does not authorize a
+production Repository or financial transaction implementation.

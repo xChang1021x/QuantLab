@@ -44,3 +44,11 @@ is ready for a separate implementation authorization but has not started.
 
 The frozen P5 registry remains 41 entries: 38 `APPROVED`, TD-P5-013
 `PROPOSED`, and TD-P5-016/017 `DEFERRED`.
+
+## Runtime fixture implementation amendment
+
+R-REPO-007 is implemented for its approved fixture-design scope. The
+identity-guarded PostgreSQL 17 runtime fixture is separate from the migration
+harness, deterministic, volume-free and opt-in. This amendment does not
+authorize SQLAlchemy Repository implementation, production database writes,
+roles/triggers, Durable Ledger runtime or account transactions.

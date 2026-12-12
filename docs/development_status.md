@@ -1364,3 +1364,27 @@ identity paths.
 - `Live Trading: DISABLED`
 
 Final command outputs are recorded in `docs/p5_decimal_canonicalization_final_review.md`.
+
+## P5-05-05-04-00 PostgreSQL Repository runtime fixture
+
+The approved runtime fixture package is complete. It provides an opt-in,
+identity-guarded PostgreSQL 17 temporary resource with random credentials,
+loopback-only port mapping, tmpfs storage, normal Alembic initialization and
+safe ownership-checked cleanup. The fixture is separate from the migration
+harness and does not implement production repositories.
+
+- `P5-05-05-04-00`: `COMPLETED_FOR_APPROVED_RUNTIME_FIXTURE_SCOPE`
+- PostgreSQL 17 runtime verification: `VERIFIED_FOR_APPROVED_RUNTIME_FIXTURE_SCOPE`
+- Alembic initialization through `0011_numeric_finite_checks`: `VERIFIED`
+- Runtime tests: `8 passed, 713 deselected, 1 warning`
+- Cleanup: `VERIFIED`
+- SQLAlchemy Repository: `NOT_STARTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- UNKNOWN Recovery Runtime: `NOT_IMPLEMENTED`
+- Live Trading: `DISABLED`
+
+The final full offline suite was `659 passed, 62 skipped, 1 warning`; Ruff,
+Mypy, P4 cross-process reproducibility and `git diff --check` also passed. No
+ORM, Migration, `.env`, Docker Compose, P4 business code or existing
+application container was modified.
