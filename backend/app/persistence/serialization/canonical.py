@@ -16,6 +16,9 @@ from backend.app.persistence.errors import (
     UnsupportedSerializationType,
     UnsupportedSerializationVersion,
 )
+from backend.app.persistence.validation.financial_fields import (
+    DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION,
+)
 
 CANONICAL_SERIALIZER_VERSION: Final = "persistence-canonical-v1"
 MAX_CANONICAL_DEPTH: Final = 64
@@ -94,22 +97,34 @@ def _encode(value: object, *, active: set[int], depth: int) -> _TypedValue:
     if isinstance(value, UUID):
         return _typed("uuid", str(value).lower())
     if isinstance(value, datetime):
+        if value.tzinfo is None:
+            raise CanonicalSerializationFailure("datetime must be timezone-aware")
         try:
             offset = value.utcoffset()
-        except (OverflowError, ValueError) as exc:
+        except (OverflowError, OSError, ValueError) as exc:
             raise CanonicalSerializationFailure("datetime timezone is invalid") from exc
-        if value.tzinfo is None or offset is None:
+        if offset is None:
             raise CanonicalSerializationFailure("datetime must be timezone-aware")
-        normalized = value.astimezone(UTC).isoformat(timespec="microseconds").replace(
+        try:
+            normalized_value = value.astimezone(UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise CanonicalSerializationFailure("datetime UTC conversion failed") from exc
+        normalized = normalized_value.isoformat(timespec="microseconds").replace(
             "+00:00", "Z"
         )
         return _typed("datetime", normalized)
     if isinstance(value, date):
         return _typed("date", value.isoformat())
     if isinstance(value, Enum):
+        enum_type = type(value)
+        enum_type_name = _enum_type_name(value)
+        if enum_type.__module__ == "__main__" or "<locals>" in enum_type.__qualname__:
+            raise UnsupportedSerializationType("Enum namespace is not stable")
+        if type(value.value) not in (str, int):
+            raise UnsupportedSerializationType("Enum value type is not supported")
         return {
             "t": "enum",
-            "n": _validate_text(_enum_type_name(value)),
+            "n": _validate_text(enum_type_name),
             "v": _encode(value.value, active=active, depth=depth + 1),
         }
     if isinstance(value, Mapping):
@@ -119,9 +134,13 @@ def _encode(value: object, *, active: set[int], depth: int) -> _TypedValue:
         active.add(value_id)
         try:
             pairs: list[list[object]] = []
+            seen_keys: set[str] = set()
             for key, item in value.items():
                 if type(key) is not str:
                     raise UnsupportedSerializationType("mapping keys must be strings")
+                if key in seen_keys:
+                    raise CanonicalSerializationFailure("duplicate mapping key")
+                seen_keys.add(key)
                 pairs.append(
                     [
                         _validate_text(key),
@@ -155,9 +174,13 @@ def canonical_payload(fields: Mapping[str, object]) -> dict[str, object]:
     if not isinstance(fields, Mapping):
         raise UnsupportedSerializationType("canonical fields must be a mapping")
     encoded_fields: dict[str, _TypedValue] = {}
+    seen_keys: set[str] = set()
     for key, value in fields.items():
         if type(key) is not str:
             raise UnsupportedSerializationType("canonical field keys must be strings")
+        if key in seen_keys:
+            raise CanonicalSerializationFailure("duplicate canonical field key")
+        seen_keys.add(key)
         encoded_fields[_validate_text(key)] = _encode(value, active=set(), depth=0)
     return {"schema": CANONICAL_SERIALIZER_VERSION, "fields": encoded_fields}
 
@@ -188,11 +211,16 @@ class CanonicalPersistenceSerializer:
     """Immutable facade for the approved persistence serializer version."""
 
     version: str = CANONICAL_SERIALIZER_VERSION
+    decimal_policy_version: str = DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION
 
     def __post_init__(self) -> None:
         if self.version != CANONICAL_SERIALIZER_VERSION:
             raise UnsupportedSerializationVersion(
                 f"unsupported serializer version: {self.version}"
+            )
+        if self.decimal_policy_version != DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION:
+            raise UnsupportedSerializationVersion(
+                f"unsupported Decimal identity policy version: {self.decimal_policy_version}"
             )
 
     def payload(self, fields: Mapping[str, object]) -> dict[str, object]:

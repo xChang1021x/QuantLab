@@ -131,12 +131,15 @@ identity builders. The proposed implementation identity is
 
 ### 4.1 Canonical bytes
 
-The SHA-256 input is exactly the UTF-8 bytes of the canonical JSON document,
-with no BOM, newline, or surrounding whitespace. The document contains the
+The canonical payload bytes are exactly the UTF-8 bytes of the canonical JSON
+document, with no BOM, newline, or surrounding whitespace. The document contains the
 serializer version and a deterministic field map. Object keys are sorted by
 Unicode code point; arrays retain their declared order. JSON uses compact
 separators and `ensure_ascii=True`. The lowercase hexadecimal SHA-256 digest
-is the output representation.
+is the output representation. For `persistence-identity-v1`, the complete
+SHA-256 input is a domain-separated envelope containing length-prefixed
+serializer version, identity version, domain and canonical payload bytes. The
+digest is over that complete input, not over the payload bytes alone.
 
 The serializer must use the following typed envelope so that `null`, `bool`,
 integer, text, UUID, Decimal, date and UTC datetime do not collide merely
@@ -157,7 +160,8 @@ The exact recursive rules are:
   `{"t":"list","v":[<typed-value>,...]}`;
 - the JSON bytes use UTF-8, compact separators, `ensure_ascii=True`,
   `sort_keys=True`, no BOM and no trailing newline;
-- the SHA-256 input is exactly those bytes and the digest is lowercase hex.
+- the canonical payload bytes are exactly those bytes; the persistence digest
+  additionally applies the versioned, length-prefixed identity envelope above.
 
 The observable scalar rules are:
 
@@ -178,6 +182,11 @@ The observable scalar rules are:
 Financial values must never pass through float. Unsupported objects,
 unordered collections, naive datetimes, non-finite numbers, current time,
 random values, Python `hash()` and `repr(object)` are rejected.
+
+The serializer's `MAX_CANONICAL_DEPTH` (64) and
+`MAX_CANONICAL_DECIMAL_DIGITS` (100000) are defensive resource limits for
+canonical serialization. They are not replacements for the financial
+`NUMERIC(38,10)`/`NUMERIC(12,6)` storage policies.
 
 ### 4.2 Boundaries with existing serializers
 

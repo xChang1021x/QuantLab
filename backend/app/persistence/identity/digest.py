@@ -16,6 +16,9 @@ from backend.app.persistence.serialization.canonical import (
     CANONICAL_SERIALIZER_VERSION,
     canonical_bytes,
 )
+from backend.app.persistence.validation.financial_fields import (
+    DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION,
+)
 
 IDENTITY_CONTRACT_VERSION: Final = "persistence-identity-v1"
 _DIGEST_DOMAIN_PREFIX: Final = b"quantlab.persistence.digest\x00"
@@ -45,6 +48,7 @@ class PersistenceDigest:
 
     serializer_version: str
     identity_version: str
+    decimal_policy_version: str
     domain: str
     canonical_bytes: bytes
     digest: str
@@ -92,6 +96,7 @@ def compute_persistence_digest(
     domain: str,
     serializer_version: str = CANONICAL_SERIALIZER_VERSION,
     identity_version: str = IDENTITY_CONTRACT_VERSION,
+    decimal_policy_version: str = DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION,
 ) -> PersistenceDigest:
     """Compute a versioned, domain-separated digest for typed persistence fields."""
 
@@ -101,6 +106,10 @@ def compute_persistence_digest(
         )
     if identity_version != IDENTITY_CONTRACT_VERSION:
         raise UnsupportedSerializationVersion(f"unsupported identity version: {identity_version}")
+    if decimal_policy_version != DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION:
+        raise UnsupportedSerializationVersion(
+            f"unsupported Decimal identity policy version: {decimal_policy_version}"
+        )
     serializer_version = _require_component(serializer_version, "serializer_version")
     identity_version = _require_component(identity_version, "identity_version")
     domain = _require_component(domain, "domain")
@@ -110,6 +119,7 @@ def compute_persistence_digest(
     return PersistenceDigest(
         serializer_version=serializer_version,
         identity_version=identity_version,
+        decimal_policy_version=decimal_policy_version,
         domain=domain,
         canonical_bytes=payload,
         digest=digest,

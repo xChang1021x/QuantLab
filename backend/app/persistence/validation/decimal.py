@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import cast
+from typing import Final, cast
 
 from backend.app.persistence.errors import PersistenceIntegrityError, PersistenceValidationError
 from backend.app.persistence.validation.financial_fields import (
@@ -12,6 +12,13 @@ from backend.app.persistence.validation.financial_fields import (
     SignPolicy,
     get_financial_field_policy,
 )
+
+
+class _ExpectedValueUnspecified:
+    """Sentinel type distinguishing omitted expected values from SQL NULL."""
+
+
+EXPECTED_VALUE_UNSPECIFIED: Final = _ExpectedValueUnspecified()
 
 
 def _is_zero(value: Decimal) -> bool:
@@ -112,19 +119,12 @@ def validate_decimal_readback(
     value: Decimal | None,
     policy: FinancialFieldPolicy,
     *,
-    expected_value: Decimal | None = None,
+    expected_value: Decimal | None | _ExpectedValueUnspecified = EXPECTED_VALUE_UNSPECIFIED,
 ) -> Decimal | None:
-    """Validate a database-read value and optionally compare exact numeric value."""
+    """Validate read-back and distinguish omitted, NULL and Decimal expectations."""
 
     try:
         actual = validate_decimal(value, policy)
-        if expected_value is not None:
-            expected = validate_decimal(expected_value, policy)
-            if actual != expected:
-                raise PersistenceIntegrityError(
-                    f"{policy.identity} read-back value differs from expected"
-                )
-        return actual
     except PersistenceIntegrityError:
         raise
     except PersistenceValidationError as exc:
@@ -132,9 +132,31 @@ def validate_decimal_readback(
             f"{policy.identity} read-back violates persistence contract"
         ) from exc
 
+    if expected_value is EXPECTED_VALUE_UNSPECIFIED:
+        return actual
+    if expected_value is None:
+        if actual is not None:
+            raise PersistenceIntegrityError(
+                f"{policy.identity} read-back value is not the expected NULL"
+            )
+        return None
+    expected_decimal = cast(Decimal, expected_value)
+    try:
+        expected = validate_decimal(expected_decimal, policy)
+    except PersistenceValidationError as exc:
+        raise PersistenceValidationError(
+            f"{policy.identity} expected value violates caller contract"
+        ) from exc
+    if actual is None or expected is None or actual != expected:
+        raise PersistenceIntegrityError(
+            f"{policy.identity} read-back value differs from expected"
+        )
+    return actual
+
 
 __all__ = [
     "validate_decimal",
     "validate_decimal_readback",
     "validate_financial_field",
+    "EXPECTED_VALUE_UNSPECIFIED",
 ]

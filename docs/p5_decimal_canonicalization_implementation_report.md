@@ -137,3 +137,38 @@ The existing FastAPI/httpx deprecation warning remains non-fatal.
 Open design gates remain original-evidence retention/schema sufficiency,
 Repository implementation, PostgreSQL runtime verification and later durable
 financial runtime work. No automatic transition to the next phase occurs.
+
+## 9. P5-05-05-03-02-A final review amendment
+
+R39–R45 are complete for the approved offline scope. The earlier verification
+section is retained as historical evidence; final counts are recorded below.
+
+- R39: read-back distinguishes omitted expected value, explicit SQL NULL and
+  an expected Decimal. Invalid stored data is an integrity error; an invalid
+  caller expectation is a validation error.
+- R40: all 28 fields are exercised for exact scale, overflow, finite values,
+  type rejection, zero/sign behavior and ORM nullability. Context metadata is
+  explicit for account projections, reservations, ledger entry types and risk
+  decisions.
+- R41: storage-policy constructors reject malformed metadata and unknown
+  versions while the financial registry accepts only the two approved
+  production storage policies.
+- R42: `persistence-decimal-v1` is bound one-to-one to
+  `persistence-canonical-v1`; it is exposed in digest evidence without
+  changing the existing v1 digest input or Golden output.
+- R43: unstable/local Enum namespaces, unsupported Enum values, duplicate
+  mapping keys and invalid timezone implementations fail closed with typed
+  errors.
+- R44: canonical payload bytes and complete domain-separated digest input are
+  tested independently, including length prefixes, domain separation and
+  version evidence.
+- R45: independent child processes verify equivalent bytes/digests, changed
+  content, changed array order and changed digest domain. The existing P4
+  reproducibility check remains a separate gate.
+
+The final focused Persistence tests are `150 passed`; PostgreSQL Decimal
+round-trip remains `NOT_VERIFIED` because no dedicated PostgreSQL runtime was
+used. No ORM, migration, database, P4 business code or existing P4/P5
+identity path was modified. Original lexical Decimal evidence is preserved
+only when supplied by the caller; it cannot be reconstructed from PostgreSQL
+NUMERIC.

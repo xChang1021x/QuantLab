@@ -1341,3 +1341,26 @@ warning`, Ruff passed, Mypy passed for 102 source files, and both P4 and P5
 cross-process checks passed. PostgreSQL skips are `SKIPPED / NOT_VERIFIED`
 because no dedicated test URL was configured. The FastAPI/httpx warning is
 non-fatal. No automatic next-stage transition was made.
+
+## P5-05-05-03-02-A final review position
+
+R39–R45 are complete for the approved offline review scope. The Decimal
+validator, 28-field policy matrix, explicit read-back semantics, canonical
+persistence serializer and persistence digest evidence were hardened without
+changing ORM, migrations, PostgreSQL, P4 business code or existing P4/P5
+identity paths.
+
+- `P5-05-05-03-02-A: COMPLETED_FOR_OFFLINE_REVIEW_SCOPE`
+- `Decimal Validation: VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- `Financial Field Policy Coverage: 28/28`
+- `Canonical Persistence Serializer: VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- `Persistence Identity Digest: VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- `Persistence Cross-process Reproducibility: VERIFIED`
+- `P4/P5 Digest Compatibility: VERIFIED_FOR_EXISTING_REGRESSION_SCOPE`
+- `PostgreSQL Decimal Round-trip: NOT_VERIFIED`
+- `SQLAlchemy Repository: NOT_STARTED`
+- `Durable Ledger: NOT_IMPLEMENTED`
+- `Durable Account Transaction: NOT_VERIFIED`
+- `Live Trading: DISABLED`
+
+Final command outputs are recorded in `docs/p5_decimal_canonicalization_final_review.md`.

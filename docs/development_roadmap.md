@@ -313,3 +313,21 @@ Windows-compatible cross-process verification script.
 
 No ORM, Migration, PostgreSQL, Docker, `.env`, P4 business or existing P5
 identity path was modified.
+
+## P5-05-05-03-02-A final review position
+
+R39–R45 final review fixes are complete for offline scope. The next roadmap
+step remains separately gated Repository/runtime work; no automatic transition
+is made from this review.
+
+- `P5-05-05-03-02-A`: `COMPLETED_FOR_OFFLINE_REVIEW_SCOPE`
+- Decimal Validation: `VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- Canonical Persistence Serializer: `VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- Persistence Identity Digest: `VERIFIED_FOR_APPROVED_OFFLINE_SCOPE`
+- Persistence Cross-process Reproducibility: `VERIFIED`
+- P4/P5 Digest Compatibility: `VERIFIED_FOR_EXISTING_REGRESSION_SCOPE`
+- PostgreSQL Decimal Round-trip: `NOT_VERIFIED`
+- SQLAlchemy Repository: `NOT_STARTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- Live Trading: `DISABLED`

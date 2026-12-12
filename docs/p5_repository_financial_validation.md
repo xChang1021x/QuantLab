@@ -194,3 +194,24 @@ versioned Canonical Persistence Serializer are implemented under
 the frozen precision/rounding decisions and all existing P4/P5 identities.
 PostgreSQL round-trip validation and SQLAlchemy Repository integration remain
 not verified/not started.
+
+## 11. P5-05-05-03-02-A final review amendment
+
+The offline validator now covers all 28 registered fields with explicit
+nullability and context metadata. Read-back validation distinguishes an
+omitted expected value from explicit NULL and from a Decimal expectation;
+numeric equality permits legal trailing-zero differences, while malformed
+stored values fail as `PersistenceIntegrityError`.
+
+`NumericStoragePolicy` and `FinancialFieldPolicy` validate identity, precision,
+scale, version, sign and context metadata at construction. The registry still
+uses only the frozen `NUMERIC(38,10)` financial mapping; the independent
+`NUMERIC(12,6)` BPS policy remains available without adding a schema column.
+No implicit rounding is introduced.
+
+The persistence serializer and digest expose Decimal policy evidence and
+enforce the supported v1 binding without changing existing digest input
+bytes. Canonical payload bytes are distinct from the complete length-prefixed
+domain-separated digest input. Serializer depth and Decimal digit limits are
+safety guards, not financial precision rules. Original lexical Decimal
+evidence is preserved only when supplied by the caller.

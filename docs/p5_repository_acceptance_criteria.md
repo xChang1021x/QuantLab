@@ -171,3 +171,22 @@ design review scope only; it does not authorize P5-05-05-03-02 automatically.
 - [x] Existing P4/P5 regression and identity paths remain unchanged.
 - [ ] PostgreSQL Decimal round-trip is not verified.
 - [ ] SQLAlchemy Repository remains not started.
+
+## 12. P5-05-05-03-02-A final review acceptance
+
+- [x] R39 omitted expected value, explicit NULL and expected Decimal are
+  distinct read-back cases.
+- [x] R40 all 28 financial fields have matrix coverage and explicit context
+  metadata where scalar sign checks are insufficient.
+- [x] R41 storage and field policy constructors reject malformed metadata and
+  unsupported policy versions.
+- [x] R42 Decimal identity policy evidence is version-bound without changing
+  the existing v1 digest input or Golden output.
+- [x] R43 unstable Enum namespaces, duplicate mappings and invalid timezone
+  behavior fail closed with typed errors.
+- [x] R44 canonical payload bytes and complete digest input are independently
+  asserted, including length prefixes and domain separation.
+- [x] R45 independent processes verify equivalent and intentionally different
+  content/order/domain cases.
+- [ ] PostgreSQL Decimal round-trip and SQLAlchemy Repository integration
+  remain not verified/not started.

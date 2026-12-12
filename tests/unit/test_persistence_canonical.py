@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime, timedelta, timezone
+import struct
+from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
-from enum import StrEnum
+from enum import Enum, StrEnum
 from uuid import UUID
 
 import pytest
@@ -29,6 +31,37 @@ class FixtureMode(StrEnum):
     """Stable enum for typed-envelope tests."""
 
     READY = "ready"
+
+
+class BadEnum(Enum):
+    """Enum with an unsupported object value."""
+
+    VALUE = object()
+
+
+class DuplicateMapping(Mapping[str, object]):
+    """Adversarial Mapping whose items method repeats one logical key."""
+
+    def __getitem__(self, key: str) -> object:
+        if key == "duplicate":
+            return 1
+        raise KeyError(key)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(("duplicate", "duplicate"))
+
+    def __len__(self) -> int:
+        return 2
+
+    def items(self) -> list[tuple[str, object]]:
+        return [("duplicate", 1), ("duplicate", 2)]
+
+
+class InvalidTimezone(tzinfo):
+    """Timezone that raises instead of returning a usable offset."""
+
+    def utcoffset(self, dt: datetime | None) -> timedelta:
+        raise ValueError("invalid timezone")
 
 
 def test_golden_typed_payload_bytes_are_fixed() -> None:
@@ -56,9 +89,25 @@ def test_golden_digest_is_domain_separated() -> None:
 
     fields = {"amount": Decimal("1.00"), "name": "量化"}
     result = compute_persistence_digest(fields, domain="paper_fill")
-    expected_input = result.digest_input
+    payload = (
+        b'{"fields":{"amount":{"t":"decimal","v":"1"},'
+        b'"name":{"t":"text","v":"\\u91cf\\u5316"}},'
+        b'"schema":"persistence-canonical-v1"}'
+    )
+    components = (
+        b"persistence-canonical-v1",
+        b"persistence-identity-v1",
+        b"paper_fill",
+        payload,
+    )
+    expected_input = b"quantlab.persistence.digest\x00" + b"".join(
+        struct.pack(">Q", len(component)) + component for component in components
+    )
+    assert result.canonical_bytes == payload
+    assert result.digest_input == expected_input
     assert result.digest == hashlib.sha256(expected_input).hexdigest()
     assert result.digest == "feb040aaf3cf687cd926c756d97ee3019db04addede8aa9f95b0c25edc2c566c"
+    assert result.decimal_policy_version == "persistence-decimal-v1"
 
 
 def test_decimal_numeric_identity_normalizes_tail_zero_and_signed_zero() -> None:
@@ -107,12 +156,17 @@ def test_datetime_uuid_enum_unicode_and_timezone_are_explicit() -> None:
 
     value = {
         "when": datetime(2026, 1, 1, 8, 0, tzinfo=timezone(timedelta(hours=8))),
+        "negative_offset": datetime(2026, 1, 1, 3, 0, tzinfo=timezone(timedelta(hours=-5))),
         "uuid": UUID("12345678-1234-5678-1234-567812345678"),
         "mode": FixtureMode.READY,
         "text": "量化",
     }
     payload = json.loads(canonical_json(value))
     assert payload["fields"]["when"] == {"t": "datetime", "v": "2026-01-01T00:00:00.000000Z"}
+    assert payload["fields"]["negative_offset"] == {
+        "t": "datetime",
+        "v": "2026-01-01T08:00:00.000000Z",
+    }
     assert payload["fields"]["uuid"] == {"t": "uuid", "v": "12345678-1234-5678-1234-567812345678"}
     assert payload["fields"]["mode"]["t"] == "enum"
 
@@ -159,6 +213,53 @@ def test_input_is_not_mutated_and_reserved_names_are_safe() -> None:
     assert payload["schema"] == CANONICAL_SERIALIZER_VERSION
     assert payload["fields"]["schema"]["v"] == "user-schema"
     assert repr(fields) == before
+
+
+def test_duplicate_root_and_nested_mapping_keys_are_rejected() -> None:
+    """Custom Mapping implementations cannot silently overwrite identity keys."""
+
+    with pytest.raises(CanonicalSerializationFailure, match="duplicate"):
+        canonical_bytes(DuplicateMapping())
+    with pytest.raises(CanonicalSerializationFailure, match="duplicate"):
+        canonical_bytes({"nested": DuplicateMapping()})
+
+
+def test_enum_namespace_and_value_contract_are_explicit() -> None:
+    """Stable module enums work; local and unsupported-value enums fail closed."""
+
+    assert canonical_bytes({"mode": FixtureMode.READY})
+    with pytest.raises(UnsupportedSerializationType):
+        canonical_bytes({"mode": BadEnum.VALUE})
+
+    def make_local_enum() -> type[Enum]:
+        class LocalEnum(StrEnum):
+            VALUE = "value"
+
+        return LocalEnum
+
+    with pytest.raises(UnsupportedSerializationType):
+        canonical_bytes({"mode": make_local_enum().VALUE})
+
+
+def test_datetime_invalid_timezone_is_typed_failure() -> None:
+    """Invalid tzinfo cannot invoke local-time fallback or leak ValueError."""
+
+    with pytest.raises(CanonicalSerializationFailure, match="timezone"):
+        canonical_bytes({"when": datetime(2026, 1, 1, tzinfo=InvalidTimezone())})
+
+
+def test_policy_versions_are_exposed_and_unknown_versions_rejected() -> None:
+    """Serializer, Decimal identity and digest versions have separate evidence."""
+
+    from backend.app.persistence.serialization import CanonicalPersistenceSerializer
+
+    serializer = CanonicalPersistenceSerializer()
+    assert serializer.version == "persistence-canonical-v1"
+    assert serializer.decimal_policy_version == "persistence-decimal-v1"
+    with pytest.raises(UnsupportedSerializationVersion):
+        CanonicalPersistenceSerializer(decimal_policy_version="future-v2")
+    with pytest.raises(UnsupportedSerializationVersion):
+        compute_persistence_digest({}, domain="x", decimal_policy_version="future-v2")
 
 
 def test_unknown_versions_and_identity_components_fail_closed() -> None:

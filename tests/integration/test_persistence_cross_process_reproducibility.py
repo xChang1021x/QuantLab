@@ -23,4 +23,6 @@ def test_persistence_reproducibility_script_completes_without_database() -> None
     report = json.loads(completed.stdout)
     assert report["verification_status"] == "passed"
     assert report["equivalent_processes_match"] is True
-    assert report["changed_order_differs"] is True
+    assert report["changed_content_differs"] is True
+    assert report["changed_array_order_differs"] is True
+    assert report["changed_domain_differs"] is True
