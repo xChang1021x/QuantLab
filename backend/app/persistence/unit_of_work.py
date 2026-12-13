@@ -1,11 +1,14 @@
 """Explicit database-independent Unit of Work lifecycle.
 
 The backend protocol is intentionally tiny so tests can use a fake transaction
-implementation. SQLAlchemy and PostgreSQL adapters are future work.
+implementation. SQLAlchemy and PostgreSQL adapters remain separate from the
+domain contracts and are injected at the infrastructure boundary.
 """
 
+import weakref
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from threading import RLock
 from typing import Literal, Protocol
 
 from backend.app.persistence.contracts.dtos import PersistenceIdentity
@@ -104,18 +107,43 @@ class CleanupDiagnostic:
     diagnostic: PersistenceDiagnostic | None
 
 
-# Strong references make identity comparison reliable even for unhashable or
-# non-weak-referenceable injected fakes. A backend is intentionally never
-# reusable after its first UoW claim; a factory must provide a fresh resource.
-_CLAIMED_BACKENDS: list[TransactionBackend] = []
+# Weak references prevent the ownership registry from retaining every backend
+# ever created. Entries remain while the backend is alive, including after its
+# UoW closes, so a still-referenced terminal backend cannot be reused.
+_CLAIMED_BACKENDS: dict[int, weakref.ReferenceType[TransactionBackend]] = {}
+_CLAIM_LOCK = RLock()
 
 
 def _claim_backend(backend: TransactionBackend) -> None:
-    if any(claimed is backend for claimed in _CLAIMED_BACKENDS):
-        raise ConcurrencyConflictError(
-            "transaction backend is already claimed by another Unit of Work"
-        )
-    _CLAIMED_BACKENDS.append(backend)
+    backend_id = id(backend)
+    with _CLAIM_LOCK:
+        existing = _CLAIMED_BACKENDS.get(backend_id)
+        if existing is not None:
+            if existing() is backend:
+                raise ConcurrencyConflictError(
+                    "transaction backend is already claimed by another Unit of Work"
+                )
+            _CLAIMED_BACKENDS.pop(backend_id, None)
+        try:
+            def on_collect(released: weakref.ReferenceType[TransactionBackend]) -> None:
+                _release_backend_reference(backend_id, released)
+
+            reference = weakref.ref(backend, on_collect)
+        except TypeError as exc:
+            raise ConcurrencyConflictError(
+                "transaction backend must support weak references"
+            ) from exc
+        _CLAIMED_BACKENDS[backend_id] = reference
+
+
+def _release_backend_reference(
+    backend_id: int, released: weakref.ReferenceType[TransactionBackend]
+) -> None:
+    """Remove only the weak-reference entry that was actually collected."""
+
+    with _CLAIM_LOCK:
+        if _CLAIMED_BACKENDS.get(backend_id) is released:
+            _CLAIMED_BACKENDS.pop(backend_id, None)
 
 
 class UnitOfWork:
@@ -176,6 +204,12 @@ class UnitOfWork:
 
         return self._resource_release_confirmed
 
+    @property
+    def backend(self) -> TransactionBackend:
+        """Return the owned backend for internal adapter/guard binding."""
+
+        return self._backend
+
     def begin(self) -> None:
         """Begin the transaction exactly once."""
 
@@ -195,6 +229,8 @@ class UnitOfWork:
             self._outcome = TransactionOutcome.FAILED
             self._record_primary(type(exc).__name__, "BEGIN", diagnostic)
             if isinstance(exc, Exception):
+                if isinstance(exc, PersistenceError):
+                    raise exc
                 raise TransactionFailureError(
                     "transaction begin failed",
                     diagnostic=diagnostic,
@@ -214,6 +250,8 @@ class UnitOfWork:
             self._outcome = TransactionOutcome.FAILED
             self._record_primary(type(exc).__name__, "FLUSH", diagnostic)
             if isinstance(exc, Exception):
+                if isinstance(exc, PersistenceError):
+                    raise exc
                 raise TransactionFailureError(
                     "transaction flush failed",
                     diagnostic=diagnostic,
@@ -377,6 +415,24 @@ class UnitOfWork:
             raise InvalidLifecycleError(
                 "Repository requires an active, uncommitted Unit of Work"
             )
+
+    def assert_backend_owned(self, backend: TransactionBackend) -> None:
+        """Require a repository/backend pair to belong to this UoW."""
+
+        self.assert_repository_usable()
+        if self._backend is not backend:
+            raise ConcurrencyConflictError("backend is owned by another Unit of Work")
+
+    def record_operation_failure(self, exc: BaseException, *, phase: str = "EXECUTE") -> None:
+        """Poison the UoW after a database operation fails outside ``flush``."""
+
+        if self._resource is ResourceLifecycle.CLOSED:
+            raise RepositoryClosedError("Unit of Work is closed")
+        if self._outcome is TransactionOutcome.UNKNOWN:
+            return
+        diagnostic = self._diagnostic(phase, exc)
+        self._outcome = TransactionOutcome.FAILED
+        self._record_primary(type(exc).__name__, phase, diagnostic)
 
     def __enter__(self) -> "UnitOfWork":
         """Begin on context entry; never commit implicitly on exit."""

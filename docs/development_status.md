@@ -1417,3 +1417,27 @@ Current status:
 The detailed R46-R53 evidence is in
 `docs/p5_repository_runtime_fixture_final_review.md`. No P4, ORM, migration,
 `.env`, Compose, existing application container or volume was modified.
+
+## P5-05-05-04-01 SQLAlchemy adapter and mapper foundation
+
+The injected SQLAlchemy transaction backend, UoW factory, repository lifecycle
+guard, structured PostgreSQL error adapter and exact Decimal bind foundation
+are implemented. Pure-Python lifecycle/error/mapper tests pass, and the
+isolated PostgreSQL 17 runner verified 18/18 required runtime cases with safe
+cleanup. No ORM, migration, application Session Factory, P4 business code,
+`.env`, Compose, existing application container or volume was modified.
+
+- `P5-05-05-04-01`: `COMPLETED_FOR_APPROVED_ADAPTER_SCOPE`
+- SQLAlchemy UoW adapter: `IMPLEMENTED_AND_RUNTIME_VERIFIED`
+- Mapper foundation and exact Decimal bind: `IMPLEMENTED; SCOPED_RUNTIME_VERIFIED`
+- Required runtime cases: `18/18 VERIFIED`
+- SQLAlchemy business Repositories: `NOT_STARTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- UNKNOWN Recovery Runtime: `NOT_IMPLEMENTED`
+- `P5-05-05-04-02`: `NOT_STARTED`
+- Live Trading: `DISABLED`
+
+See `docs/p5_sqlalchemy_uow_adapter_design.md` and
+`docs/p5_sqlalchemy_uow_adapter_verification_report.md` for the complete
+boundary and evidence record.

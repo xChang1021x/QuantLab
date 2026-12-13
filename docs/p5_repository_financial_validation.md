@@ -236,3 +236,14 @@ driver may reject an extreme exponent with SQLSTATE `22003`; the fixture
 classifies that behavior explicitly rather than treating it as a successful
 financial write. The runtime SQLSTATE matrix, typed JSONB and timestamp
 round-trip tests passed. No production financial transaction path was added.
+
+## P5-05-05-04-01 exact bind amendment
+
+The production adapter boundary now consumes the formal financial registry for
+exact Decimal binds. Bind preparation rejects float/string/non-finite values,
+does not implicitly round, and bounds extreme zero/trailing-zero exponents via
+Decimal tuple normalization without changing value or existing domain digest
+input. The new runtime case verified three representations on one financial
+field; the prior 28-field PostgreSQL matrix remains historical fixture
+evidence and is not relabeled as new adapter coverage. No nullable-field
+coverage was claimed for the new adapter case.

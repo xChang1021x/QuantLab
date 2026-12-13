@@ -177,3 +177,16 @@ compatible with the existing v1 digest Golden; no historical P4/P5 identity
 contract was rewritten. PostgreSQL read-back, SQLAlchemy Repository behavior
 and durable financial transactions remain outside this package and are not
 verified.
+
+## 14. P5-05-05-04-01 adapter amendment
+
+The frozen Repository Protocols now have a production SQLAlchemy transaction
+boundary: `SQLAlchemyUnitOfWorkFactory`, `SQLAlchemyTransactionBackend` and a
+lifecycle-guarded repository base. Repository code still cannot commit,
+rollback, retry or own a Session. Typed PostgreSQL errors preserve structured
+SQLSTATE and commit UNKNOWN, and a database operation failure poisons the UoW.
+
+Exact Decimal bind preparation and immutable mapper primitives are implemented
+as separate adapters. No business Repository, Durable Ledger or account
+transaction was added, and the existing P4/P5 identity contracts remain
+unchanged.

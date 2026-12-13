@@ -142,3 +142,13 @@ primitives only. It does not implement SQLAlchemy Repositories, durable
 account transactions, Durable Ledger replay, UNKNOWN commit recovery, or live
 trading. SQLAlchemy Repository implementation remains `NOT_STARTED`, Durable
 Ledger remains `NOT_IMPLEMENTED`, and Live Trading remains `DISABLED`.
+
+## P5-05-05-04-01 runtime amendment
+
+The original 13 required runtime cases remain unchanged. Five additional
+required cases for the injected SQLAlchemy UoW adapter and exact Decimal bind
+were registered and passed in the next isolated run: `18/18 passed`, with
+Alembic initialization and identity-verified cleanup confirmed. The temporary
+resource was separate from the existing application container, and no volume
+was deleted. Default pytest still reports the opt-in runtime cases as
+`SKIPPED / NOT_VERIFIED` without the dedicated runtime environment.

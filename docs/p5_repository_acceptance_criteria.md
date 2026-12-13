@@ -227,3 +227,20 @@ design review scope only; it does not authorize P5-05-05-03-02 automatically.
   no volume or existing application container is deleted.
 - [ ] SQLAlchemy Repository, Durable Ledger and durable account transaction
   implementation remain outside this package.
+
+## 15. P5-05-05-04-01 adapter acceptance
+
+- [x] Fresh injected Session/UoW resources are exclusive and not retained by an
+  unbounded strong ownership registry.
+- [x] UoW lifecycle, explicit transaction outcome and UNKNOWN commit semantics
+  are preserved; context exit does not commit.
+- [x] PostgreSQL transaction settings and structured SQLSTATE error mapping are
+  verified without exposing credentials.
+- [x] Repository operation failure poisons the UoW and blocks follow-up SQL or
+  commit while rollback/close remain safe.
+- [x] Exact Decimal bind preparation uses the formal field registry without
+  float conversion, implicit rounding or domain-digest changes.
+- [x] Stage B isolated PostgreSQL 17 runtime registry verifies 18/18 required
+  cases and identity-checked cleanup.
+- [ ] Business SQLAlchemy Repositories, Durable Ledger and durable account
+  transactions remain not started/not verified.

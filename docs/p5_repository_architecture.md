@@ -216,3 +216,18 @@ attempt; commit interruptions remain UNKNOWN; cleanup diagnostics preserve
 primary errors; Backend ownership is exclusive; and the Protocol coverage
 matrix is recorded in docs/p5_repository_uow_final_review.md. These changes do
 not add a generic version column, SQLAlchemy dependency, or database behavior.
+
+## 12. P5-05-05-04-01 SQLAlchemy adapter amendment
+
+The production transaction adapter and UoW factory are now implemented under
+`backend/app/persistence/adapters/` and `factory.py`. They consume only
+injected SQLAlchemy Sessions, preserve the frozen lifecycle/UNKNOWN boundary,
+and do not implement business repositories. The repository base is a guard and
+execution boundary only; SQLAlchemy CRUD remains `NOT_STARTED`.
+
+Session/backend ownership is exclusive and weak-reference based, with locked
+claims and no unbounded strong retention. PostgreSQL transaction setup is
+`READ COMMITTED` with the frozen local lock and statement timeouts. Structured
+SQLSTATE diagnostics and operation poisoning are enforced before any future
+repository implementation. See
+`docs/p5_sqlalchemy_uow_adapter_design.md` and its verification report.

@@ -61,6 +61,12 @@ class PersistenceOperationResult[T]:
     value: T | None = None
     identity: PersistenceIdentity | None = None
 
+    def __post_init__(self) -> None:
+        if type(self.status) is not RepositoryOperationStatus:
+            raise TypeError("operation status must be RepositoryOperationStatus")
+        if self.identity is not None and not isinstance(self.identity, PersistenceIdentity):
+            raise TypeError("operation identity must be PersistenceIdentity")
+
 
 @dataclass(frozen=True, slots=True)
 class PersistenceRecord:
@@ -72,10 +78,16 @@ class PersistenceRecord:
     account_id: str | None = None
 
     def __post_init__(self) -> None:
-        if not self.record_type.strip():
+        if type(self.record_type) is not str or not self.record_type.strip():
             raise ValueError("record_type cannot be blank")
-        if not self.content_digest.strip():
+        if type(self.content_digest) is not str or not self.content_digest.strip():
             raise ValueError("content_digest cannot be blank")
+        if not isinstance(self.identity, PersistenceIdentity):
+            raise TypeError("identity must be PersistenceIdentity")
         if self.account_id is not None:
-            if not self.account_id or self.account_id != self.account_id.strip():
+            if (
+                type(self.account_id) is not str
+                or not self.account_id
+                or self.account_id != self.account_id.strip()
+            ):
                 raise ValueError("account_id cannot be blank or padded")

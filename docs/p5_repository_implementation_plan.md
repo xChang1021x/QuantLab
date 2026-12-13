@@ -193,3 +193,12 @@ resources, and records explicit cleanup and evidence status. This does not
 change the implementation order: SQLAlchemy Repository implementation,
 Durable Ledger behavior and durable account transactions remain separate and
 not started/not verified work packages.
+
+## P5-05-05-04-01 implementation amendment
+
+The SQLAlchemy transaction adapter, injected UoW factory, repository lifecycle
+guard, PostgreSQL error adapter and mapper foundation are complete for this
+package. Offline Stage A and an isolated PostgreSQL 17 Stage B verified the
+adapter boundary and five new runtime cases, bringing the required runtime
+registry to 18 cases. The next package remains separately gated; business
+Repositories, Durable Ledger and durable account transactions are not started.

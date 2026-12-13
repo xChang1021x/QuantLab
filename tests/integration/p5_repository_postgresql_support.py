@@ -69,6 +69,13 @@ REQUIRED_RUNTIME_TESTS = tuple(
         "test_cross_process_commit_visibility",
     )
 )
+REQUIRED_RUNTIME_TESTS += (
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_uow_commit_rollback_and_context_exit",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_flush_failure_preserves_typed_error_and_poisoning",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_repository_operation_failure_blocks_followup_sql",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_transaction_settings_and_independent_resources",
+    "tests.integration.test_p5_exact_decimal_bind::test_exact_decimal_bind_roundtrip_for_zero_and_trailing_zero_values",
+)
 DISALLOWED_QUERY_KEYS = frozenset(
     {
         "database",

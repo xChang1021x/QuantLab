@@ -362,3 +362,14 @@ regression passed. Default pytest still reports unavailable PostgreSQL cases as
 `SKIPPED / NOT_VERIFIED`. SQLAlchemy Repository implementation remains
 `NOT_STARTED`; Durable Ledger and durable account transactions remain outside
 this package; Live Trading remains `DISABLED`.
+
+### P5-05-05-04-01 — SQLAlchemy UoW adapter and mapper foundation
+
+Status: `COMPLETED_FOR_APPROVED_ADAPTER_SCOPE`.
+
+The injected transaction adapter, UoW factory, repository lifecycle guard,
+structured PostgreSQL error adapter and exact Decimal bind foundation are
+complete. Stage A passed the full offline suite; Stage B passed all 18 required
+tests against an isolated PostgreSQL 17 temporary resource with verified
+cleanup. Business Repositories, Durable Ledger and durable account
+transactions remain separate work packages. P5-05-05-04-02 is not started.
