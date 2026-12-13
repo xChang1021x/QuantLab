@@ -202,3 +202,16 @@ package. Offline Stage A and an isolated PostgreSQL 17 Stage B verified the
 adapter boundary and five new runtime cases, bringing the required runtime
 registry to 18 cases. The next package remains separately gated; business
 Repositories, Durable Ledger and durable account transactions are not started.
+
+## 15. P5-05-05-04-01-A final review result
+
+R61–R68 are complete for the approved SQLAlchemy adapter scope. The adapter
+and mapper foundation passed the offline regression suite and an isolated
+PostgreSQL 17 run with `25/25` required cases. The new runtime cases cover
+transaction ownership, final flush, terminal state, connection safety,
+simulated commit response loss, 28/28 exact Decimal fields and 4/4 nullable
+fields with immediate read-back.
+
+The next package remains separately gated. No business Repository, Durable
+Ledger, durable account transaction, UNKNOWN recovery runtime or automatic
+business retry was implemented.

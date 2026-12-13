@@ -74,7 +74,14 @@ REQUIRED_RUNTIME_TESTS += (
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_flush_failure_preserves_typed_error_and_poisoning",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_repository_operation_failure_blocks_followup_sql",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_transaction_settings_and_independent_resources",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_final_flush_persists_changes_after_earlier_flush",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_transaction_identity_change_fails_closed",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_connection_invalidation_fails_closed",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_session_ownership_and_terminal_state_are_one_shot",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_simulated_commit_response_loss_is_unknown",
     "tests.integration.test_p5_exact_decimal_bind::test_exact_decimal_bind_roundtrip_for_zero_and_trailing_zero_values",
+    "tests.integration.test_p5_repository_runtime_fixture::test_sqlalchemy_adapter_exact_bind_matrix_immediate_readback",
+    "tests.integration.test_p5_repository_runtime_fixture::test_sqlalchemy_adapter_reject_before_bind_does_not_execute_sql",
 )
 DISALLOWED_QUERY_KEYS = frozenset(
     {

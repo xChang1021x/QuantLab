@@ -1,15 +1,23 @@
 """Offline tests for mapper and exact Decimal binding primitives."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 
-from backend.app.persistence.errors import PersistenceValidationError
+from backend.app.persistence.contracts import (
+    PersistenceIdentity,
+    PersistenceOperationResult,
+    RepositoryOperationStatus,
+)
+from backend.app.persistence.errors import PersistenceIntegrityError, PersistenceValidationError
 from backend.app.persistence.mappers import (
     normalize_utc_datetime,
     prepare_financial_bind,
     prepare_numeric_bind,
+    require_immutable_value,
     validate_text_identity,
     validate_utc_datetime,
 )
@@ -70,3 +78,47 @@ def test_utc_mapping_requires_aware_time_and_preserves_exact_instant() -> None:
     assert normalize_utc_datetime(value) == datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
     with pytest.raises(PersistenceValidationError):
         validate_utc_datetime(datetime(2026, 1, 1, 12, 0))
+
+
+@dataclass(frozen=True)
+class FrozenNestedValue:
+    values: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FrozenMutableValue:
+    values: list[str]
+
+
+def test_deep_immutable_boundary_accepts_scalars_and_rejects_mutability() -> None:
+    assert (
+        require_immutable_value(
+            (None, True, 1, "text", b"bytes", Decimal("1"), UUID(int=0), datetime.now(UTC))
+        )
+        is not None
+    )
+    assert require_immutable_value(FrozenNestedValue(("ok",)))
+    with pytest.raises(PersistenceIntegrityError):
+        require_immutable_value({"mutable": True})
+    with pytest.raises(PersistenceIntegrityError):
+        require_immutable_value(FrozenMutableValue(["mutable"]))
+    with pytest.raises(PersistenceIntegrityError):
+        require_immutable_value(iter((1, 2)))
+
+
+def test_persistence_identity_copies_input_pairs_and_preserves_lexical_identity() -> None:
+    pairs: list[list[str]] = [["order_id", " order-1 "]]
+    with pytest.raises(ValueError):
+        PersistenceIdentity(pairs)  # type: ignore[arg-type]
+    mutable_pairs: list[list[str]] = [["order_id", "order-1"]]
+    identity = PersistenceIdentity(mutable_pairs)  # type: ignore[arg-type]
+    mutable_pairs[0][1] = "changed"
+    assert identity.values == (("order_id", "order-1"),)
+
+
+def test_operation_result_rejects_mutable_values_at_public_boundary() -> None:
+    with pytest.raises(TypeError):
+        PersistenceOperationResult(
+            status=RepositoryOperationStatus.STAGED,
+            value={"mutable": True},  # type: ignore[arg-type]
+        )

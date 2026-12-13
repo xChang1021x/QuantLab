@@ -18,10 +18,13 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import Connection, event, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.persistence.errors import PersistenceValidationError
+from backend.app.persistence.errors import PersistenceIntegrityError, PersistenceValidationError
+from backend.app.persistence.factory import SQLAlchemyUnitOfWorkFactory
 from backend.app.persistence.identity import compute_persistence_digest
+from backend.app.persistence.mappers import prepare_financial_bind
+from backend.app.persistence.repositories import SQLAlchemyRepositoryBase
 from backend.app.persistence.serialization import canonical_payload
 from backend.app.persistence.validation import (
     FINANCIAL_FIELD_POLICIES,
@@ -639,10 +642,7 @@ def test_sqlstate_matrix_and_negative_database_probes(
             "23514",
         )
         connection.execute(
-            text(
-                "CREATE TEMP TABLE runtime_varchar_probe(value varchar(5)) "
-                "ON COMMIT DROP"
-            )
+            text("CREATE TEMP TABLE runtime_varchar_probe(value varchar(5)) ON COMMIT DROP")
         )
         probe(
             "INSERT INTO runtime_varchar_probe(value) VALUES (repeat('x', 10))",
@@ -837,6 +837,212 @@ def test_decimal_roundtrip_matrix_and_reject_before_bind(
         connection.close()
 
 
+def test_sqlalchemy_adapter_exact_bind_matrix_immediate_readback(
+    seeded_runtime, repository_runtime_engine, repository_runtime_config
+) -> None:
+    """Route all registered financial fields through the production adapter boundary."""
+
+    targets = {
+        "paper_account_snapshots.cash_balance": (
+            "paper_account_snapshots",
+            "cash_balance",
+            "snapshot_id='rt-fixture-snapshot'",
+        ),
+        "paper_account_snapshots.total_reserved_cash": (
+            "paper_account_snapshots",
+            "total_reserved_cash",
+            "snapshot_id='rt-fixture-snapshot'",
+        ),
+        "paper_accounts.cash_balance": ("paper_accounts", "cash_balance", "account_id=:id"),
+        "paper_accounts.total_reserved_cash": (
+            "paper_accounts",
+            "total_reserved_cash",
+            "account_id=:id",
+        ),
+        "paper_cash_reservations.original_amount": (
+            "paper_cash_reservations",
+            "original_amount",
+            "reservation_id='rt-fixture-cash-res'",
+        ),
+        "paper_cash_reservations.remaining_amount": (
+            "paper_cash_reservations",
+            "remaining_amount",
+            "reservation_id='rt-fixture-cash-res'",
+        ),
+        "paper_fills.reference_price": (
+            "paper_fills",
+            "reference_price",
+            "fill_id='rt-fixture-fill'",
+        ),
+        "paper_fills.execution_price": (
+            "paper_fills",
+            "execution_price",
+            "fill_id='rt-fixture-fill'",
+        ),
+        "paper_fills.quantity": ("paper_fills", "quantity", "fill_id='rt-fixture-fill'"),
+        "paper_fills.commission": ("paper_fills", "commission", "fill_id='rt-fixture-fill'"),
+        "paper_ledger_entries.quantity_delta": (
+            "paper_ledger_entries",
+            "quantity_delta",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_ledger_entries.cash_delta": (
+            "paper_ledger_entries",
+            "cash_delta",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_ledger_entries.fee_delta": (
+            "paper_ledger_entries",
+            "fee_delta",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_ledger_entries.realized_pnl_delta": (
+            "paper_ledger_entries",
+            "realized_pnl_delta",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_ledger_entries.cost_basis_delta": (
+            "paper_ledger_entries",
+            "cost_basis_delta",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_ledger_entries.sold_cost_basis": (
+            "paper_ledger_entries",
+            "sold_cost_basis",
+            "ledger_entry_id='rt-fixture-ledger'",
+        ),
+        "paper_orders.quantity": ("paper_orders", "quantity", "order_id='rt-fixture-order'"),
+        "paper_position_reservations.original_quantity": (
+            "paper_position_reservations",
+            "original_quantity",
+            "reservation_id='rt-fixture-position-res'",
+        ),
+        "paper_position_reservations.remaining_quantity": (
+            "paper_position_reservations",
+            "remaining_quantity",
+            "reservation_id='rt-fixture-position-res'",
+        ),
+        "paper_positions.quantity": ("paper_positions", "quantity", "account_id=:id"),
+        "paper_positions.reserved_quantity": (
+            "paper_positions",
+            "reserved_quantity",
+            "account_id=:id",
+        ),
+        "paper_positions.cost_basis": ("paper_positions", "cost_basis", "account_id=:id"),
+        "paper_strategy_positions.quantity": (
+            "paper_strategy_positions",
+            "quantity",
+            "account_id=:id",
+        ),
+        "paper_strategy_positions.reserved_quantity": (
+            "paper_strategy_positions",
+            "reserved_quantity",
+            "account_id=:id",
+        ),
+        "paper_strategy_positions.cost_basis": (
+            "paper_strategy_positions",
+            "cost_basis",
+            "account_id=:id",
+        ),
+        "risk_decisions.quantity": ("risk_decisions", "quantity", "decision_id='rt-fixture-risk'"),
+        "risk_decisions.execution_price": (
+            "risk_decisions",
+            "execution_price",
+            "decision_id='rt-fixture-risk'",
+        ),
+        "risk_decisions.notional": ("risk_decisions", "notional", "decision_id='rt-fixture-risk'"),
+    }
+    nullable = {
+        "paper_ledger_entries.sold_cost_basis",
+        "risk_decisions.quantity",
+        "risk_decisions.execution_price",
+        "risk_decisions.notional",
+    }
+    assert set(targets) == set(FINANCIAL_FIELD_POLICIES)
+    sessions = sessionmaker(
+        bind=repository_runtime_engine,
+        autoflush=False,
+        expire_on_commit=False,
+        class_=Session,
+    )
+    uow = SQLAlchemyUnitOfWorkFactory(session_factory=sessions).create(correlation_identity=None)
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    try:
+        for identity, (table, column, where) in targets.items():
+            policy = FINANCIAL_FIELD_POLICIES[identity]
+            values = (
+                (None, Decimal("1.2300000000"))
+                if identity in nullable
+                else (Decimal("1.2300000000"),)
+            )
+            for value in values:
+                prepared = prepare_financial_bind(table, column, value)
+                parameters: dict[str, object] = {"value": prepared, "id": SEED_ACCOUNT}
+                if table == "paper_cash_reservations" and column in {
+                    "original_amount",
+                    "remaining_amount",
+                }:
+                    statement = text(
+                        f"UPDATE {table} SET original_amount=:value, "
+                        f"remaining_amount=:value WHERE {where}"
+                    )
+                elif table == "paper_position_reservations" and column in {
+                    "original_quantity",
+                    "remaining_quantity",
+                }:
+                    statement = text(
+                        f"UPDATE {table} SET original_quantity=:value, "
+                        f"remaining_quantity=:value WHERE {where}"
+                    )
+                elif table == "risk_decisions" and value is None:
+                    statement = text(
+                        f"UPDATE {table} SET status='unknown', {column}=:value WHERE {where}"
+                    )
+                else:
+                    statement = text(f"UPDATE {table} SET {column}=:value WHERE {where}")
+                assert repository.execute_write(statement, parameters) == 1
+                actual = repository.fetch_scalar(
+                    text(f"SELECT {column} FROM {table} WHERE {where}"), parameters
+                )
+                validate_decimal_readback(actual, policy, expected_value=value)
+                if identity in nullable:
+                    mismatch = Decimal("1.2300000000") if value is None else None
+                    with pytest.raises(PersistenceIntegrityError):
+                        validate_decimal_readback(actual, policy, expected_value=mismatch)
+        uow.commit()
+    finally:
+        uow.close()
+
+
+def test_sqlalchemy_adapter_reject_before_bind_does_not_execute_sql(
+    repository_runtime_engine,
+) -> None:
+    sessions = sessionmaker(bind=repository_runtime_engine, autoflush=False, class_=Session)
+    uow = SQLAlchemyUnitOfWorkFactory(session_factory=sessions).create()
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    calls = 0
+
+    def count_execute(*_args: object) -> None:
+        nonlocal calls
+        calls += 1
+
+    event.listen(repository_runtime_engine, "before_cursor_execute", count_execute)
+    try:
+        with pytest.raises(PersistenceValidationError):
+            bound = prepare_financial_bind("paper_accounts", "cash_balance", Decimal("NaN"))
+            repository.execute_write(
+                text("UPDATE paper_accounts SET cash_balance=:value WHERE false"),
+                {"value": bound},
+            )
+        assert calls == 0
+    finally:
+        event.remove(repository_runtime_engine, "before_cursor_execute", count_execute)
+        uow.rollback()
+        uow.close()
+
+
 def test_timestamp_and_canonical_jsonb_roundtrip(
     seeded_runtime, repository_runtime_engine, repository_runtime_config
 ) -> None:
@@ -950,7 +1156,10 @@ def test_decimal_boundaries_and_driver_behavior(
             validate_financial_field("paper_accounts", "cash_balance", extreme_zero)
             try:
                 result = connection.execute(
-                    text("UPDATE paper_accounts SET cash_balance=:value WHERE account_id=:id"),
+                    text(
+                        "UPDATE paper_accounts SET cash_balance=:value, "
+                        "total_reserved_cash=0 WHERE account_id=:id"
+                    ),
                     {"value": extreme_zero, "id": SEED_ACCOUNT},
                 )
             except DBAPIError as bind_error:

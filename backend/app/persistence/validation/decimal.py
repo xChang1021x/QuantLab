@@ -54,17 +54,13 @@ def _validate_exact_shape(
     fractional_digits = max(-exponent, 0)
     integer_digits = max(effective_length + exponent, 0)
     if fractional_digits > storage_policy.scale:
-        raise PersistenceValidationError(
-            f"{identity} exceeds scale {storage_policy.scale}"
-        )
+        raise PersistenceValidationError(f"{identity} exceeds scale {storage_policy.scale}")
     if integer_digits > storage_policy.integer_digits:
         raise PersistenceValidationError(
             f"{identity} exceeds integer precision {storage_policy.integer_digits}"
         )
     if integer_digits + fractional_digits > storage_policy.precision:
-        raise PersistenceValidationError(
-            f"{identity} exceeds precision {storage_policy.precision}"
-        )
+        raise PersistenceValidationError(f"{identity} exceeds precision {storage_policy.precision}")
 
 
 def _validate_sign(value: Decimal, policy: FinancialFieldPolicy) -> None:
@@ -96,9 +92,7 @@ def validate_decimal(
         raise PersistenceValidationError(f"{identity} requires Decimal")
     if not value.is_finite():
         raise PersistenceValidationError(f"{identity} must be finite")
-    storage_policy = (
-        policy.storage_policy if isinstance(policy, FinancialFieldPolicy) else policy
-    )
+    storage_policy = policy.storage_policy if isinstance(policy, FinancialFieldPolicy) else policy
     _validate_exact_shape(value, storage_policy, identity)
     if isinstance(policy, FinancialFieldPolicy):
         _validate_sign(value, policy)
@@ -148,9 +142,7 @@ def validate_decimal_readback(
             f"{policy.identity} expected value violates caller contract"
         ) from exc
     if actual is None or expected is None or actual != expected:
-        raise PersistenceIntegrityError(
-            f"{policy.identity} read-back value differs from expected"
-        )
+        raise PersistenceIntegrityError(f"{policy.identity} read-back value differs from expected")
     return actual
 
 

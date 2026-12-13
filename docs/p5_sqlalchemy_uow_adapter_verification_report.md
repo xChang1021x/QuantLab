@@ -92,3 +92,21 @@ Business SQLAlchemy repositories, Durable Ledger, durable account transactions,
 UNKNOWN recovery runtime, repository Decimal read-back integration beyond the
 scoped bind test, and live trading remain unimplemented or unverified. This
 package does not authorize P5-05-05-04-02.
+
+## R61–R68 final review amendment
+
+The final review fixes are recorded in
+`docs/p5_sqlalchemy_uow_adapter_final_review.md`. The current evidence
+supersedes the earlier runtime counts in this historical report: the required
+registry is now 25 cases (the original 18 plus 7 new adapter cases), and the
+isolated PostgreSQL 17 result is `25 passed, 800 deselected, 1 warning` with
+Alembic initialization and cleanup verified.
+
+The new adapter runtime evidence covers 28/28 registered financial fields and
+4/4 nullable fields through `prepare_financial_bind`, guarded DML, immediate
+read-back and `validate_decimal_readback`. It also covers final flush,
+transaction identity/connection invalidation, Session ownership, terminal
+state protection and simulated commit response loss. The latter confirms
+local UNKNOWN classification after an actual commit; it does not verify real
+network failure recovery or durable reconciliation. Default PostgreSQL tests
+without the dedicated URL remain `SKIPPED / NOT_VERIFIED`.

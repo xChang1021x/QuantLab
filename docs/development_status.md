@@ -1441,3 +1441,41 @@ cleanup. No ORM, migration, application Session Factory, P4 business code,
 See `docs/p5_sqlalchemy_uow_adapter_design.md` and
 `docs/p5_sqlalchemy_uow_adapter_verification_report.md` for the complete
 boundary and evidence record.
+
+## P5-05-05-04-01-A SQLAlchemy adapter final review
+
+R61–R68 are complete for the approved adapter review scope. The final offline
+regression passed with `746 passed, 79 skipped, 1 warning`; Ruff, Mypy, P4 and
+Persistence reproducibility, Alembic offline upgrade/downgrade and migration
+content checks passed. Default PostgreSQL tests without the dedicated runtime
+URL remain `SKIPPED / NOT_VERIFIED`.
+
+The isolated PostgreSQL 17 runner retained the original 18 required runtime
+cases and added 7 adapter cases: `25 passed, 800 deselected, 1 warning`.
+Alembic initialization, required-node verification and cleanup were
+`VERIFIED`. New adapter coverage is 28/28 financial fields and 4/4 nullable
+fields with immediate read-back, plus final flush, transaction ownership,
+connection invalidation and simulated commit response-loss classification.
+
+- `P5-05-05-04-01-A`: `COMPLETED_FOR_APPROVED_ADAPTER_REVIEW_SCOPE`
+- Production SQLAlchemy Transaction Backend: `IMPLEMENTED_AND_VERIFIED_FOR_TESTED_SCOPE`
+- SQLAlchemy Unit of Work Factory: `IMPLEMENTED_AND_VERIFIED_FOR_TESTED_SCOPE`
+- Transaction Ownership: `VERIFIED_FOR_TESTED_SCOPE`
+- Repository Lifecycle Guard: `VERIFIED_FOR_APPROVED_SCOPE`
+- PostgreSQL Error Adapter: `VERIFIED_FOR_TESTED_SCOPE`
+- Exact Decimal Bind Adapter: `VERIFIED_FOR_TESTED_SCOPE`
+- Simulated Commit Response-loss: `VERIFIED`
+- Runtime Cleanup: `VERIFIED`
+- SQLAlchemy Business Repositories: `NOT_STARTED`
+- Reference Repositories: `NOT_IMPLEMENTED`
+- Market Data Event Repository: `NOT_IMPLEMENTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- Durable UNKNOWN Recovery: `NOT_IMPLEMENTED`
+- Real Network Commit-loss Recovery: `NOT_VERIFIED`
+- Automatic Business Retry: `NOT_IMPLEMENTED`
+- `P5-05-05-04-02`: `NOT_STARTED`
+- Live Trading: `DISABLED`
+
+See `docs/p5_sqlalchemy_uow_adapter_final_review.md` for the R61–R68
+root-cause, fix, evidence and limitation record.

@@ -108,3 +108,18 @@ existing migrations only.
 Not implemented by this package: business Repository methods, SQLAlchemy
 ledger/account transaction code, durable UNKNOWN reconciliation, new Alembic
 migrations, live trading, or changes to P4/P5 trading semantics.
+
+## P5-05-05-04-01-A final review amendment
+
+R61–R68 are complete for the approved adapter scope. The adapter now preserves
+control-flow exceptions, verifies actual SQLAlchemy Session/transaction
+ownership, performs a final pre-commit flush, keeps raw Results internal,
+protects terminal UoW outcomes, validates deep immutable DTO values and keeps
+commit uncertainty ahead of ordinary error classification.
+
+The isolated PostgreSQL 17 runner retains the historical 18 required runtime
+cases and adds 7 adapter cases, for `25/25` required cases. New runtime
+coverage includes the 28-field exact Decimal bind matrix, all 4 nullable
+financial fields, immediate read-back, reject-before-bind, transaction
+identity guards and simulated commit response loss. Real network commit-loss
+recovery and durable business reconciliation remain unverified.

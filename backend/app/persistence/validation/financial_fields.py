@@ -306,9 +306,7 @@ def get_financial_field_policy(table_name: str, field_name: str) -> FinancialFie
     try:
         return FINANCIAL_FIELD_POLICIES[identity]
     except KeyError as exc:
-        raise PersistenceValidationError(
-            f"unknown financial field policy: {identity}"
-        ) from exc
+        raise PersistenceValidationError(f"unknown financial field policy: {identity}") from exc
 
 
 __all__ = [

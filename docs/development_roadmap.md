@@ -373,3 +373,18 @@ complete. Stage A passed the full offline suite; Stage B passed all 18 required
 tests against an isolated PostgreSQL 17 temporary resource with verified
 cleanup. Business Repositories, Durable Ledger and durable account
 transactions remain separate work packages. P5-05-05-04-02 is not started.
+
+### P5-05-05-04-01-A — SQLAlchemy adapter final review
+
+Status: `COMPLETED_FOR_APPROVED_ADAPTER_REVIEW_SCOPE`.
+
+R61–R68 harden the actual SQLAlchemy transaction ownership boundary, final
+flush and commit evidence, Repository result materialization, UoW cleanup,
+deep immutable DTOs, PostgreSQL diagnostic safety and exact Decimal binding.
+The isolated PostgreSQL 17 registry is `25/25` required cases, including
+28/28 financial fields and 4/4 nullable fields with immediate read-back.
+
+Production business Repositories, Durable Ledger, durable account transactions,
+durable UNKNOWN recovery and real network commit-loss recovery remain outside
+this package. P5-05-05-04-02 remains `NOT_STARTED`; Live Trading remains
+`DISABLED`.

@@ -53,7 +53,7 @@ def test_exact_decimal_bind_roundtrip_for_zero_and_trailing_zero_values(
         uow.begin()
         for value in (Decimal("0E-100000"), Decimal("0E+100000"), Decimal("1.230000000000")):
             bound = prepare_financial_bind("paper_accounts", "cash_balance", value)
-            repository.execute(
+            repository.execute_write(
                 text("UPDATE paper_accounts SET cash_balance=:value WHERE account_id=:id"),
                 {"value": bound, "id": account_id},
             )

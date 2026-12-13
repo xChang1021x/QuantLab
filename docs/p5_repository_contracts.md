@@ -190,3 +190,16 @@ Exact Decimal bind preparation and immutable mapper primitives are implemented
 as separate adapters. No business Repository, Durable Ledger or account
 transaction was added, and the existing P4/P5 identity contracts remain
 unchanged.
+
+## 15. P5-05-05-04-01-A adapter boundary result
+
+The production adapter boundary is now verified for the approved scope. Its
+internal execution helpers materialize scalar, row and write results before a
+UoW can close; public Repository Protocols remain unchanged and no business
+Repository was added. Session/transaction ownership, terminal UoW states,
+commit UNKNOWN and deep immutable DTO output are fail-closed contracts.
+
+The isolated runtime registry has `25/25` required cases, including the new
+28-field exact bind and 4-field nullable matrix. This does not change the
+status of SQLAlchemy business Repositories (`NOT_STARTED`), Durable Ledger
+(`NOT_IMPLEMENTED`) or durable account transactions (`NOT_VERIFIED`).

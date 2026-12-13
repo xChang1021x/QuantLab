@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.db.models.account import PaperAccount
 from backend.app.persistence.contracts import PersistenceIdentity
-from backend.app.persistence.errors import ConstraintViolationError, InvalidLifecycleError
+from backend.app.persistence.errors import (
+    ConcurrencyConflictError,
+    ConstraintViolationError,
+    InvalidLifecycleError,
+    PersistenceUnavailableError,
+)
 from backend.app.persistence.factory import SQLAlchemyUnitOfWorkFactory
 from backend.app.persistence.repositories import SQLAlchemyRepositoryBase
 from backend.app.persistence.unit_of_work import TransactionOutcome
@@ -71,6 +76,14 @@ def adapter_factory(repository_runtime_engine):
     return SQLAlchemyUnitOfWorkFactory(session_factory=sessions)
 
 
+class ResponseLossSession(Session):
+    """Commit real PostgreSQL work, then simulate losing only the confirmation."""
+
+    def commit(self) -> None:
+        super().commit()
+        raise KeyboardInterrupt("simulated commit response loss")
+
+
 def test_sqlalchemy_uow_commit_rollback_and_context_exit(
     adapter_factory, adapter_account, repository_runtime_engine, repository_runtime_config
 ) -> None:
@@ -79,7 +92,7 @@ def test_sqlalchemy_uow_commit_rollback_and_context_exit(
     )
     repository = SQLAlchemyRepositoryBase(uow, uow.backend)
     uow.begin()
-    repository.execute(
+    repository.execute_write(
         text("UPDATE paper_accounts SET cash_balance=90 WHERE account_id=:id"),
         {"id": adapter_account},
     )
@@ -90,17 +103,20 @@ def test_sqlalchemy_uow_commit_rollback_and_context_exit(
 
     observer = verified_connection(repository_runtime_engine, repository_runtime_config)
     try:
-        assert observer.execute(
-            text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
-            {"id": adapter_account},
-        ).scalar_one() == 90
+        assert (
+            observer.execute(
+                text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
+                {"id": adapter_account},
+            ).scalar_one()
+            == 90
+        )
     finally:
         observer.close()
 
     rollback_uow = adapter_factory.create()
     rollback_repo = SQLAlchemyRepositoryBase(rollback_uow, rollback_uow.backend)
     rollback_uow.begin()
-    rollback_repo.execute(
+    rollback_repo.execute_write(
         text("UPDATE paper_accounts SET cash_balance=80 WHERE account_id=:id"),
         {"id": adapter_account},
     )
@@ -109,16 +125,19 @@ def test_sqlalchemy_uow_commit_rollback_and_context_exit(
 
     with adapter_factory.create() as context_uow:
         context_repo = SQLAlchemyRepositoryBase(context_uow, context_uow.backend)
-        context_repo.execute(
+        context_repo.execute_write(
             text("UPDATE paper_accounts SET cash_balance=70 WHERE account_id=:id"),
             {"id": adapter_account},
         )
     observer = verified_connection(repository_runtime_engine, repository_runtime_config)
     try:
-        assert observer.execute(
-            text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
-            {"id": adapter_account},
-        ).scalar_one() == 90
+        assert (
+            observer.execute(
+                text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
+                {"id": adapter_account},
+            ).scalar_one()
+            == 90
+        )
     finally:
         observer.close()
 
@@ -128,7 +147,7 @@ def test_sqlalchemy_flush_failure_preserves_typed_error_and_poisoning(
 ) -> None:
     uow = adapter_factory.create()
     uow.begin()
-    uow.backend.session.add(
+    uow.backend._session.add(
         PaperAccount(
             account_id=adapter_account,
             currency="USD",
@@ -164,7 +183,7 @@ def test_sqlalchemy_repository_operation_failure_blocks_followup_sql(
     repository = SQLAlchemyRepositoryBase(uow, uow.backend)
     uow.begin()
     with pytest.raises(ConstraintViolationError):
-        repository.execute(
+        repository.execute_write(
             text("UPDATE paper_accounts SET cash_balance=-1 WHERE account_id=:id"),
             {"id": adapter_account},
         )
@@ -181,20 +200,120 @@ def test_sqlalchemy_transaction_settings_and_independent_resources(adapter_facto
     first.begin()
     second.begin()
     first_repo = SQLAlchemyRepositoryBase(first, first.backend)
-    result = first_repo.execute(
+    result = first_repo.fetch_rows(
         text(
             "SELECT current_setting('transaction_isolation'), "
             "current_setting('lock_timeout'), current_setting('statement_timeout'), "
             "pg_backend_pid()"
         )
-    ).one()
-    assert result[0] == "read committed"
-    assert result[1] == "2s"
-    assert result[2] == "10s"
+    )
+    assert result[0][0] == "read committed"
+    assert result[0][1] == "2s"
+    assert result[0][2] == "10s"
     second_repo = SQLAlchemyRepositoryBase(second, second.backend)
-    second_pid = second_repo.execute(text("SELECT pg_backend_pid()")).scalar_one()
-    assert result[3] != second_pid
+    second_pid = second_repo.fetch_scalar(text("SELECT pg_backend_pid()"))
+    assert result[0][3] != second_pid
     first.rollback()
     second.rollback()
     first.close()
     second.close()
+
+
+def test_sqlalchemy_final_flush_persists_changes_after_earlier_flush(
+    adapter_factory, adapter_account, repository_runtime_engine, repository_runtime_config
+) -> None:
+    uow = adapter_factory.create()
+    uow.begin()
+    account = uow.backend._session.get(PaperAccount, adapter_account)
+    assert account is not None
+    uow.flush()
+    account.cash_balance = Decimal("77")
+    uow.commit()
+    uow.close()
+    observer = verified_connection(repository_runtime_engine, repository_runtime_config)
+    try:
+        assert observer.execute(
+            text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
+            {"id": adapter_account},
+        ).scalar_one() == Decimal("77.0000000000")
+    finally:
+        observer.close()
+
+
+def test_sqlalchemy_transaction_identity_change_fails_closed(adapter_factory) -> None:
+    uow = adapter_factory.create()
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    uow.backend._session.rollback()
+    with pytest.raises(InvalidLifecycleError):
+        repository.fetch_scalar(text("SELECT 1"))
+    assert uow.transaction_outcome.value == "FAILED"
+    uow.rollback()
+    uow.close()
+
+
+def test_sqlalchemy_connection_invalidation_fails_closed(adapter_factory) -> None:
+    uow = adapter_factory.create()
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    assert uow.backend._connection is not None
+    uow.backend._connection.invalidate()
+    with pytest.raises(PersistenceUnavailableError):
+        repository.fetch_scalar(text("SELECT 1"))
+    uow.close()
+
+
+def test_sqlalchemy_session_ownership_and_terminal_state_are_one_shot(
+    repository_runtime_engine,
+) -> None:
+    session = Session(repository_runtime_engine)
+    factory = SQLAlchemyUnitOfWorkFactory(session_factory=lambda: session)
+    first = factory.create()
+    with pytest.raises(ConcurrencyConflictError):
+        factory.create()
+    first.close()
+    with pytest.raises(ConcurrencyConflictError):
+        factory.create()
+
+
+def test_sqlalchemy_simulated_commit_response_loss_is_unknown(
+    adapter_account, repository_runtime_engine, repository_runtime_config
+) -> None:
+    sessions = sessionmaker(
+        bind=repository_runtime_engine,
+        autoflush=False,
+        expire_on_commit=False,
+        class_=ResponseLossSession,
+    )
+    identity = PersistenceIdentity.from_pairs(
+        account_id=adapter_account,
+        command_id="response-loss",
+    )
+    uow = SQLAlchemyUnitOfWorkFactory(session_factory=sessions).create(
+        correlation_identity=identity
+    )
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    repository.execute_write(
+        text("UPDATE paper_accounts SET cash_balance=66 WHERE account_id=:id"),
+        {"id": adapter_account},
+    )
+    with pytest.raises(KeyboardInterrupt):
+        uow.commit()
+    assert uow.transaction_outcome.value == "UNKNOWN"
+    assert uow.commit_receipt is not None
+    assert uow.commit_receipt.outcome.value == "UNKNOWN"
+    assert uow.commit_receipt.correlation_identity == identity
+    with pytest.raises(InvalidLifecycleError):
+        repository.fetch_scalar(text("SELECT 1"))
+    with pytest.raises(InvalidLifecycleError):
+        uow.commit()
+    uow.close()
+    observer = verified_connection(repository_runtime_engine, repository_runtime_config)
+    try:
+        assert observer.execute(
+            text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
+            {"id": adapter_account},
+        ).scalar_one() == Decimal("66.0000000000")
+    finally:
+        observer.close()

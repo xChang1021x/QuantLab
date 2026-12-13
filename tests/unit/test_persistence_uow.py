@@ -190,10 +190,7 @@ def test_commit_definitely_not_applied_is_distinct_from_unknown() -> None:
 
     assert unit_of_work.transaction_outcome is TransactionOutcome.FAILED
     assert unit_of_work.commit_receipt is not None
-    assert (
-        unit_of_work.commit_receipt.outcome
-        is CommitReceiptOutcome.DEFINITELY_NOT_COMMITTED
-    )
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.DEFINITELY_NOT_COMMITTED
     unit_of_work.close()
 
 
@@ -523,7 +520,44 @@ def test_backend_is_exclusively_owned_before_first_begin_and_after_close() -> No
     first = UnitOfWork(backend)
     with pytest.raises(ConcurrencyConflictError):
         UnitOfWork(backend)
-
     first.close()
     with pytest.raises(ConcurrencyConflictError):
         UnitOfWork(backend)
+
+
+def test_operation_failure_does_not_overwrite_terminal_outcomes() -> None:
+    committed = UnitOfWork(FakeTransactionBackend())
+    committed.begin()
+    committed.commit()
+    committed.record_operation_failure(RuntimeError("late"))
+    assert committed.transaction_outcome is TransactionOutcome.COMMITTED
+    committed.close()
+
+    rolled_back = UnitOfWork(FakeTransactionBackend())
+    rolled_back.begin()
+    rolled_back.rollback()
+    rolled_back.record_operation_failure(RuntimeError("late"))
+    assert rolled_back.transaction_outcome is TransactionOutcome.ROLLED_BACK
+    rolled_back.close()
+
+
+def test_operation_failure_is_rejected_before_a_transaction_begins() -> None:
+    unit_of_work = UnitOfWork(FakeTransactionBackend())
+    with pytest.raises(InvalidLifecycleError):
+        unit_of_work.record_operation_failure(RuntimeError("before begin"))
+    assert unit_of_work.transaction_outcome is TransactionOutcome.NOT_STARTED
+    unit_of_work.close()
+
+
+def test_cleanup_control_flow_is_propagated_with_primary_evidence() -> None:
+    backend = FakeTransactionBackend(
+        flush_error=RuntimeError("primary"),
+        close_error=KeyboardInterrupt("cleanup interruption"),
+    )
+    unit_of_work = UnitOfWork(backend)
+    with pytest.raises(KeyboardInterrupt):
+        with unit_of_work:
+            unit_of_work.flush()
+    assert unit_of_work.primary_error is not None
+    assert unit_of_work.primary_error.phase == "FLUSH"
+    assert unit_of_work.resource_release_confirmed is False

@@ -38,9 +38,7 @@ class ReferenceRepository(RepositoryProtocol, Protocol):
 class StrategyRunRepository(RepositoryProtocol, Protocol):
     """Strategy-run identity and controlled lifecycle evidence."""
 
-    def insert_run(
-        self, run: PersistenceRecord
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def insert_run(self, run: PersistenceRecord) -> PersistenceOperationResult[PersistenceRecord]:
         """Stage one account-scoped strategy run."""
 
     def transition_with_expected_state(
@@ -56,9 +54,7 @@ class StrategyRunRepository(RepositoryProtocol, Protocol):
 class AccountRepository(RepositoryProtocol, Protocol):
     """Account aggregate and account-scoped sequence primitives."""
 
-    def load_for_update(
-        self, account_id: str
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def load_for_update(self, account_id: str) -> PersistenceOperationResult[PersistenceRecord]:
         """Load an account under the application-defined account lock."""
 
     def update_gate_with_expected_version(
@@ -95,9 +91,7 @@ class OrderRepository(RepositoryProtocol, Protocol):
 class OrderStatusHistoryRepository(RepositoryProtocol, Protocol):
     """Append-only paper-order status history."""
 
-    def append(
-        self, event: PersistenceRecord
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def append(self, event: PersistenceRecord) -> PersistenceOperationResult[PersistenceRecord]:
         """Stage one immutable status event."""
 
 
@@ -196,9 +190,7 @@ class RecoveryRepository(RepositoryProtocol, Protocol):
     ) -> PersistenceOperationResult[PersistenceRecord]:
         """Stage one immutable recovery checkpoint."""
 
-    def latest_for_account(
-        self, account_id: str
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def latest_for_account(self, account_id: str) -> PersistenceOperationResult[PersistenceRecord]:
         """Load the latest recovery evidence for an account."""
 
     def append_runtime_checkpoint(
@@ -210,9 +202,7 @@ class RecoveryRepository(RepositoryProtocol, Protocol):
 class AccountSnapshotRepository(RepositoryProtocol, Protocol):
     """Append-only verified account projection snapshots."""
 
-    def append(
-        self, snapshot: PersistenceRecord
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def append(self, snapshot: PersistenceRecord) -> PersistenceOperationResult[PersistenceRecord]:
         """Stage one immutable snapshot."""
 
 
@@ -256,7 +246,5 @@ class StrategyPositionProjectionRepository(RepositoryProtocol, Protocol):
 class SystemEventRepository(RepositoryProtocol, Protocol):
     """Append-only system/provider evidence."""
 
-    def append(
-        self, event: PersistenceRecord
-    ) -> PersistenceOperationResult[PersistenceRecord]:
+    def append(self, event: PersistenceRecord) -> PersistenceOperationResult[PersistenceRecord]:
         """Stage one immutable system event."""

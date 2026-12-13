@@ -125,6 +125,7 @@ def _claim_backend(backend: TransactionBackend) -> None:
                 )
             _CLAIMED_BACKENDS.pop(backend_id, None)
         try:
+
             def on_collect(released: weakref.ReferenceType[TransactionBackend]) -> None:
                 _release_backend_reference(backend_id, released)
 
@@ -218,9 +219,7 @@ class UnitOfWork:
             or self._outcome is not TransactionOutcome.NOT_STARTED
             or self._begin_attempted
         ):
-            raise InvalidLifecycleError(
-                "begin may be attempted only once from NEW/NOT_STARTED"
-            )
+            raise InvalidLifecycleError("begin may be attempted only once from NEW/NOT_STARTED")
         self._begin_attempted = True
         try:
             self._backend.begin()
@@ -337,9 +336,7 @@ class UnitOfWork:
             self._record_cleanup("ROLLBACK", exc, diagnostic)
             if isinstance(exc, Exception):
                 error = TransactionFailureError(
-                    "rollback cleanup failed"
-                    if prior_unknown
-                    else "transaction rollback failed",
+                    "rollback cleanup failed" if prior_unknown else "transaction rollback failed",
                     diagnostic=diagnostic,
                 )
                 if not prior_unknown:
@@ -387,6 +384,8 @@ class UnitOfWork:
             self._resource_release_confirmed = False
             if rollback_error is not None:
                 raise rollback_error from None
+            if not isinstance(exc, Exception):
+                raise
             if self._primary_error is not None:
                 return
             if isinstance(exc, Exception):
@@ -412,9 +411,7 @@ class UnitOfWork:
             self._resource is not ResourceLifecycle.ACTIVE
             or self._outcome is not TransactionOutcome.IN_PROGRESS
         ):
-            raise InvalidLifecycleError(
-                "Repository requires an active, uncommitted Unit of Work"
-            )
+            raise InvalidLifecycleError("Repository requires an active, uncommitted Unit of Work")
 
     def assert_backend_owned(self, backend: TransactionBackend) -> None:
         """Require a repository/backend pair to belong to this UoW."""
@@ -428,10 +425,31 @@ class UnitOfWork:
 
         if self._resource is ResourceLifecycle.CLOSED:
             raise RepositoryClosedError("Unit of Work is closed")
-        if self._outcome is TransactionOutcome.UNKNOWN:
+        if self._outcome in {
+            TransactionOutcome.COMMITTED,
+            TransactionOutcome.ROLLED_BACK,
+            TransactionOutcome.UNKNOWN,
+        }:
             return
+        if (
+            self._resource is not ResourceLifecycle.ACTIVE
+            or self._outcome is not TransactionOutcome.IN_PROGRESS
+        ):
+            raise InvalidLifecycleError("operation failure requires an active transaction")
         diagnostic = self._diagnostic(phase, exc)
-        self._outcome = TransactionOutcome.FAILED
+        if isinstance(exc, CommitUnknownError) or (
+            diagnostic is not None and diagnostic.commit_uncertain
+        ):
+            self._outcome = TransactionOutcome.UNKNOWN
+            self._commit_receipt = CommitReceipt(
+                outcome=CommitReceiptOutcome.UNKNOWN,
+                phase=phase,
+                reconciliation_required=True,
+                correlation_identity=self._correlation_identity,
+                diagnostic=replace(diagnostic, commit_uncertain=True, rollback_confirmed=False),
+            )
+        else:
+            self._outcome = TransactionOutcome.FAILED
         self._record_primary(type(exc).__name__, phase, diagnostic)
 
     def __enter__(self) -> "UnitOfWork":
@@ -457,11 +475,10 @@ class UnitOfWork:
 
         cleanup_error: BaseException | None = None
         try:
-            if (
-                self._resource is ResourceLifecycle.ACTIVE
-                and self._outcome
-                in {TransactionOutcome.IN_PROGRESS, TransactionOutcome.FAILED}
-            ):
+            if self._resource is ResourceLifecycle.ACTIVE and self._outcome in {
+                TransactionOutcome.IN_PROGRESS,
+                TransactionOutcome.FAILED,
+            }:
                 self.rollback()
         except BaseException as error:
             cleanup_error = error
@@ -472,8 +489,11 @@ class UnitOfWork:
                 if cleanup_error is None:
                     cleanup_error = error
 
-        if cleanup_error is not None and exc_value is None:
-            raise cleanup_error
+        if cleanup_error is not None:
+            if not isinstance(cleanup_error, Exception):
+                raise cleanup_error from exc_value
+            if exc_value is None:
+                raise cleanup_error
         return False
 
     def _make_unknown_commit(self, exc: BaseException) -> CommitUnknownError:
@@ -533,9 +553,7 @@ class UnitOfWork:
         diagnostic = replace(
             supplied,
             transaction_phase=supplied.transaction_phase or phase,
-            original_exception_type=(
-                supplied.original_exception_type or type(exc).__name__
-            ),
+            original_exception_type=(supplied.original_exception_type or type(exc).__name__),
         )
         if commit_uncertain:
             diagnostic = replace(

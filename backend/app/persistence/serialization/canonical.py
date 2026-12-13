@@ -109,9 +109,7 @@ def _encode(value: object, *, active: set[int], depth: int) -> _TypedValue:
             normalized_value = value.astimezone(UTC)
         except (OverflowError, OSError, ValueError) as exc:
             raise CanonicalSerializationFailure("datetime UTC conversion failed") from exc
-        normalized = normalized_value.isoformat(timespec="microseconds").replace(
-            "+00:00", "Z"
-        )
+        normalized = normalized_value.isoformat(timespec="microseconds").replace("+00:00", "Z")
         return _typed("datetime", normalized)
     if isinstance(value, date):
         return _typed("date", value.isoformat())
@@ -215,9 +213,7 @@ class CanonicalPersistenceSerializer:
 
     def __post_init__(self) -> None:
         if self.version != CANONICAL_SERIALIZER_VERSION:
-            raise UnsupportedSerializationVersion(
-                f"unsupported serializer version: {self.version}"
-            )
+            raise UnsupportedSerializationVersion(f"unsupported serializer version: {self.version}")
         if self.decimal_policy_version != DECIMAL_NUMERIC_IDENTITY_POLICY_VERSION:
             raise UnsupportedSerializationVersion(
                 f"unsupported Decimal identity policy version: {self.decimal_policy_version}"

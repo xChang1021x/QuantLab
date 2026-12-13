@@ -12,6 +12,7 @@ from backend.app.persistence.adapters.sqlalchemy_transaction import (
     SQLAlchemyTransactionBackend,
 )
 from backend.app.persistence.errors import PersistenceError
+from backend.app.persistence.mappers import require_immutable_value
 from backend.app.persistence.unit_of_work import UnitOfWork
 
 T = TypeVar("T")
@@ -38,19 +39,72 @@ class SQLAlchemyRepositoryBase:
 
         self._unit_of_work.assert_backend_owned(self._backend)
 
-    def execute(
+    def _execute(
         self,
         statement: Executable,
         parameters: Mapping[str, Any] | None = None,
     ) -> Result[Any]:
-        """Execute one guarded statement without exposing a raw Session."""
+        """Execute an internal statement; its Result must be consumed immediately."""
 
         self.assert_usable()
         try:
-            return self._backend.execute(statement, parameters)
+            return self._backend._execute(statement, parameters)
         except PersistenceError as exc:
             self._unit_of_work.record_operation_failure(exc)
             raise
+
+    def fetch_scalar(
+        self,
+        statement: Executable,
+        parameters: Mapping[str, Any] | None = None,
+    ) -> object | None:
+        """Materialize one scalar and close the SQLAlchemy Result in-scope."""
+
+        result = self._execute(statement, parameters)
+        try:
+            value = result.scalar_one_or_none()
+            return require_immutable_value(value, field_name="scalar result")
+        except BaseException as exc:
+            self._unit_of_work.record_operation_failure(exc, phase="RESULT_MAPPING")
+            raise
+        finally:
+            result.close()
+
+    def execute_write(
+        self,
+        statement: Executable,
+        parameters: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Execute an internal DML statement and return rowcount only."""
+
+        result = self._execute(statement, parameters)
+        try:
+            return int(getattr(result, "rowcount", 0))
+        finally:
+            result.close()
+
+    def fetch_rows(
+        self,
+        statement: Executable,
+        parameters: Mapping[str, Any] | None = None,
+    ) -> tuple[tuple[object, ...], ...]:
+        """Materialize immutable scalar rows and close the Result in-scope."""
+
+        result = self._execute(statement, parameters)
+        try:
+            rows = tuple(tuple(row) for row in result.fetchall())
+            for row_index, row in enumerate(rows):
+                for column_index, value in enumerate(row):
+                    require_immutable_value(
+                        value,
+                        field_name=f"row[{row_index}][{column_index}]",
+                    )
+            return rows
+        except BaseException as exc:
+            self._unit_of_work.record_operation_failure(exc, phase="RESULT_MAPPING")
+            raise
+        finally:
+            result.close()
 
     def run(self, operation: Callable[[], T]) -> T:
         """Run a repository-owned operation and poison the UoW on failure."""

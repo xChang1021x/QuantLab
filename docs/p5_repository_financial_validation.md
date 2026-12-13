@@ -247,3 +247,17 @@ input. The new runtime case verified three representations on one financial
 field; the prior 28-field PostgreSQL matrix remains historical fixture
 evidence and is not relabeled as new adapter coverage. No nullable-field
 coverage was claimed for the new adapter case.
+
+## P5-05-05-04-01-A adapter verification amendment
+
+The new SQLAlchemy adapter runtime path now covers all 28 registered financial
+fields with immediate PostgreSQL read-back and integrity validation. All 4
+approved nullable fields are tested for legal NULL, legal Decimal values and
+NULL/Decimal mismatch. This is distinct from the historical fixture matrix
+and from future production business-mapper coverage.
+
+The adapter preserves the exact Decimal tuple normalization policy, performs
+reject-before-bind validation and does not modify the frozen NUMERIC(38,10),
+NUMERIC(12,6), Decimal context or rounding decisions. Extreme zero exponent
+behavior is classified from actual driver evidence; it is not treated as an
+implicit rounding or a policy change.

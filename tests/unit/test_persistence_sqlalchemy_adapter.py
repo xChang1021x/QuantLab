@@ -7,6 +7,7 @@ import threading
 from dataclasses import dataclass, field
 
 import pytest
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from backend.app.persistence.adapters.sqlalchemy_transaction import (
@@ -30,20 +31,41 @@ from backend.app.persistence.unit_of_work import (
 class SpyConnection:
     def __init__(self) -> None:
         self.statements: list[str] = []
+        self.invalidated = False
 
     def exec_driver_sql(self, statement: str) -> None:
         self.statements.append(statement)
 
 
+TEST_ENGINE = create_engine("sqlite://")
+
+
 class SpySession(Session):
     """Minimal Session-shaped double retaining SQLAlchemy type identity."""
 
-    def __init__(self, *, commit_error: BaseException | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        begin_error: BaseException | None = None,
+        flush_error: BaseException | None = None,
+        commit_error: BaseException | None = None,
+        rollback_error: BaseException | None = None,
+        close_error: BaseException | None = None,
+        result: object | None = None,
+    ) -> None:
         self.events: list[str] = []
         self.connection_spy = SpyConnection()
-        self.commit_error = commit_error
+        self.errors = {
+            "begin": begin_error,
+            "flush": flush_error,
+            "commit": commit_error,
+            "rollback": rollback_error,
+            "close": close_error,
+        }
+        self.result = result
         self._active = False
         self._closed = False
+        self._transaction: object | None = None
 
     def in_transaction(self) -> bool:
         return self._active
@@ -53,7 +75,10 @@ class SpySession(Session):
 
     def begin(self) -> None:
         self.events.append("begin")
+        if self.errors["begin"] is not None:
+            raise self.errors["begin"]
         self._active = True
+        self._transaction = object()
 
     def connection(self) -> SpyConnection:
         self.events.append("connection")
@@ -61,23 +86,46 @@ class SpySession(Session):
 
     def flush(self) -> None:
         self.events.append("flush")
+        if self.errors["flush"] is not None:
+            raise self.errors["flush"]
 
     def commit(self) -> None:
         self.events.append("commit")
-        if self.commit_error is not None:
-            raise self.commit_error
+        if self.errors["commit"] is not None:
+            raise self.errors["commit"]
         self._active = False
+        self._transaction = None
 
     def rollback(self) -> None:
         self.events.append("rollback")
+        if self.errors["rollback"] is not None:
+            raise self.errors["rollback"]
         self._active = False
+        self._transaction = None
 
     def close(self) -> None:
         self.events.append("close")
+        if self.errors["close"] is not None:
+            raise self.errors["close"]
         self._closed = True
+        self._active = False
+        self._transaction = None
+
+    def execute(self, statement: object, parameters: object = None) -> object:
+        del statement, parameters
+        if self.result is None:
+            raise AssertionError("SpySession result was not configured")
+        return self.result
 
     def get_bind(self) -> object:
-        return object()
+        return TEST_ENGINE
+
+    def get_transaction(self) -> object | None:
+        return self._transaction
+
+    @property
+    def is_active(self) -> bool:
+        return self._active
 
 
 @dataclass
@@ -88,6 +136,23 @@ class SessionFactorySpy:
         session = SpySession()
         self.sessions.append(session)
         return session
+
+
+class SpyResult:
+    def __init__(self, rows: tuple[tuple[object, ...], ...]) -> None:
+        self.rows = rows
+        self.closed = False
+
+    def scalar_one_or_none(self) -> object | None:
+        if len(self.rows) > 1:
+            raise RuntimeError("multiple rows")
+        return None if not self.rows else self.rows[0][0]
+
+    def fetchall(self) -> tuple[tuple[object, ...], ...]:
+        return self.rows
+
+    def close(self) -> None:
+        self.closed = True
 
 
 def test_factory_injects_fresh_sessions_and_never_uses_default_database() -> None:
@@ -117,7 +182,7 @@ def test_adapter_lifecycle_configures_transaction_without_implicit_commit() -> N
         "SET LOCAL lock_timeout = '2000ms'",
         "SET LOCAL statement_timeout = '10000ms'",
     ]
-    assert session.events == ["begin", "connection", "flush", "commit", "close"]
+    assert session.events == ["begin", "connection", "flush", "flush", "commit", "close"]
     assert uow.transaction_outcome is TransactionOutcome.COMMITTED
 
 
@@ -211,3 +276,87 @@ def test_concurrent_claim_of_one_session_has_one_winner() -> None:
     for thread in threads:
         thread.join()
     assert sorted(results) == ["claimed", "conflict"]
+
+
+@pytest.mark.parametrize("method", ["begin", "flush", "commit", "rollback", "close"])
+@pytest.mark.parametrize("interruption", [KeyboardInterrupt, SystemExit])
+def test_adapter_preserves_control_flow_exceptions(
+    method: str, interruption: type[BaseException]
+) -> None:
+    session = SpySession(**{f"{method}_error": interruption("stop")})
+    backend = SQLAlchemyTransactionBackend(session)
+    if method != "begin":
+        backend.begin()
+    operation = getattr(backend, method)
+    with pytest.raises(interruption):
+        operation()
+    if method == "commit":
+        assert backend.state.value == "UNKNOWN"
+    elif method == "close":
+        assert backend.state.value == "CLOSED"
+    else:
+        assert backend.state.value in {"FAILED", "NEW", "ACTIVE"}
+
+
+@pytest.mark.parametrize("method", ["begin", "flush", "commit", "rollback", "close"])
+def test_adapter_translates_ordinary_lifecycle_errors(method: str) -> None:
+    session = SpySession(**{f"{method}_error": RuntimeError("failure")})
+    backend = SQLAlchemyTransactionBackend(session)
+    if method != "begin":
+        backend.begin()
+    with pytest.raises(Exception) as failure:
+        getattr(backend, method)()
+    assert type(failure.value).__name__ in {
+        "ConcurrencyConflictError",
+        "PersistenceUnavailableError",
+        "TransactionFailureError",
+        "CommitNotAppliedError",
+        "CommitUnknownError",
+    }
+
+
+def test_external_transaction_identity_changes_fail_closed() -> None:
+    session = SpySession()
+    backend = SQLAlchemyTransactionBackend(session)
+    backend.begin()
+    session.commit()
+    with pytest.raises(InvalidLifecycleError):
+        backend._execute(object())  # type: ignore[arg-type]
+    assert backend.state.value == "FAILED"
+
+
+def test_connection_invalidation_fails_closed() -> None:
+    session = SpySession()
+    backend = SQLAlchemyTransactionBackend(session)
+    backend.begin()
+    session.connection_spy.invalidated = True
+    with pytest.raises(Exception) as failure:
+        backend._execute(object())  # type: ignore[arg-type]
+    assert type(failure.value).__name__ == "PersistenceUnavailableError"
+
+
+def test_final_flush_is_not_skipped_after_an_earlier_flush() -> None:
+    session = SpySession()
+    backend = SQLAlchemyTransactionBackend(session)
+    backend.begin()
+    backend.flush()
+    session.errors["flush"] = RuntimeError("late pending change")
+    with pytest.raises(Exception) as failure:
+        backend.commit()
+    assert type(failure.value).__name__ == "CommitNotAppliedError"
+    assert session.events.count("flush") == 2
+    assert backend.state.value == "FAILED"
+
+
+def test_repository_materializes_and_closes_results_without_public_execute() -> None:
+    result = SpyResult((("a", 1), ("b", 2)))
+    session = SpySession(result=result)
+    backend = SQLAlchemyTransactionBackend(session)
+    uow = UnitOfWork(backend)
+    repository = SQLAlchemyRepositoryBase(uow, backend)
+    assert not hasattr(repository, "execute")
+    uow.begin()
+    assert repository.fetch_rows(object()) == (("a", 1), ("b", 2))  # type: ignore[arg-type]
+    assert result.closed is True
+    uow.rollback()
+    uow.close()

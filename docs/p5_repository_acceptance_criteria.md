@@ -244,3 +244,27 @@ design review scope only; it does not authorize P5-05-05-03-02 automatically.
   cases and identity-checked cleanup.
 - [ ] Business SQLAlchemy Repositories, Durable Ledger and durable account
   transactions remain not started/not verified.
+
+## 16. P5-05-05-04-01-A final adapter review acceptance
+
+- [x] R61–R68 adapter safety fixes are implemented and unit-tested.
+- [x] Control-flow exceptions remain distinguishable from ordinary persistence
+  errors, including commit-phase UNKNOWN classification.
+- [x] Actual Session/transaction ownership and connection invalidation fail
+  closed for the tested adapter paths.
+- [x] Final pre-commit flush is always attempted; earlier flush success does
+  not suppress later pending changes.
+- [x] Raw SQLAlchemy results remain internal and are materialized before the
+  Repository boundary returns values.
+- [x] Terminal UoW outcomes and cleanup evidence are preserved.
+- [x] Deep immutable DTO and PersistenceIdentity boundaries reject mutable or
+  opaque values.
+- [x] PostgreSQL diagnostic adaptation validates SQLSTATE and safe identity
+  evidence without exposing credentials or raw payloads.
+- [x] Isolated PostgreSQL 17 runtime registry verifies `25/25` required cases.
+- [x] New adapter exact Decimal coverage is `28/28` financial fields and
+  `4/4` nullable fields with immediate read-back.
+- [x] Simulated commit response-loss is verified; real network commit-loss
+  recovery remains `NOT_VERIFIED`.
+- [ ] SQLAlchemy business Repositories, Durable Ledger and durable account
+  transactions remain not started/not verified.
