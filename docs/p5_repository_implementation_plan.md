@@ -215,3 +215,15 @@ fields with immediate read-back.
 The next package remains separately gated. No business Repository, Durable
 Ledger, durable account transaction, UNKNOWN recovery runtime or automatic
 business retry was implemented.
+
+## 16. P5-05-05-04-01-B transaction outcome closure result
+
+R69–R72 are complete for the approved adapter foundation. Transaction
+ownership loss now fails closed as UNKNOWN, cleanup does not retry a failed
+rollback, Repository operation results remain immutable, and the frozen
+Decimal/canonical/Repository contract diff was verified as non-semantic.
+
+The isolated PostgreSQL 17 registry verified `27/27` required cases. No
+business Repository, Durable Ledger, durable account transaction, UNKNOWN
+recovery runtime or automatic business retry was implemented. P5-05-05-04-02
+remains separately gated.

@@ -76,6 +76,8 @@ REQUIRED_RUNTIME_TESTS += (
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_transaction_settings_and_independent_resources",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_final_flush_persists_changes_after_earlier_flush",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_transaction_identity_change_fails_closed",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_external_commit_is_unknown_and_persisted",
+    "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_external_rollback_close_and_replacement_are_unknown",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_connection_invalidation_fails_closed",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_session_ownership_and_terminal_state_are_one_shot",
     "tests.integration.test_p5_sqlalchemy_uow_adapter::test_sqlalchemy_simulated_commit_response_loss_is_unknown",

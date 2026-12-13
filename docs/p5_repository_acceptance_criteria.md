@@ -268,3 +268,20 @@ design review scope only; it does not authorize P5-05-05-03-02 automatically.
   recovery remains `NOT_VERIFIED`.
 - [ ] SQLAlchemy business Repositories, Durable Ledger and durable account
   transactions remain not started/not verified.
+
+## 17. P5-05-05-04-01-B transaction outcome closure
+
+- [x] External transaction commit, rollback, close and replacement are not
+  classified as a definite local rollback.
+- [x] Loss of transaction ownership produces UNKNOWN evidence and preserves
+  correlation identity.
+- [x] Direct local rollback after ownership loss is blocked and cannot create
+  a replacement transaction.
+- [x] UoW flush/execute/rollback/close paths preserve UNKNOWN semantics.
+- [x] Context exit does not retry an already attempted rollback.
+- [x] Repository `run()` rejects mutable and SQLAlchemy resource results.
+- [x] SQLAlchemy Session admission rejects Connection binds, multi-binds and
+  AUTOCOMMIT Engines for the supported adapter contract.
+- [x] Isolated PostgreSQL 17 runtime registry verifies `27/27` required cases.
+- [ ] Real network commit-loss recovery and durable UNKNOWN reconciliation
+  remain not verified/not implemented.

@@ -227,6 +227,21 @@ def test_unclassified_commit_exception_fails_closed_as_unknown() -> None:
     assert unit_of_work.commit_receipt.reconciliation_required is True
 
 
+def test_flush_commit_unknown_preserves_unknown_outcome() -> None:
+    identity = PersistenceIdentity.from_pairs(command_id="flush-unknown")
+    backend = FakeTransactionBackend(flush_error=CommitUnknownError("ownership lost"))
+    unit_of_work = UnitOfWork(backend, correlation_identity=identity)
+    unit_of_work.begin()
+    with pytest.raises(CommitUnknownError):
+        unit_of_work.flush()
+    assert unit_of_work.transaction_outcome is TransactionOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt is not None
+    assert unit_of_work.commit_receipt.outcome is CommitReceiptOutcome.UNKNOWN
+    assert unit_of_work.commit_receipt.reconciliation_required is True
+    assert unit_of_work.commit_receipt.correlation_identity == identity
+    unit_of_work.close()
+
+
 def test_rollback_failure_is_reported() -> None:
     backend = FakeTransactionBackend(rollback_error=RuntimeError("rollback failed"))
     unit_of_work = UnitOfWork(backend)
@@ -462,6 +477,16 @@ def test_business_rollback_and_close_errors_preserve_primary_and_cleanup_evidenc
         "CLOSE",
     ]
     assert unit_of_work.resource_release_confirmed is False
+
+
+def test_failed_rollback_is_not_retried_by_context_exit() -> None:
+    backend = FakeTransactionBackend(rollback_error=RuntimeError("rollback failure"))
+    unit_of_work = UnitOfWork(backend)
+    unit_of_work.begin()
+    with pytest.raises(TransactionFailureError):
+        unit_of_work.rollback()
+    unit_of_work.__exit__(None, None, None)
+    assert backend.events == ["begin", "rollback", "close"]
 
 
 def test_unknown_close_failure_does_not_replace_unknown_receipt() -> None:

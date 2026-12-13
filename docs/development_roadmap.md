@@ -388,3 +388,17 @@ Production business Repositories, Durable Ledger, durable account transactions,
 durable UNKNOWN recovery and real network commit-loss recovery remain outside
 this package. P5-05-05-04-02 remains `NOT_STARTED`; Live Trading remains
 `DISABLED`.
+
+### P5-05-05-04-01-B — Transaction outcome boundary closure
+
+Status: `COMPLETED_FOR_TRANSACTION_OUTCOME_CLOSURE_SCOPE`.
+
+R69–R72 complete the approved adapter-foundation boundary. Transaction
+ownership loss is UNKNOWN/fail-closed, local rollback cannot manufacture
+definite rollback evidence, cleanup is one-shot, Repository results are
+immutable, and frozen Decimal/canonical/Repository contracts are preserved.
+The isolated runtime registry is `27/27` with verified cleanup.
+
+P5-05-05-04-02 and business Repository implementation remain `NOT_STARTED`;
+Durable Ledger and durable account transactions remain outside this package;
+Live Trading remains `DISABLED`.

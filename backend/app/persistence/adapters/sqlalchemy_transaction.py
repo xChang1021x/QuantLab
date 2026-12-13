@@ -47,7 +47,7 @@ class BackendState(StrEnum):
     CLOSED = "CLOSED"
 
 
-def _claim_session(session: Session) -> None:
+def _claim_session(session: Session) -> Engine:
     """Claim a Session without retaining it after garbage collection."""
 
     try:
@@ -67,6 +67,13 @@ def _claim_session(session: Session) -> None:
         raise ConcurrencyConflictError("multi-bind SQLAlchemy Sessions are not supported")
     if bool(getattr(session, "autocommit", False)):
         raise ConcurrencyConflictError("autocommit SQLAlchemy Sessions are not supported")
+    configured_isolation = bind.get_execution_options().get("isolation_level")
+    dialect_isolation = getattr(bind.dialect, "_on_connect_isolation_level", None)
+    if any(
+        isinstance(value, str) and value.upper() == "AUTOCOMMIT"
+        for value in (configured_isolation, dialect_isolation)
+    ):
+        raise ConcurrencyConflictError("AUTOCOMMIT Engines are not supported")
 
     session_id = id(session)
     with _SESSION_CLAIM_LOCK:
@@ -86,6 +93,7 @@ def _claim_session(session: Session) -> None:
                 "SQLAlchemy Session must support weak references"
             ) from exc
         _SESSION_CLAIMS[session_id] = reference
+    return bind
 
 
 def _release_session_reference(session_id: int, released: weakref.ReferenceType[Session]) -> None:
@@ -113,7 +121,7 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
             raise ValueError(
                 "production transaction settings are fixed; use a separate test backend"
             )
-        _claim_session(session)
+        self._engine = _claim_session(session)
         self._session = session
         self._lock_timeout_ms = lock_timeout_ms
         self._statement_timeout_ms = statement_timeout_ms
@@ -122,7 +130,9 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
         self._rollback_attempted = False
         self._commit_invoked = False
         self._root_transaction: Any | None = None
+        self._root_connection_transaction: Any | None = None
         self._connection: Connection | None = None
+        self._ownership_lost = False
 
     @property
     def state(self) -> BackendState:
@@ -134,10 +144,7 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
     def engine(self) -> Engine:
         """Return the already verified bound Engine without creating one."""
 
-        bind = self._session.get_bind()
-        if not isinstance(bind, Engine):
-            raise InvalidLifecycleError("SQLAlchemy Session is not bound to an Engine")
-        return bind
+        return self._engine
 
     def begin(self) -> None:
         if self._state is not BackendState.NEW or self._begin_attempted:
@@ -149,6 +156,10 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
             if self._root_transaction is None:
                 raise TransactionFailureError("SQLAlchemy root transaction was not created")
             self._connection = self._session.connection()
+            self._root_connection_transaction = self._connection.get_transaction()
+            if self._root_connection_transaction is None:
+                raise TransactionFailureError("SQLAlchemy connection transaction was not created")
+            self._assert_supported_connection()
             self._assert_actual_transaction("BEGIN")
             self._connection.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             self._connection.exec_driver_sql(
@@ -217,6 +228,17 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
             raise InvalidLifecycleError("SQLAlchemy backend rollback was already attempted")
         self._rollback_attempted = True
         prior_unknown = self._state is BackendState.UNKNOWN
+        if self._ownership_lost:
+            raise CommitUnknownError(
+                "cannot rollback after SQLAlchemy transaction ownership was lost",
+                diagnostic=PersistenceDiagnostic(
+                    transaction_phase="ROLLBACK",
+                    commit_uncertain=True,
+                    original_exception_type="TransactionOwnershipLost",
+                ),
+            )
+        if self._state is BackendState.ACTIVE:
+            self._assert_actual_transaction("ROLLBACK")
         try:
             self._session.rollback()
         except BaseException as exc:
@@ -276,31 +298,33 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
         if self._root_transaction is None:
             raise InvalidLifecycleError("SQLAlchemy root transaction identity is absent")
         try:
+            if self._session.get_bind() is not self._engine:
+                self._raise_transaction_ownership_loss(phase)
             current = self._session.get_transaction()
             session_active = self._session.is_active
+            connection_transaction = (
+                None if self._connection is None else self._connection.get_transaction()
+            )
         except BaseException as exc:
+            if isinstance(exc, CommitUnknownError):
+                raise
             self._poison_from_exception(exc, commit_uncertain=self._commit_invoked)
             if isinstance(exc, Exception):
-                raise adapt_postgresql_error(
-                    exc, phase=phase, commit_uncertain=self._commit_invoked
-                ) from None
-            raise
-        if current is not self._root_transaction or not session_active:
-            uncertain = self._commit_invoked
-            self._poison_from_exception(
-                exc=InvalidLifecycleError("transaction identity changed"),
-                commit_uncertain=uncertain,
-            )
-            if uncertain:
                 raise CommitUnknownError(
-                    "SQLAlchemy transaction identity changed after COMMIT began",
+                    "SQLAlchemy transaction ownership could not be verified",
                     diagnostic=PersistenceDiagnostic(
                         transaction_phase=phase,
                         commit_uncertain=True,
-                        original_exception_type="TransactionIdentityChanged",
+                        original_exception_type=type(exc).__name__,
                     ),
-                )
-            raise InvalidLifecycleError("SQLAlchemy transaction identity changed")
+                ) from None
+            raise
+        if (
+            current is not self._root_transaction
+            or connection_transaction is not self._root_connection_transaction
+            or not session_active
+        ):
+            self._raise_transaction_ownership_loss(phase)
         if self._connection is not None and self._connection.invalidated:
             self._poison_from_exception(
                 exc=PersistenceUnavailableError("SQLAlchemy connection was invalidated"),
@@ -322,6 +346,29 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
                     original_exception_type="ConnectionInvalidated",
                 ),
             )
+
+    def _assert_supported_connection(self) -> None:
+        if self._connection is None:
+            raise TransactionFailureError("SQLAlchemy connection is not available")
+        isolation_level = self._connection.get_isolation_level()
+        if isolation_level.upper() == "AUTOCOMMIT":
+            raise ConcurrencyConflictError("AUTOCOMMIT connections are not supported")
+
+    def _raise_transaction_ownership_loss(self, phase: str) -> None:
+        self._ownership_lost = True
+        self._poison_from_exception(
+            exc=InvalidLifecycleError("SQLAlchemy transaction identity changed"),
+            commit_uncertain=True,
+        )
+        raise CommitUnknownError(
+            "SQLAlchemy transaction ownership was lost; outcome is unknown",
+            diagnostic=PersistenceDiagnostic(
+                transaction_phase=phase,
+                commit_uncertain=True,
+                rollback_confirmed=False,
+                original_exception_type="TransactionOwnershipLost",
+            ),
+        )
 
 
 __all__ = [

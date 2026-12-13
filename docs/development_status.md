@@ -1479,3 +1479,33 @@ connection invalidation and simulated commit response-loss classification.
 
 See `docs/p5_sqlalchemy_uow_adapter_final_review.md` for the R61–R68
 root-cause, fix, evidence and limitation record.
+
+## P5-05-05-04-01-B transaction outcome closure
+
+R69–R72 are complete for the approved transaction-outcome scope. External
+transaction commit, rollback, close and replacement are fail-closed as
+UNKNOWN when the original outcome cannot be proven; correlation identity and
+reconciliation-required evidence are retained. UoW cleanup no longer retries
+an already attempted rollback, and Repository `run()` rejects mutable or
+SQLAlchemy resource outputs.
+
+- `P5-05-05-04-01-B`: `COMPLETED_FOR_TRANSACTION_OUTCOME_CLOSURE_SCOPE`
+- SQLAlchemy Adapter Foundation: `READY_FOR_REFERENCE_REPOSITORY_REVIEW`
+- Transaction Ownership Loss: `VERIFIED_FOR_TESTED_SCOPE`
+- False Rollback Classification: `PREVENTED_FOR_TESTED_SCOPE`
+- Exact Decimal Bind: `VERIFIED_FOR_TESTED_SCOPE`
+- Runtime Cleanup: `VERIFIED`
+- P4/P5 Digest Compatibility: `VERIFIED_FOR_EXISTING_REGRESSION_SCOPE`
+- Runtime registry: `27/27 VERIFIED`
+- SQLAlchemy Business Repositories: `NOT_STARTED`
+- Durable Ledger: `NOT_IMPLEMENTED`
+- Durable Account Transaction: `NOT_VERIFIED`
+- Durable UNKNOWN Recovery: `NOT_IMPLEMENTED`
+- Real Network Commit-loss Recovery: `NOT_VERIFIED`
+- Automatic Business Retry: `NOT_IMPLEMENTED`
+- `P5-05-05-04-02`: `NOT_STARTED`
+- Alembic Head: `0011_numeric_finite_checks`
+- Live Trading: `DISABLED`
+
+See `docs/p5_sqlalchemy_transaction_outcome_closure.md` for the R69–R72
+evidence and remaining limitations.

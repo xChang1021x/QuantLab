@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from sqlalchemy.engine import Result
 from sqlalchemy.sql import Executable
@@ -107,11 +107,16 @@ class SQLAlchemyRepositoryBase:
             result.close()
 
     def run(self, operation: Callable[[], T]) -> T:
-        """Run a repository-owned operation and poison the UoW on failure."""
+        """Run an internal operation and validate its immutable return value."""
 
         self.assert_usable()
         try:
-            return operation()
+            return cast(
+                T,
+                require_immutable_value(
+                    operation(), field_name="repository operation result"
+                ),
+            )
         except BaseException as exc:
             self._unit_of_work.record_operation_failure(exc)
             raise

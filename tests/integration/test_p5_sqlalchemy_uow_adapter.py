@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.app.db.models.account import PaperAccount
 from backend.app.persistence.contracts import PersistenceIdentity
 from backend.app.persistence.errors import (
+    CommitUnknownError,
     ConcurrencyConflictError,
     ConstraintViolationError,
     InvalidLifecycleError,
@@ -245,11 +246,68 @@ def test_sqlalchemy_transaction_identity_change_fails_closed(adapter_factory) ->
     repository = SQLAlchemyRepositoryBase(uow, uow.backend)
     uow.begin()
     uow.backend._session.rollback()
+    with pytest.raises(CommitUnknownError):
+        repository.fetch_scalar(text("SELECT 1"))
+    assert uow.transaction_outcome is TransactionOutcome.UNKNOWN
+    with pytest.raises(CommitUnknownError):
+        uow.rollback()
+    uow.close()
+
+
+def test_sqlalchemy_external_commit_is_unknown_and_persisted(
+    adapter_factory, adapter_account, repository_runtime_engine, repository_runtime_config
+) -> None:
+    uow = adapter_factory.create(
+        correlation_identity=PersistenceIdentity.from_pairs(
+            account_id=adapter_account,
+            command_id="external-commit",
+        )
+    )
+    repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+    uow.begin()
+    repository.execute_write(
+        text("UPDATE paper_accounts SET cash_balance=64 WHERE account_id=:id"),
+        {"id": adapter_account},
+    )
+    uow.backend._session.commit()
+    with pytest.raises(CommitUnknownError):
+        uow.rollback()
+    assert uow.transaction_outcome is TransactionOutcome.UNKNOWN
     with pytest.raises(InvalidLifecycleError):
         repository.fetch_scalar(text("SELECT 1"))
-    assert uow.transaction_outcome.value == "FAILED"
-    uow.rollback()
     uow.close()
+
+    observer = verified_connection(repository_runtime_engine, repository_runtime_config)
+    try:
+        assert observer.execute(
+            text("SELECT cash_balance FROM paper_accounts WHERE account_id=:id"),
+            {"id": adapter_account},
+        ).scalar_one() == Decimal("64.0000000000")
+    finally:
+        observer.close()
+
+
+def test_sqlalchemy_external_rollback_close_and_replacement_are_unknown(
+    adapter_factory,
+) -> None:
+    for action in ("rollback", "close", "replace"):
+        uow = adapter_factory.create()
+        repository = SQLAlchemyRepositoryBase(uow, uow.backend)
+        uow.begin()
+        session = uow.backend._session
+        if action == "rollback":
+            session.rollback()
+        elif action == "close":
+            session.close()
+        else:
+            session.commit()
+            session.begin()
+        with pytest.raises(CommitUnknownError):
+            uow.rollback()
+        assert uow.transaction_outcome is TransactionOutcome.UNKNOWN
+        with pytest.raises(InvalidLifecycleError):
+            repository.fetch_scalar(text("SELECT 1"))
+        uow.close()
 
 
 def test_sqlalchemy_connection_invalidation_fails_closed(adapter_factory) -> None:

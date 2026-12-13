@@ -99,3 +99,17 @@ business reconciliation are not verified.
 - Physical production append-only enforcement: `NOT_IMPLEMENTED`.
 - P5-05-05-04-02: `NOT_STARTED`.
 - Live Trading: `DISABLED`.
+
+## P5-05-05-04-01-B follow-up
+
+R69–R72 close the remaining transaction-outcome boundary gaps. The adapter
+now treats external commit, rollback, close and transaction replacement as
+UNKNOWN when the original outcome cannot be proven; local rollback cannot
+convert that evidence into a false definite rollback. UoW cleanup does not
+retry an already attempted rollback, and Repository `run()` validates immutable
+outputs.
+
+The new isolated PostgreSQL 17 result is `27 passed, 809 deselected, 1
+warning`, with `27/27` required nodes, Alembic initialization and cleanup
+verified. See `docs/p5_sqlalchemy_transaction_outcome_closure.md` for the
+complete R69–R72 record. R61–R68 history remains unchanged above.

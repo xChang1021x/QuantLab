@@ -244,6 +244,9 @@ class UnitOfWork:
         self._require_active_transaction()
         try:
             self._backend.flush()
+        except CommitUnknownError as exc:
+            self._make_unknown_commit(exc, phase="FLUSH")
+            raise
         except BaseException as exc:
             diagnostic = self._diagnostic("FLUSH", exc)
             self._outcome = TransactionOutcome.FAILED
@@ -327,6 +330,11 @@ class UnitOfWork:
         self._rollback_attempted = True
         try:
             self._backend.rollback()
+        except CommitUnknownError as exc:
+            diagnostic = self._diagnostic("ROLLBACK", exc, commit_uncertain=True)
+            self._record_cleanup("ROLLBACK", exc, diagnostic)
+            self._make_unknown_commit(exc, phase="ROLLBACK")
+            raise
         except BaseException as exc:
             diagnostic = self._diagnostic(
                 "ROLLBACK",
@@ -380,6 +388,8 @@ class UnitOfWork:
                 commit_uncertain=self._outcome is TransactionOutcome.UNKNOWN,
             )
             self._record_cleanup("CLOSE", exc, diagnostic)
+            if isinstance(exc, CommitUnknownError) or diagnostic.commit_uncertain:
+                self._make_unknown_commit(exc, phase="CLOSE")
             self._resource = ResourceLifecycle.CLOSED
             self._resource_release_confirmed = False
             if rollback_error is not None:
@@ -475,10 +485,15 @@ class UnitOfWork:
 
         cleanup_error: BaseException | None = None
         try:
-            if self._resource is ResourceLifecycle.ACTIVE and self._outcome in {
+            if (
+                self._resource is ResourceLifecycle.ACTIVE
+                and not self._rollback_attempted
+                and self._outcome
+                in {
                 TransactionOutcome.IN_PROGRESS,
                 TransactionOutcome.FAILED,
-            }:
+                }
+            ):
                 self.rollback()
         except BaseException as error:
             cleanup_error = error
@@ -496,8 +511,10 @@ class UnitOfWork:
                 raise cleanup_error
         return False
 
-    def _make_unknown_commit(self, exc: BaseException) -> CommitUnknownError:
-        diagnostic = self._diagnostic("COMMIT", exc, commit_uncertain=True)
+    def _make_unknown_commit(
+        self, exc: BaseException, *, phase: str = "COMMIT"
+    ) -> CommitUnknownError:
+        diagnostic = self._diagnostic(phase, exc, commit_uncertain=True)
         self._outcome = TransactionOutcome.UNKNOWN
         self._commit_receipt = CommitReceipt(
             outcome=CommitReceiptOutcome.UNKNOWN,
@@ -510,7 +527,7 @@ class UnitOfWork:
             "commit result is unknown and requires reconciliation",
             diagnostic=diagnostic,
         )
-        self._record_primary(type(exc).__name__, "COMMIT", diagnostic)
+        self._record_primary(type(exc).__name__, phase, diagnostic)
         return error
 
     def _record_primary(
@@ -519,7 +536,8 @@ class UnitOfWork:
         phase: str,
         diagnostic: PersistenceDiagnostic | None,
     ) -> None:
-        self._primary_error = ErrorEvidence(exception_type, phase, diagnostic)
+        if self._primary_error is None:
+            self._primary_error = ErrorEvidence(exception_type, phase, diagnostic)
 
     def _record_cleanup(
         self,

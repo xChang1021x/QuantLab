@@ -7,7 +7,7 @@ import threading
 from dataclasses import dataclass, field
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import Column, Integer, MetaData, Table, create_engine
 from sqlalchemy.orm import Session
 
 from backend.app.persistence.adapters.sqlalchemy_transaction import (
@@ -18,6 +18,7 @@ from backend.app.persistence.errors import (
     CommitUnknownError,
     ConcurrencyConflictError,
     InvalidLifecycleError,
+    PersistenceIntegrityError,
     RepositoryClosedError,
 )
 from backend.app.persistence.factory import SQLAlchemyUnitOfWorkFactory
@@ -32,9 +33,16 @@ class SpyConnection:
     def __init__(self) -> None:
         self.statements: list[str] = []
         self.invalidated = False
+        self.transaction: object | None = None
 
     def exec_driver_sql(self, statement: str) -> None:
         self.statements.append(statement)
+
+    def get_transaction(self) -> object | None:
+        return self.transaction
+
+    def get_isolation_level(self) -> str:
+        return "READ COMMITTED"
 
 
 TEST_ENGINE = create_engine("sqlite://")
@@ -79,6 +87,7 @@ class SpySession(Session):
             raise self.errors["begin"]
         self._active = True
         self._transaction = object()
+        self.connection_spy.transaction = self._transaction
 
     def connection(self) -> SpyConnection:
         self.events.append("connection")
@@ -95,6 +104,7 @@ class SpySession(Session):
             raise self.errors["commit"]
         self._active = False
         self._transaction = None
+        self.connection_spy.transaction = None
 
     def rollback(self) -> None:
         self.events.append("rollback")
@@ -102,6 +112,7 @@ class SpySession(Session):
             raise self.errors["rollback"]
         self._active = False
         self._transaction = None
+        self.connection_spy.transaction = None
 
     def close(self) -> None:
         self.events.append("close")
@@ -110,6 +121,7 @@ class SpySession(Session):
         self._closed = True
         self._active = False
         self._transaction = None
+        self.connection_spy.transaction = None
 
     def execute(self, statement: object, parameters: object = None) -> object:
         del statement, parameters
@@ -202,6 +214,38 @@ def test_active_session_adoption_is_rejected() -> None:
     session.begin()
     with pytest.raises(ConcurrencyConflictError):
         SQLAlchemyTransactionBackend(session)
+
+
+def test_connection_bound_session_is_rejected() -> None:
+    connection = TEST_ENGINE.connect()
+    session = Session(bind=connection)
+    try:
+        with pytest.raises(ConcurrencyConflictError):
+            SQLAlchemyTransactionBackend(session)
+    finally:
+        session.close()
+        connection.close()
+
+
+def test_multi_bind_session_is_rejected() -> None:
+    table = Table("bound_table", MetaData(), Column("id", Integer))
+    session = Session(bind=TEST_ENGINE, binds={table: TEST_ENGINE})
+    try:
+        with pytest.raises(ConcurrencyConflictError):
+            SQLAlchemyTransactionBackend(session)
+    finally:
+        session.close()
+
+
+def test_autocommit_engine_is_rejected() -> None:
+    engine = create_engine("sqlite://", isolation_level="AUTOCOMMIT")
+    session = Session(bind=engine)
+    try:
+        with pytest.raises(ConcurrencyConflictError):
+            SQLAlchemyTransactionBackend(session)
+    finally:
+        session.close()
+        engine.dispose()
 
 
 def test_unknown_commit_is_preserved_and_not_retried() -> None:
@@ -315,14 +359,33 @@ def test_adapter_translates_ordinary_lifecycle_errors(method: str) -> None:
     }
 
 
-def test_external_transaction_identity_changes_fail_closed() -> None:
+def test_external_transaction_identity_changes_are_unknown() -> None:
     session = SpySession()
     backend = SQLAlchemyTransactionBackend(session)
     backend.begin()
     session.commit()
-    with pytest.raises(InvalidLifecycleError):
+    with pytest.raises(CommitUnknownError):
         backend._execute(object())  # type: ignore[arg-type]
-    assert backend.state.value == "FAILED"
+    assert backend.state.value == "UNKNOWN"
+
+
+@pytest.mark.parametrize("external_action", ["rollback", "close", "replace"])
+def test_external_transaction_termination_is_unknown(external_action: str) -> None:
+    session = SpySession()
+    backend = SQLAlchemyTransactionBackend(session)
+    backend.begin()
+    if external_action == "rollback":
+        session.rollback()
+    elif external_action == "close":
+        session.close()
+    else:
+        session.commit()
+        session.begin()
+    with pytest.raises(CommitUnknownError):
+        backend._execute(object())  # type: ignore[arg-type]
+    assert backend.state.value == "UNKNOWN"
+    with pytest.raises(CommitUnknownError):
+        backend.rollback()
 
 
 def test_connection_invalidation_fails_closed() -> None:
@@ -358,5 +421,18 @@ def test_repository_materializes_and_closes_results_without_public_execute() -> 
     uow.begin()
     assert repository.fetch_rows(object()) == (("a", 1), ("b", 2))  # type: ignore[arg-type]
     assert result.closed is True
+    uow.rollback()
+    uow.close()
+
+
+def test_repository_run_rejects_mutable_results() -> None:
+    session = SpySession()
+    backend = SQLAlchemyTransactionBackend(session)
+    uow = UnitOfWork(backend)
+    repository = SQLAlchemyRepositoryBase(uow, backend)
+    uow.begin()
+    with pytest.raises(PersistenceIntegrityError):
+        repository.run(lambda: [])
+    assert uow.transaction_outcome is TransactionOutcome.FAILED
     uow.rollback()
     uow.close()
