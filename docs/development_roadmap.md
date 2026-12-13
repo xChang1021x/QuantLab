@@ -352,3 +352,13 @@ runtime environment is supplied.
 
 The next repository implementation package remains separately gated and must
 not weaken the fixture's identity, isolation or cleanup rules.
+
+### R46-R53 final review amendment
+
+The PostgreSQL runtime fixture final review is complete for the approved scope:
+13 required runtime tests passed against a temporary PostgreSQL 17 resource,
+Alembic initialization and identity-verified cleanup passed, and Stage C
+regression passed. Default pytest still reports unavailable PostgreSQL cases as
+`SKIPPED / NOT_VERIFIED`. SQLAlchemy Repository implementation remains
+`NOT_STARTED`; Durable Ledger and durable account transactions remain outside
+this package; Live Trading remains `DISABLED`.

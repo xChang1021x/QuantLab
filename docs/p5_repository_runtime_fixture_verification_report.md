@@ -10,6 +10,22 @@
 - UNKNOWN Recovery Runtime: `NOT_IMPLEMENTED`
 - Live Trading: `DISABLED`
 
+## Final review amendment: R46-R53
+
+The previous eight-test report above is retained as historical evidence. The
+final review added direct-engine identity guards, atomic rollback/savepoint,
+session-close rollback, concurrent unique insertion, a complete SQLSTATE
+matrix, the 28-field Decimal matrix, explicit timestamp/JSONB semantics and
+cross-process visibility. It also made Docker cleanup and JUnit evidence
+fail-closed.
+
+The final Stage B report was 13 collected and 13 passed, with zero failures,
+errors, skips or xfails; Alembic initialization and cleanup were `VERIFIED`.
+Stage C full regression was `683 passed, 67 skipped, 1 warning`. The skipped
+cases remain explicit PostgreSQL `SKIPPED / NOT_VERIFIED` cases without a
+dedicated URL. Ruff, Mypy (102 source files), P4 reproducibility and
+`git diff --check` passed.
+
 ## Environment and safety evidence
 
 The explicit runner used the local Docker Desktop `desktop-linux` context and

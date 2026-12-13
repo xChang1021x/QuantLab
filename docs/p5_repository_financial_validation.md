@@ -225,3 +225,14 @@ round-tripped; NaN was rejected by the validator before a SQL bind. The run
 also verified typed JSONB and persistence digest round trips. This evidence
 does not replace the pure-Python policy tests and does not authorize a
 production Repository or financial transaction implementation.
+
+## Final runtime fixture amendment (R46-R53)
+
+The final isolated PostgreSQL 17 run completed the full 28-field financial
+round-trip matrix, finite boundary cases, signed-zero coverage and validator
+reject-before-bind checks. It also recorded actual driver behavior for extreme
+zero exponents: the validator accepts finite zero values, while the PostgreSQL
+driver may reject an extreme exponent with SQLSTATE `22003`; the fixture
+classifies that behavior explicitly rather than treating it as a successful
+financial write. The runtime SQLSTATE matrix, typed JSONB and timestamp
+round-trip tests passed. No production financial transaction path was added.

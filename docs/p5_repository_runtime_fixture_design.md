@@ -17,7 +17,7 @@ The fixture is opt-in and lives in:
 - `tests/unit/test_p5_repository_postgresql_safety.py`
 
 Normal `pytest` never starts Docker. Without
-`QUANTLAB_P5_REPOSITORY_TEST_DATABASE_URL`, the eight runtime tests are
+`QUANTLAB_P5_REPOSITORY_TEST_DATABASE_URL`, the 13 runtime tests are
 reported as `SKIPPED / NOT_VERIFIED`.
 
 The explicit runner creates one temporary `postgres:17` container with:
@@ -101,3 +101,13 @@ Session ownership, Durable Ledger behavior, account transactions, UNKNOWN
 commit recovery, migrations beyond executing the existing chain, or live
 trading. The next repository package requires a separate authorization and
 must consume this fixture without weakening its identity or cleanup guards.
+
+## Final review amendment (R46-R53)
+
+The final review expanded the required runtime set to 13 exact tests and added
+fail-closed handling for Docker context, image identity, PostgreSQL connection
+identity, empty-schema preparation, fresh JUnit evidence and post-delete
+inspection. The final Stage B run completed 13/13 required tests with cleanup
+verified. The earlier eight-test result remains historical evidence from the
+pre-amendment fixture and is superseded by the 13-test report recorded in
+`docs/p5_repository_runtime_fixture_final_review.md`.

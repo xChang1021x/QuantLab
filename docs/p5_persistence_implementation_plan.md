@@ -625,3 +625,11 @@ explicitly configured. Its final runtime evidence is recorded in
 
 The gate does not implement SQLAlchemy Repositories, Durable Ledger behavior,
 account transaction orchestration or UNKNOWN recovery.
+
+### Final runtime fixture review amendment
+
+R46-R53 completed the approved PostgreSQL runtime-fixture review. The final
+evidence is 13/13 required runtime tests passed, migration initialization and
+identity-checked cleanup verified, with the default suite remaining Docker-free
+and explicit PostgreSQL skips preserved. This gate does not advance SQLAlchemy
+Repository implementation or P5-05-05-04 repository work.

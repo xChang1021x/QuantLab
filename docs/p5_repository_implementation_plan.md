@@ -184,3 +184,12 @@ This result verifies the runtime fixture and persistence primitives only. It
 does not start SQLAlchemy Repository implementation, Durable Ledger runtime,
 account transactions or UNKNOWN recovery. The next package must retain the
 fixture's fail-closed target and cleanup rules.
+
+## 14. Final review amendment
+
+R46-R53 are complete for the approved runtime-fixture scope. The fixture now
+requires 13 structured runtime cases, uses independent temporary PostgreSQL
+resources, and records explicit cleanup and evidence status. This does not
+change the implementation order: SQLAlchemy Repository implementation,
+Durable Ledger behavior and durable account transactions remain separate and
+not started/not verified work packages.

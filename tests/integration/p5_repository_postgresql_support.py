@@ -12,13 +12,14 @@ import os
 import subprocess
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine, inspect, text
+from sqlalchemy import Connection, Engine, create_engine, event, inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.pool import NullPool
 
@@ -41,11 +42,65 @@ RUNTIME_DATABASE_USER_ENV = "QUANTLAB_P5_REPOSITORY_TEST_DATABASE_USER"
 RUNTIME_HOST_PORT_ENV = "QUANTLAB_P5_REPOSITORY_TEST_HOST_PORT"
 RUNTIME_CLUSTER_ID_ENV = "QUANTLAB_P5_REPOSITORY_TEST_CLUSTER_ID"
 RUNTIME_DATABASE_OID_ENV = "QUANTLAB_P5_REPOSITORY_TEST_DATABASE_OID"
+RUNTIME_CONTEXT_ENV = "QUANTLAB_P5_REPOSITORY_TEST_DOCKER_CONTEXT"
+RUNTIME_ENDPOINT_ENV = "QUANTLAB_P5_REPOSITORY_TEST_DOCKER_ENDPOINT"
+RUNTIME_IMAGE_ID_ENV = "QUANTLAB_P5_REPOSITORY_TEST_IMAGE_ID"
 RUNTIME_ALLOW_ENV = "QUANTLAB_P5_ALLOW_REPOSITORY_RUNTIME_TESTS"
 EXPECTED_HEAD = "0011_numeric_finite_checks"
 DATABASE_PREFIX = "quantlab_p5_repository_test_"
+EXPECTED_DOCKER_CONTEXT = "desktop-linux"
+EXPECTED_DOCKER_ENDPOINT = "npipe:////./pipe/dockerDesktopLinuxEngine"
+EXPECTED_SEARCH_PATH = '"$user", public'
+REQUIRED_RUNTIME_TESTS = tuple(
+    f"tests.integration.test_p5_repository_runtime_fixture::{name}"
+    for name in (
+        "test_runtime_schema_and_identity",
+        "test_direct_engine_connection_is_identity_guarded",
+        "test_commit_visibility_and_rollback",
+        "test_atomic_rollback_and_savepoint",
+        "test_read_committed_row_lock_and_statement_timeout",
+        "test_unique_constraint_sqlstate_and_diagnostic",
+        "test_session_close_rolls_back_uncommitted_write",
+        "test_concurrent_unique_insert_has_one_winner",
+        "test_sqlstate_matrix_and_negative_database_probes",
+        "test_decimal_roundtrip_matrix_and_reject_before_bind",
+        "test_decimal_boundaries_and_driver_behavior",
+        "test_timestamp_and_canonical_jsonb_roundtrip",
+        "test_cross_process_commit_visibility",
+    )
+)
 DISALLOWED_QUERY_KEYS = frozenset(
-    {"database", "dbname", "host", "hostaddr", "port", "service", "user"}
+    {
+        "database",
+        "dbname",
+        "host",
+        "hostaddr",
+        "port",
+        "service",
+        "user",
+        "options",
+        "sslmode",
+        "target_session_attrs",
+    }
+)
+DISALLOWED_LIBPQ_ENV_KEYS = frozenset(
+    {
+        "PGHOST",
+        "PGHOSTADDR",
+        "PGPORT",
+        "PGDATABASE",
+        "PGUSER",
+        "PGPASSWORD",
+        "PGPASSFILE",
+        "PGSERVICE",
+        "PGSERVICEFILE",
+        "PGOPTIONS",
+        "PGSSLMODE",
+        "PGAPPNAME",
+        "PGTARGETSESSIONATTRS",
+        "PGCHANNELBINDING",
+        "PGREQUIREAUTH",
+    }
 )
 EXPECTED_TABLES = frozenset(
     table for revision, tables in MIGRATION_TABLES.items() if revision != "0010" for table in tables
@@ -54,6 +109,15 @@ EXPECTED_TABLES = frozenset(
 
 class RuntimeSecurityError(RuntimeError):
     """Raised when a runtime target cannot be proven to be owned and safe."""
+
+
+class DockerInspectionStatus(StrEnum):
+    """Classify Docker inspect results without conflating errors and absence."""
+
+    EXISTS = "EXISTS"
+    ABSENT = "ABSENT"
+    FAILED = "FAILED"
+    INVALID = "INVALID"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +134,9 @@ class RuntimeConfig:
     host_port: int
     cluster_id: str
     database_oid: int
+    docker_context: str
+    docker_endpoint: str
+    image_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +148,7 @@ class ConnectionIdentity:
     session_user: str
     server_version_num: int
     server_port: int
+    server_address: str
     schema_name: str
     search_path: str
     backend_pid: int
@@ -99,16 +167,18 @@ def validate_runtime_url(
 
     if url.drivername != "postgresql+psycopg":
         raise RuntimeSecurityError("runtime URL must use the psycopg PostgreSQL driver")
-    if url.host not in {"127.0.0.1", "localhost"}:
-        raise RuntimeSecurityError("runtime database host must be loopback")
+    if url.host != "127.0.0.1":
+        raise RuntimeSecurityError("runtime database host must be explicit 127.0.0.1")
+    if not url.password:
+        raise RuntimeSecurityError("runtime URL must contain a password")
     if url.port != expected_host_port:
         raise RuntimeSecurityError("runtime URL port does not match the owned mapping")
     if url.database != expected_database or not expected_database.startswith(DATABASE_PREFIX):
         raise RuntimeSecurityError("runtime URL database is not the owned database")
     if url.username != expected_user:
         raise RuntimeSecurityError("runtime URL user does not match the owned user")
-    if set(url.query).intersection(DISALLOWED_QUERY_KEYS):
-        raise RuntimeSecurityError("runtime URL contains target-redirection query options")
+    if url.query or set(url.query).intersection(DISALLOWED_QUERY_KEYS):
+        raise RuntimeSecurityError("runtime URL contains unapproved query parameters")
 
 
 def validate_runtime_environment(environment: Mapping[str, str]) -> None:
@@ -125,6 +195,9 @@ def validate_runtime_environment(environment: Mapping[str, str]) -> None:
         RUNTIME_HOST_PORT_ENV,
         RUNTIME_CLUSTER_ID_ENV,
         RUNTIME_DATABASE_OID_ENV,
+        RUNTIME_CONTEXT_ENV,
+        RUNTIME_ENDPOINT_ENV,
+        RUNTIME_IMAGE_ID_ENV,
     }
     missing = sorted(key for key in required if not environment.get(key))
     if missing:
@@ -133,9 +206,17 @@ def validate_runtime_environment(environment: Mapping[str, str]) -> None:
         raise RuntimeSecurityError("runtime scope does not match this work package")
     if environment.get(RUNTIME_ALLOW_ENV) != "1":
         raise RuntimeSecurityError(f"{RUNTIME_ALLOW_ENV}=1 is required for runtime tests")
-    for key in ("PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGUSER", "PGSERVICE"):
-        if environment.get(key):
+    for key in environment:
+        if key.startswith("PG") or key in DISALLOWED_LIBPQ_ENV_KEYS:
             raise RuntimeSecurityError(f"unapproved libpq override is present: {key}")
+    if environment.get("DOCKER_HOST") or environment.get("DOCKER_CONTEXT"):
+        raise RuntimeSecurityError("Docker redirection environment is not allowed")
+    if environment[RUNTIME_CONTEXT_ENV] != EXPECTED_DOCKER_CONTEXT:
+        raise RuntimeSecurityError("runtime Docker context is not approved")
+    if environment[RUNTIME_ENDPOINT_ENV] != EXPECTED_DOCKER_ENDPOINT:
+        raise RuntimeSecurityError("runtime Docker endpoint is not approved")
+    if not environment[RUNTIME_IMAGE_ID_ENV].startswith("sha256:"):
+        raise RuntimeSecurityError("runtime image identity must be a content-addressed ID")
     try:
         port = int(environment[RUNTIME_HOST_PORT_ENV])
         database_oid = int(environment[RUNTIME_DATABASE_OID_ENV])
@@ -155,10 +236,10 @@ def validate_runtime_environment(environment: Mapping[str, str]) -> None:
 def validate_docker_context(context_payload: Mapping[str, Any], context_name: str) -> None:
     """Allow only the explicitly verified local Docker Desktop endpoint."""
 
-    if context_name != "desktop-linux":
+    if context_name != EXPECTED_DOCKER_CONTEXT:
         raise RuntimeSecurityError("runtime fixture requires the local desktop-linux context")
     endpoint = context_payload.get("Endpoints", {}).get("docker", {}).get("Host")
-    if endpoint != "npipe:////./pipe/dockerDesktopLinuxEngine":
+    if endpoint != EXPECTED_DOCKER_ENDPOINT:
         raise RuntimeSecurityError("Docker endpoint is not the local Docker Desktop named pipe")
 
 
@@ -169,7 +250,7 @@ def validate_container_identity(
     container_id: str,
     resource_id: str,
     image_id: str,
-    host_port: int,
+    host_port: int | None,
 ) -> None:
     """Validate full container identity, port binding and temporary storage."""
 
@@ -186,10 +267,15 @@ def validate_container_identity(
         raise RuntimeSecurityError("container resource label does not match")
     if payload.get("State", {}).get("Running") is not True:
         raise RuntimeSecurityError("owned PostgreSQL container is not running")
-    ports = payload.get("NetworkSettings", {}).get("Ports", {}).get("5432/tcp") or []
-    bindings = {(item.get("HostIp"), int(item.get("HostPort", "0"))) for item in ports}
-    if ("127.0.0.1", host_port) not in bindings:
-        raise RuntimeSecurityError("PostgreSQL mapping is not the owned loopback mapping")
+    ports = payload.get("NetworkSettings", {}).get("Ports", {})
+    if set(ports) != {"5432/tcp"}:
+        raise RuntimeSecurityError("container has an unexpected published port")
+    bindings = ports.get("5432/tcp") or []
+    if len(bindings) != 1 or bindings[0].get("HostIp") != "127.0.0.1":
+        raise RuntimeSecurityError("PostgreSQL mapping is not a unique loopback mapping")
+    actual_port = int(bindings[0].get("HostPort", "0"))
+    if host_port is not None and actual_port != host_port:
+        raise RuntimeSecurityError("PostgreSQL mapping differs from the owned port")
     mounts = payload.get("Mounts", [])
     if mounts:
         raise RuntimeSecurityError("runtime container has an unexpected Docker mount")
@@ -214,12 +300,19 @@ def _required_runtime_config(environment: Mapping[str, str] | None = None) -> Ru
         host_port=int(values[RUNTIME_HOST_PORT_ENV]),
         cluster_id=values[RUNTIME_CLUSTER_ID_ENV],
         database_oid=int(values[RUNTIME_DATABASE_OID_ENV]),
+        docker_context=values[RUNTIME_CONTEXT_ENV],
+        docker_endpoint=values[RUNTIME_ENDPOINT_ENV],
+        image_id=values[RUNTIME_IMAGE_ID_ENV],
     )
 
 
-def _docker_inspect(container: str) -> dict[str, Any]:
+def _docker_command(config: RuntimeConfig, args: list[str]) -> list[str]:
+    return ["docker", "--host", config.docker_endpoint, *args]
+
+
+def _docker_inspect(config: RuntimeConfig, container: str) -> dict[str, Any]:
     result = subprocess.run(
-        ["docker", "inspect", "--format", "{{json .}}", container],
+        _docker_command(config, ["inspect", "--format", "{{json .}}", container]),
         check=False,
         capture_output=True,
         text=True,
@@ -236,22 +329,13 @@ def _docker_inspect(container: str) -> dict[str, Any]:
 def verify_owned_container(config: RuntimeConfig) -> dict[str, Any]:
     """Revalidate the complete target before every migration or DML operation."""
 
-    payload = _docker_inspect(config.container_id)
-    image_result = subprocess.run(
-        ["docker", "image", "inspect", "postgres:17", "--format", "{{.Id}}"],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
-    if image_result.returncode != 0:
-        raise RuntimeSecurityError("postgres:17 image identity could not be verified")
+    payload = _docker_inspect(config, config.container_id)
     validate_container_identity(
         payload,
         container_name=config.container_name,
         container_id=config.container_id,
         resource_id=config.resource_id,
-        image_id=image_result.stdout.strip(),
+        image_id=config.image_id,
         host_port=config.host_port,
     )
     return payload
@@ -262,7 +346,8 @@ def _identity_query(connection: Connection) -> ConnectionIdentity:
         text(
             "SELECT current_database(), current_user, session_user, "
             "current_setting('server_version_num'), inet_server_port(), "
-            "current_schema(), current_setting('search_path'), pg_backend_pid(), "
+            "inet_server_addr(), current_schema(), "
+            "current_setting('search_path'), pg_backend_pid(), "
             "(SELECT oid FROM pg_database WHERE datname = current_database()), "
             "(SELECT system_identifier::text FROM pg_control_system())"
         )
@@ -273,11 +358,12 @@ def _identity_query(connection: Connection) -> ConnectionIdentity:
         session_user=str(row[2]),
         server_version_num=int(row[3]),
         server_port=int(row[4]),
-        schema_name=str(row[5]),
-        search_path=str(row[6]),
-        backend_pid=int(row[7]),
-        database_oid=int(row[8]),
-        cluster_id=str(row[9]),
+        server_address=str(row[5]),
+        schema_name=str(row[6]),
+        search_path=str(row[7]),
+        backend_pid=int(row[8]),
+        database_oid=int(row[9]),
+        cluster_id=str(row[10]),
     )
 
 
@@ -291,7 +377,9 @@ def verify_connection_identity(connection: Connection, config: RuntimeConfig) ->
         "session_user": identity.session_user != config.database_user,
         "server_version": identity.server_version_num // 10_000 != 17,
         "server_port": identity.server_port != 5432,
+        "server_address": not identity.server_address,
         "schema": identity.schema_name != "public",
+        "search_path": identity.search_path != EXPECTED_SEARCH_PATH,
         "database_oid": identity.database_oid != config.database_oid,
         "cluster_id": identity.cluster_id != config.cluster_id,
     }
@@ -308,11 +396,20 @@ def make_runtime_engine(config: RuntimeConfig) -> Engine:
     """Create a NullPool engine so every checkout can be verified directly."""
 
     verify_owned_container(config)
-    return create_engine(
+    engine = create_engine(
         config.url,
         poolclass=NullPool,
         connect_args={"connect_timeout": 5, "application_name": RUNTIME_SCOPE},
     )
+
+    def guard(connection: Connection) -> None:
+        """Reject every direct Engine.connect() that is not identity verified."""
+
+        verify_owned_container(config)
+        verify_connection_identity(connection, config)
+
+    event.listen(engine, "engine_connect", guard)
+    return engine
 
 
 def verified_connection(engine: Engine, config: RuntimeConfig) -> Connection:
@@ -364,6 +461,38 @@ def verify_schema(connection: Connection) -> None:
         )
 
 
+def verify_empty_schema(connection: Connection, config: RuntimeConfig) -> None:
+    """Reject any user state before the first migration DDL is attempted."""
+
+    verify_owned_container(config)
+    verify_connection_identity(connection, config)
+    if current_revision(connection) is not None:
+        raise RuntimeSecurityError("runtime database already has an Alembic revision")
+    schemas = set(
+        connection.execute(
+            text(
+                "SELECT nspname FROM pg_namespace "
+                "WHERE nspname NOT IN ('pg_catalog','information_schema','pg_toast','public') "
+                "AND nspname NOT LIKE 'pg_temp_%' AND nspname NOT LIKE 'pg_toast_temp_%'"
+            )
+        ).scalars()
+    )
+    if schemas:
+        raise RuntimeSecurityError("runtime database has unexpected user schemas")
+    objects = set(
+        connection.execute(
+            text(
+                "SELECT c.relname || ':' || c.relkind::text "
+                "FROM pg_class AS c JOIN pg_namespace AS n ON n.oid=c.relnamespace "
+                "WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S')"
+            )
+        ).scalars()
+    )
+    if objects:
+        raise RuntimeSecurityError("runtime database has unexpected public schema objects")
+    connection.rollback()
+
+
 def alembic_config(connection: Connection) -> Config:
     """Inject the already verified Connection into Alembic."""
 
@@ -378,12 +507,9 @@ def initialize_runtime_schema(config: RuntimeConfig) -> None:
     engine = make_runtime_engine(config)
     try:
         with verified_connection(engine, config) as connection:
-            if current_revision(connection) is not None:
-                raise RuntimeSecurityError("runtime database was not empty before migration")
-        verify_owned_container(config)
-        with engine.begin() as connection:
-            verify_connection_identity(connection, config)
-            command.upgrade(alembic_config(connection), "head")
+            verify_empty_schema(connection, config)
+            with connection.begin():
+                command.upgrade(alembic_config(connection), "head")
         with verified_connection(engine, config) as connection:
             verify_schema(connection)
     finally:
@@ -451,8 +577,29 @@ def _worker() -> int:
     engine = make_runtime_engine(config)
     try:
         with verified_connection(engine, config) as connection:
-            value = connection.execute(text("SELECT pg_backend_pid(), current_database()")).one()
-            print(json.dumps({"backend_pid": int(value[0]), "database": str(value[1])}))
+            record_id = os.sys.argv[2]
+            value = connection.execute(
+                text(
+                    "SELECT account_id, currency, cash_balance "
+                    "FROM paper_accounts WHERE account_id=:id"
+                ),
+                {"id": record_id},
+            ).first()
+            identity = verify_connection_identity(connection, config)
+            print(
+                json.dumps(
+                    {
+                        "backend_pid": identity.backend_pid,
+                        "child_pid": os.getpid(),
+                        "database": identity.database_name,
+                        "record_id": record_id,
+                        "exists": value is not None,
+                        "account_id": None if value is None else str(value[0]),
+                        "currency": None if value is None else str(value[1]),
+                        "cash_balance": None if value is None else str(value[2]),
+                    }
+                )
+            )
         return 0
     finally:
         engine.dispose()
@@ -464,9 +611,11 @@ def _initialize() -> int:
 
 
 if __name__ == "__main__":
-    if len(os.sys.argv) != 2 or os.sys.argv[1] not in {"--initialize", "--worker"}:
-        raise SystemExit("use --initialize or --worker")
-    raise SystemExit(_initialize() if os.sys.argv[1] == "--initialize" else _worker())
+    if os.sys.argv[1:] == ["--initialize"]:
+        raise SystemExit(_initialize())
+    if len(os.sys.argv) == 3 and os.sys.argv[1] == "--worker":
+        raise SystemExit(_worker())
+    raise SystemExit("use --initialize or --worker RECORD_ID")
 
 
 __all__ = [
@@ -477,15 +626,19 @@ __all__ = [
     "RUNTIME_CLUSTER_ID_ENV",
     "RUNTIME_CONTAINER_ENV",
     "RUNTIME_CONTAINER_ID_ENV",
+    "RUNTIME_CONTEXT_ENV",
     "RUNTIME_DATABASE_ENV",
     "RUNTIME_DATABASE_NAME_ENV",
     "RUNTIME_DATABASE_OID_ENV",
     "RUNTIME_DATABASE_USER_ENV",
+    "RUNTIME_ENDPOINT_ENV",
     "RUNTIME_HOST_PORT_ENV",
     "RUNTIME_RESOURCE_ENV",
+    "RUNTIME_IMAGE_ID_ENV",
     "RUNTIME_SCOPE",
     "RUNTIME_SCOPE_ENV",
     "RuntimeConfig",
+    "REQUIRED_RUNTIME_TESTS",
     "RuntimeSecurityError",
     "cleanup_identity_payload",
     "current_revision",
@@ -497,6 +650,7 @@ __all__ = [
     "validate_runtime_url",
     "verified_connection",
     "verify_connection_identity",
+    "verify_empty_schema",
     "verify_owned_container",
     "verify_schema",
 ]
