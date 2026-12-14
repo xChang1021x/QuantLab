@@ -1,5 +1,14 @@
 # P5-05-05 Repository Implementation Plan
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+Hold 04-03. Review creation evidence, strategy identity, calendar collisions and the PostgreSQL report first.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 Status: `DESIGN_COMPLETED_PENDING_HUMAN_REVIEW`
 P5-05-05-01: `COMPLETED_FOR_DESIGN_SCOPE`
 P5-05-05-02: `NOT_STARTED`

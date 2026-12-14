@@ -1,5 +1,14 @@
 # QuantLab Development Roadmap
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+Pause for owner review of three identity decisions and runtime evidence. No strategy-run or market-event work started.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 ## Product scope
 
 QuantLab is a local quantitative trading platform for US stocks and ETFs. The

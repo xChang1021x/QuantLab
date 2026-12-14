@@ -1,5 +1,14 @@
 # P5-05-05 Repository Acceptance Criteria
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+40 focused unit cases and 34 required runtime nodes passed. Calendar natural-key concurrency remains open.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 Status: `DESIGN_ONLY — TESTS NOT IMPLEMENTED OR RUN`
 This is an acceptance design for future Repository packages. It is not
 evidence that Repository or durable account behavior exists.

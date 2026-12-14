@@ -1,5 +1,14 @@
 # P5-05-05 Repository Architecture
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+Three global ports share one caller-owned transaction. Only the reference API is insert-only.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 Status: `DESIGN_ONLY — READY_FOR_HUMAN_REVIEW`
 Baseline: `d67e682 test: verify p5 corrective migrations against postgresql 17`
 Scope: repository architecture, mapping, ownership and transaction boundaries.

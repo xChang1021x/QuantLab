@@ -85,6 +85,18 @@ REQUIRED_RUNTIME_TESTS += (
     "tests.integration.test_p5_repository_runtime_fixture::test_sqlalchemy_adapter_exact_bind_matrix_immediate_readback",
     "tests.integration.test_p5_repository_runtime_fixture::test_sqlalchemy_adapter_reject_before_bind_does_not_execute_sql",
 )
+REQUIRED_RUNTIME_TESTS += tuple(
+    f"tests.integration.test_p5_reference_repositories::{name}"
+    for name in (
+        "test_reference_visibility_and_replays",
+        "test_reference_conflict_abandons_batch",
+        "test_reference_schema_only_calendar_probes",
+        "test_reference_unknown_blocks_followup",
+        "test_reference_instrument_concurrency",
+        "test_reference_strategy_concurrency",
+        "test_reference_session_concurrency",
+    )
+)
 DISALLOWED_QUERY_KEYS = frozenset(
     {
         "database",

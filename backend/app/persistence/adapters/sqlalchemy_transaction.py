@@ -63,7 +63,7 @@ def _claim_session(session: Session) -> Engine:
     configured_bind = getattr(session, "bind", None)
     if configured_bind is not None and configured_bind is not bind:
         raise ConcurrencyConflictError("SQLAlchemy Session bind is not deterministic")
-    if getattr(session, "binds", None):
+    if getattr(session, "binds", None) or getattr(session, "_Session__binds", None):
         raise ConcurrencyConflictError("multi-bind SQLAlchemy Sessions are not supported")
     if bool(getattr(session, "autocommit", False)):
         raise ConcurrencyConflictError("autocommit SQLAlchemy Sessions are not supported")
@@ -239,6 +239,17 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
             )
         if self._state is BackendState.ACTIVE:
             self._assert_actual_transaction("ROLLBACK")
+        elif self._state is BackendState.FAILED and self._root_transaction is not None:
+            # A failed ORM flush can deactivate the root in place. External
+            # commit/rollback instead removes or replaces the Session root.
+            if self._session.get_transaction() is not self._root_transaction:
+                self._raise_transaction_ownership_loss("ROLLBACK")
+            if self._connection is not None:
+                current = self._connection.get_transaction()
+                if current is not self._root_connection_transaction and (
+                    current is not None or self._session.is_active
+                ):
+                    self._raise_transaction_ownership_loss("ROLLBACK")
         try:
             self._session.rollback()
         except BaseException as exc:
@@ -347,11 +358,57 @@ class SQLAlchemyTransactionBackend(TransactionBackend):
                 ),
             )
 
+    def _check_reference_session(self) -> None:
+        """Accept only the audited single-engine, non-routing Session contract."""
+        self._require_active("REFERENCE")
+        session = self._session
+        if (
+            getattr(session.get_bind, "__func__", None) is not Session.get_bind
+            or getattr(session.execute, "__func__", None) is not Session.execute
+            or getattr(session, "_Session__binds", None)
+            or session.bind is not self._engine
+            or session.in_nested_transaction()
+            or self._connection is None
+            or self._connection.engine is not self._engine
+            or self._connection.in_nested_transaction()
+            or any(
+                getattr(self._connection.dispatch, name)
+                for name in (
+                    "begin",
+                    "commit",
+                    "rollback",
+                    "before_execute",
+                    "before_cursor_execute",
+                )
+            )
+            or session.new
+            or session.dirty
+            or session.deleted
+            or any(
+                getattr(session.dispatch, name)
+                for name in (
+                    "do_orm_execute",
+                    "before_commit",
+                    "after_commit",
+                    "after_begin",
+                    "before_flush",
+                    "after_flush",
+                    "after_transaction_create",
+                    "after_transaction_end",
+                    "after_rollback",
+                )
+            )
+        ):
+            raise ConcurrencyConflictError("unsupported reference Session configuration")
+
     def _assert_supported_connection(self) -> None:
         if self._connection is None:
             raise TransactionFailureError("SQLAlchemy connection is not available")
         isolation_level = self._connection.get_isolation_level()
-        if isolation_level.upper() == "AUTOCOMMIT":
+        if isolation_level.upper() == "AUTOCOMMIT" or (
+            isinstance(self._connection, Connection)
+            and getattr(self._connection.connection.driver_connection, "autocommit", False)
+        ):
             raise ConcurrencyConflictError("AUTOCOMMIT connections are not supported")
 
     def _raise_transaction_ownership_loss(self, phase: str) -> None:

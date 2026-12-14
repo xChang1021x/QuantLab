@@ -2,6 +2,17 @@
 
 ## Current position
 
+### P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+793 passed and 90 skipped in default regression. Independent PostgreSQL 17 verified 34/34 and cleanup. Await owner review before 04-03. Live Trading remains disabled.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
+## Historical migration position
+
 - Current phase: P5 — Paper Trading.
 - Current task: P5-05-04-02-B Retry 3 PostgreSQL 17 actual verification
   completed for the approved migration Harness scope.

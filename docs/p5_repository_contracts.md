@@ -1,5 +1,14 @@
 # P5-05-05 Repository Contracts
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+Typed record reads return a record or None. Writes return PersistenceOperationResult. The generic port is unchanged.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 Status: `DESIGN_ONLY — CONTRACTS NOT IMPLEMENTED`
 The contracts below are proposed public boundaries for human review. They are
 not Python code and do not authorize a repository implementation.

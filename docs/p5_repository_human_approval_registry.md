@@ -1,5 +1,14 @@
 # P5-05-05 Repository Human Approval Registry
 
+## P5-05-05-04-02 reference repositories
+
+PARTIALLY_IMPLEMENTED / PARTIALLY_VERIFIED / PENDING_HUMAN_DECISION
+
+Pending additional decisions cover created_at-only differences, strategy version reuse across fingerprints and concurrent calendar identity. Previous approvals remain unchanged.
+See [reference design](p5_reference_repositories_design.md) and
+[verification evidence](p5_reference_repositories_verification_report.md).
+Earlier status entries below retain their historical scope.
+
 Status: `FROZEN_FOR_APPROVED_SCOPE — 9/9 RECORDED`
 Approval baseline: `322b0b4 docs: design p5 persistence repository architecture and contracts`
 Approval date: 2026-12-09, by explicit project-owner authorization in
